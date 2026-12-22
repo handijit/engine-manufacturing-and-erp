@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "rootDir": "..",
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@handijitcom/engine-manufacturing-and-erp": ["../lib/index.ts"],
+      "@handijitcom/engine-manufacturing-and-erp/*": ["../lib/*.ts"]
+    }
+  },
+  "include": ["."],
+  "exclude": ["out", "dist", "test-results", "qa-report"]
+}
