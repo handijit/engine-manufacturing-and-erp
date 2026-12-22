@@ -4,16 +4,44 @@
  */
 const MODULE_LIST = [
   "core",
-  "shell",
-  "sample",
-  "transfer",
+  "party",
+  "catalog",
+  "bom",
+  "stock",
+  "orders",
+  "workorders",
+  "shopfloor",
+  "purchasing",
+  "trace",
+  "costing",
+  "outsourcing",
+  "quality",
+  "equipment",
+  "staff",
   "dashboard",
+  "transfer",
+  "sample",
+  "shell",
 ] as const;
 
 type MfgModule = (typeof MODULE_LIST)[number];
 
 /** The module a module needs: a program that has the first must have the second. */
 const MODULE_NEEDS: Readonly<Record<string, string>> = Object.freeze({
+  party: "core",
+  catalog: "core",
+  bom: "catalog",
+  stock: "catalog",
+  orders: "stock",
+  workorders: "bom",
+  shopfloor: "workorders",
+  purchasing: "stock",
+  trace: "workorders",
+  costing: "shopfloor",
+  outsourcing: "workorders",
+  quality: "staff",
+  equipment: "shopfloor",
+  staff: "core",
   dashboard: "core",
 });
 

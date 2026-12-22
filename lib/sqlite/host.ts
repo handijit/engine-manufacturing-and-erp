@@ -9,11 +9,18 @@ import type {
 } from "@handijitcom/engine-kit/sqlite";
 
 import { MFG_MIGRATION_CHAIN } from "./chain";
+import { bomModule } from "./modules/bom";
+import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
+import { partyModule } from "./modules/party";
 import { sampleModule } from "./modules/sample";
 import { shellModule } from "./modules/shell";
+import { shopfloorModule } from "./modules/shopfloor";
+import { staffModule } from "./modules/staff";
+import { stockModule } from "./modules/stock";
 import { transferModule } from "./modules/transfer";
+import { installPlaces } from "./places";
 import { ENGINE } from "./schema";
 import { createWorld } from "./world";
 import type { MfgWorld } from "./world";
@@ -61,13 +68,25 @@ const createMfgDataHost = ({
       const world = createWorld(engine, { program, stylesheet });
       const operations = {
         ...coreModule(world),
-        ...shellModule(world, { sources: [], hasRecords: () => false }),
+        ...partyModule(world),
+        ...catalogModule(world),
+        ...bomModule(world),
+        ...stockModule(world),
+        ...shopfloorModule(world),
+        ...staffModule(world),
+        ...shellModule(world, {
+          sources: world.registry.sources,
+          hasRecords: () =>
+            world.read.one("SELECT 1 FROM product_product LIMIT 1") !==
+            undefined,
+        }),
         ...dashboardModule(world),
         ...transferModule(world),
         ...sampleModule(world, sector.sample ?? NO_SAMPLE),
         ...sector.operations?.(world),
       };
       world.outputs.install();
+      installPlaces(world);
       return operations;
     },
   });

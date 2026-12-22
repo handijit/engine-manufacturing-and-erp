@@ -16,6 +16,9 @@ const MFG_OUTPUT_CHANNELS = Object.freeze([
 
 /** The hand-written operations (engine document section 5.2), each with its access. */
 const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
+  "bom.bom.newRevision": "write",
+  "bom.bom.activate": "write",
+  "bom.explode": "read",
   "dashboard.report.list": "read",
   "dashboard.report.get": "read",
   "dashboard.report.page": "read",

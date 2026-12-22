@@ -30,13 +30,32 @@ const open = (): MfgWorld => {
   return engine as MfgWorld;
 };
 
+/** Columns that never name a card, though their name says a record of any kind. */
+const NEVER_A_CARD = {
+  "access_scope_assignment.value_id": "no program has users or their scopes",
+  "commercialdocument_document.origin_id": "another paper or a nonconformity",
+  "commercialdocument_line.origin_id": "a line of another document",
+  "manufacturing_operation.work_center_id": "a work centre of the engine",
+  "mfg_inspection.source_id": "a receipt, an operation or a work order",
+  "mfg_lot_decision.source_id": "a control, a nonconformity or a recall",
+  "print_job.source_id": "the printer's history: what was printed then",
+  "stock_reservation.source_id": "a work order's own reservation",
+  "workflow_transition.subject_id": "a work order",
+};
+
 describe("a merge of two cards", () => {
   // Every table of the chain: a package without its face in `party.ts`, or a new column that
   // names a card, fails here. A column that never names one is exempt, with the reason (ORTAK
   // section 17).
   it("moves every column that names a card", () => {
     const { data, party } = open();
-    expect(auditPartyMerge({ data, party, exempt: {} }).problems).toEqual([]);
+    const { checked, problems } = auditPartyMerge({
+      data,
+      party,
+      exempt: NEVER_A_CARD,
+    });
+    expect(problems).toEqual([]);
+    expect(checked.length).toBeGreaterThan(10);
   });
 
   it("leaves one card with one account", () => {

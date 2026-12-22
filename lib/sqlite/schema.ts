@@ -1,20 +1,475 @@
-import type { TableDefinition } from "@handijitcom/data";
-import { settingTable } from "@handijitcom/engine-kit/sqlite";
+import { column, defineSchema } from "@handijitcom/engine-kit/sqlite";
+import {
+  ACTION_STATUSES,
+  CONTROL_KINDS,
+  CONTROL_STAGES,
+  EQUIPMENT_KINDS,
+  EVENT_SOURCES,
+  INSPECTION_RESULTS,
+  LOT_STATES,
+  NONCONFORMITY_DECISIONS,
+  NONCONFORMITY_ORIGINS,
+  NONCONFORMITY_STATUSES,
+  OPERATION_EVENTS,
+  OPERATION_STATUSES,
+  OUTSOURCE_STATUSES,
+  PACKAGE_KINDS,
+  PACKAGE_STATUSES,
+  REASON_KINDS,
+  WORK_ORDER_STATUSES,
+} from "@handijitcom/engine-manufacturing-and-erp";
 
 /** The engine's catalog short name and its tables' prefix (engine document section 1). */
 const ENGINE = Object.freeze({ name: "mfg", prefix: "mfg_" });
 
-const SETTING = settingTable(ENGINE.prefix);
+const {
+  anyId,
+  choice,
+  day,
+  flag,
+  instant,
+  key,
+  object,
+  optionalChoice,
+  optionalDay,
+  optionalId,
+  optionalInstant,
+  optionalRef,
+  optionalScaled,
+  optionalSigned,
+  optionalWhole,
+  quantity,
+  ref,
+  required,
+  scaled,
+  text,
+  whole,
+} = column;
+
+/** A quantity a line of the ledger may leave out. */
+const optionalQuantity = {
+  sql: "INTEGER CHECK ($ > 0)",
+  spec: { type: "integer", scale: "qty4", nullable: true },
+} as const;
+const optionalFlag = {
+  sql: "INTEGER CHECK ($ IN (0,1))",
+  spec: { type: "boolean", nullable: true },
+} as const;
 
 /**
- * The engine's tables (engine document section 3.1) as one migration step. Until the engine is
- * published this step may change; once a program has shipped, every change is a new step.
+ * Section 3.1's tables in its order, by the module that writes them, as one migration step. Until
+ * the engine is published this step may change; once a program has shipped, every change is a new
+ * step.
  */
-const MFG_SCHEMA_V1_SQL = SETTING.step;
+const SCHEMA = defineSchema(ENGINE.prefix, {
+  // bom
+  workcenter: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      name: required,
+      hourly_rate: scaled("kurus"),
+      daily_minutes: whole("$ BETWEEN 1 AND 1440", 480),
+      is_outsource: flag(),
+      active: flag(true),
+    },
+    search: ["code", "name"],
+    unique: [["code_key"]],
+  },
+  // workorders
+  work_order: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      product_id: ref("product_product"),
+      bom_revision_id: ref("manufacturing_recipe"),
+      planned_qty: quantity,
+      due_on: optionalDay,
+      priority: whole("$ BETWEEN 0 AND 9", 0),
+      order_document_id: optionalRef("commercialdocument_document"),
+      order_line_id: optionalRef("commercialdocument_line"),
+      output_lot_id: optionalRef("stock_lot"),
+      output_warehouse_id: optionalRef("stock_warehouse"),
+      status: choice(WORK_ORDER_STATUSES, "draft"),
+      // Why it was released though a material was short.
+      release_note: text,
+      released_at: optionalInstant,
+      closed_at: optionalInstant,
+      note: text,
+    },
+    search: ["code", "note"],
+    unique: [["code_key"]],
+    index: [
+      ["status", "due_on"],
+      ["order_document_id"],
+      ["order_line_id"],
+      ["product_id"],
+      ["bom_revision_id"],
+      ["output_lot_id"],
+    ],
+  },
+  wo_material: {
+    columns: {
+      work_order_id: ref("mfg_work_order"),
+      product_id: ref("product_product"),
+      operation_seq: optionalWhole("$ >= 1"),
+      required_qty: quantity,
+    },
+    unique: [["work_order_id", "product_id", "IFNULL(operation_seq, 0)"]],
+    index: [["product_id"]],
+  },
+  wo_operation: {
+    columns: {
+      work_order_id: ref("mfg_work_order"),
+      seq: whole("$ >= 1"),
+      name: required,
+      workcenter_id: ref("mfg_workcenter"),
+      setup_min: whole("$ >= 0", 0),
+      unit_sec: whole("$ >= 0", 0),
+      is_outsource: flag(),
+      queue_order: optionalWhole(),
+      status: choice(OPERATION_STATUSES, "waiting"),
+    },
+    unique: [["work_order_id", "seq"]],
+    index: [["workcenter_id", "status", "queue_order"]],
+  },
+  // shopfloor
+  reason: {
+    columns: {
+      kind: choice(REASON_KINDS),
+      code: required,
+      code_key: key("code"),
+      name: required,
+      planned: flag(),
+    },
+    search: ["code", "name"],
+    unique: [["kind", "code_key"]],
+  },
+  // outsourcing
+  outsource: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      operation_id: ref("mfg_wo_operation"),
+      vendor_id: ref("party_account"),
+      sent_qty: quantity,
+      sent_on: day,
+      expected_on: optionalDay,
+      returned_on: optionalDay,
+      unit_price: optionalScaled("kurus"),
+      // The sevk irsaliyesi the goods left with: the printed slip is not one.
+      dispatch_no: text,
+      status: choice(OUTSOURCE_STATUSES, "sent"),
+      note: text,
+    },
+    search: ["code", "note", "dispatch_no"],
+    unique: [["code_key"]],
+    index: [["status", "expected_on"], ["operation_id"], ["vendor_id"]],
+  },
+  operation_log: {
+    class: "ledger",
+    columns: {
+      operation_id: ref("mfg_wo_operation"),
+      event: choice(OPERATION_EVENTS),
+      at: instant,
+      qty: optionalQuantity,
+      reason_id: optionalRef("mfg_reason"),
+      justification: text,
+      employee_id: optionalRef("employee_staff"),
+      source: choice(EVENT_SOURCES),
+      outsource_id: optionalRef("mfg_outsource"),
+      reverses_id: optionalRef("mfg_operation_log"),
+    },
+    checks: ["(source = 'outsource') = (outsource_id IS NOT NULL)"],
+    raw: [
+      "CREATE UNIQUE INDEX $_reverses_idx ON $ (reverses_id) WHERE reverses_id IS NOT NULL",
+    ],
+    index: [["operation_id", "at"], ["at"], ["employee_id"], ["outsource_id"]],
+  },
+  operation_total: {
+    class: "derived",
+    columns: {
+      operation_id: anyId,
+      good_qty: scaled("qty4"),
+      scrap_qty: scaled("qty4"),
+      run_min: whole(),
+      down_min: whole(),
+    },
+    key: ["operation_id"],
+  },
+  // stock
+  lot_decision: {
+    class: "ledger",
+    columns: {
+      lot_id: ref("stock_lot"),
+      from_status: required,
+      to_status: choice(LOT_STATES),
+      note: text,
+      source_type: { sql: "TEXT", spec: { type: "text", nullable: true } },
+      source_id: optionalId,
+    },
+    checks: ["to_status <> 'blocked' OR note <> ''"],
+    index: [["lot_id", "created_at"]],
+  },
+  // trace
+  lot_link: {
+    class: "ledger",
+    columns: {
+      input_lot_id: ref("stock_lot"),
+      // An order whose product keeps no lots has none: the trail ends at the order.
+      output_lot_id: optionalRef("stock_lot"),
+      work_order_id: ref("mfg_work_order"),
+      qty: quantity,
+      stock_movement_id: ref("stock_movement"),
+      reverses_id: optionalRef("mfg_lot_link"),
+    },
+    raw: [
+      "CREATE UNIQUE INDEX $_reverses_idx ON $ (reverses_id) WHERE reverses_id IS NOT NULL",
+    ],
+    index: [["input_lot_id"], ["output_lot_id"], ["work_order_id"]],
+  },
+  package: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      kind: choice(PACKAGE_KINDS),
+      parent_id: optionalRef("mfg_package"),
+      status: choice(PACKAGE_STATUSES, "open"),
+      shipment_document_id: optionalRef("commercialdocument_document"),
+    },
+    search: ["code"],
+    unique: [["code_key"]],
+    index: [["status"], ["parent_id"], ["shipment_document_id"]],
+  },
+  package_line: {
+    columns: {
+      package_id: ref("mfg_package"),
+      product_id: ref("product_product"),
+      lot_id: optionalRef("stock_lot"),
+      qty: quantity,
+    },
+    unique: [["package_id", "product_id", "IFNULL(lot_id, '')"]],
+    index: [["lot_id"]],
+  },
+  recall: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      origin_lot_id: ref("stock_lot"),
+      reason: required,
+      opened_at: instant,
+      result_json: object,
+      closed_at: optionalInstant,
+      resolution: text,
+    },
+    search: ["code", "reason"],
+    unique: [["code_key"]],
+    index: [["origin_lot_id"]],
+    checks: ["closed_at IS NULL OR resolution <> ''"],
+  },
+  // costing
+  standard_cost: {
+    class: "derived",
+    columns: {
+      product_id: anyId,
+      material: scaled("kurus"),
+      conversion: scaled("kurus"),
+      overhead: scaled("kurus"),
+      total: scaled("kurus"),
+      bom_revision_id: anyId,
+      computed_at: instant,
+    },
+    key: ["product_id"],
+  },
+  // quality
+  control_plan: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      name: required,
+      stage: choice(CONTROL_STAGES),
+      product_id: ref("product_product"),
+      operation_name: text,
+      sample_count: whole("$ BETWEEN 1 AND 200", 1),
+      active: flag(true),
+    },
+    search: ["code", "name"],
+    unique: [["code_key"]],
+    checks: ["(stage = 'in_process') = (operation_name <> '')"],
+    raw: [
+      "CREATE UNIQUE INDEX $_active_idx ON $ (product_id, stage, operation_name) WHERE active = 1 AND deleted_at IS NULL",
+    ],
+  },
+  control_point: {
+    columns: {
+      plan_id: ref("mfg_control_plan"),
+      sort_order: whole("$ >= 1"),
+      name: required,
+      kind: choice(CONTROL_KINDS),
+      unit: text,
+      lower_limit: optionalSigned("qty4"),
+      upper_limit: optionalSigned("qty4"),
+    },
+    unique: [["plan_id", "sort_order"]],
+    checks: [
+      "kind = 'attribute' OR lower_limit IS NOT NULL OR upper_limit IS NOT NULL",
+      "lower_limit IS NULL OR upper_limit IS NULL OR lower_limit <= upper_limit",
+    ],
+  },
+  inspection: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      plan_id: ref("mfg_control_plan"),
+      lot_id: optionalRef("stock_lot"),
+      source_type: required,
+      source_id: anyId,
+      inspector_id: optionalRef("employee_staff"),
+      result: choice(INSPECTION_RESULTS, "pending"),
+      completed_at: optionalInstant,
+      note: text,
+    },
+    search: ["code", "note"],
+    unique: [["code_key"]],
+    index: [
+      ["result", "created_at"],
+      ["lot_id"],
+      ["source_type", "source_id"],
+      ["plan_id"],
+    ],
+    checks: ["(result = 'pending') = (completed_at IS NULL)"],
+  },
+  inspection_value: {
+    columns: {
+      inspection_id: ref("mfg_inspection"),
+      point_name: required,
+      kind: choice(CONTROL_KINDS),
+      unit: text,
+      lower_limit: optionalSigned("qty4"),
+      upper_limit: optionalSigned("qty4"),
+      sort_order: whole("$ >= 1"),
+      sample_no: whole("$ >= 1"),
+      value: optionalSigned("qty4"),
+      is_ok: optionalFlag,
+      completed_at: optionalInstant,
+    },
+    unique: [["inspection_id", "sort_order", "sample_no"]],
+  },
+  nonconformity: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      origin: choice(NONCONFORMITY_ORIGINS),
+      inspection_id: optionalRef("mfg_inspection"),
+      product_id: ref("product_product"),
+      lot_id: optionalRef("stock_lot"),
+      work_order_id: optionalRef("mfg_work_order"),
+      account_id: optionalRef("party_account"),
+      qty: quantity,
+      description: required,
+      decision: optionalChoice(NONCONFORMITY_DECISIONS),
+      decision_note: text,
+      decided_at: optionalInstant,
+      status: choice(NONCONFORMITY_STATUSES, "open"),
+    },
+    search: ["code", "description"],
+    unique: [["code_key"]],
+    index: [
+      ["status", "created_at"],
+      ["lot_id"],
+      ["inspection_id"],
+      ["product_id"],
+      ["account_id"],
+      ["work_order_id"],
+    ],
+    checks: ["(status = 'open') = (decision IS NULL)"],
+  },
+  corrective_action: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      nonconformity_id: optionalRef("mfg_nonconformity"),
+      subject: required,
+      cause: text,
+      action: text,
+      owner_id: ref("employee_staff"),
+      due_on: day,
+      done_on: optionalDay,
+      check_note: text,
+      is_effective: optionalFlag,
+      checked_on: optionalDay,
+      closed_at: optionalInstant,
+      status: choice(ACTION_STATUSES, "open"),
+    },
+    search: ["code", "subject"],
+    unique: [["code_key"]],
+    index: [["status", "due_on"], ["nonconformity_id"], ["owner_id"]],
+    checks: [
+      "status = 'open' OR (cause <> '' AND action <> '' AND done_on IS NOT NULL)",
+      "status <> 'closed' OR (is_effective = 1 AND checked_on IS NOT NULL AND closed_at IS NOT NULL)",
+    ],
+  },
+  // equipment
+  equipment: {
+    columns: {
+      object_id: ref("asset_object"),
+      kind: choice(EQUIPMENT_KINDS),
+      workcenter_id: optionalRef("mfg_workcenter"),
+      cavities: whole("$ >= 1", 1),
+      opening_meter: whole("$ >= 0", 0),
+    },
+    unique: [["object_id"]],
+    index: [["workcenter_id"]],
+    checks: ["kind = 'mould' OR workcenter_id IS NOT NULL"],
+    raw: [
+      "CREATE UNIQUE INDEX $_mould_idx ON $ (workcenter_id) WHERE kind = 'mould' AND workcenter_id IS NOT NULL AND deleted_at IS NULL",
+    ],
+  },
+  equipment_usage: {
+    class: "ledger",
+    columns: {
+      equipment_id: ref("mfg_equipment"),
+      operation_log_id: ref("mfg_operation_log"),
+      run_min: { sql: "INTEGER NOT NULL DEFAULT 0", spec: { type: "integer" } },
+      strokes: { sql: "INTEGER NOT NULL DEFAULT 0", spec: { type: "integer" } },
+      reverses_id: optionalRef("mfg_equipment_usage"),
+    },
+    raw: [
+      "CREATE UNIQUE INDEX $_reverses_idx ON $ (reverses_id) WHERE reverses_id IS NOT NULL",
+    ],
+    index: [["equipment_id", "created_at"], ["operation_log_id"]],
+  },
+  breakdown: {
+    columns: {
+      code: required,
+      code_key: key("code"),
+      equipment_id: ref("mfg_equipment"),
+      reported_at: instant,
+      description: required,
+      reported_by: optionalRef("employee_staff"),
+      fixed_at: optionalInstant,
+      work_done: text,
+      fixed_by: text,
+    },
+    search: ["code", "description", "work_done"],
+    unique: [["code_key"]],
+    index: [["equipment_id", "reported_at"], ["fixed_at"]],
+    checks: [
+      "fixed_at IS NULL OR (work_done <> '' AND fixed_at >= reported_at)",
+    ],
+  },
+});
 
+/** The declarations of the tables by their short name, for the store. */
+const MFG_TABLE = SCHEMA.table;
+
+/** A table of the engine by its name without the prefix. */
+type MfgTableName = keyof typeof MFG_TABLE;
+
+const MFG_SCHEMA_V1_SQL = SCHEMA.sql;
 /** The declarations of the tables, for the undo stack, the sample and the backup. */
-const MFG_TABLES: readonly TableDefinition[] = Object.freeze([SETTING.table]);
+const MFG_TABLES = SCHEMA.tables;
+const SETTING_TABLE = MFG_TABLE.setting;
 
-const SETTING_TABLE = SETTING.table;
-
-export { ENGINE, SETTING_TABLE, MFG_SCHEMA_V1_SQL, MFG_TABLES };
+export type { MfgTableName };
+export { ENGINE, MFG_SCHEMA_V1_SQL, MFG_TABLE, MFG_TABLES, SETTING_TABLE };

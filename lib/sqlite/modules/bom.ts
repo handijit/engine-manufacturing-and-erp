@@ -1,0 +1,231 @@
+import { RECIPE, WORKCENTER } from "@handijitcom/engine-manufacturing-and-erp";
+import type {
+  Recipe,
+  RecipeDetail,
+  RecipeState,
+} from "@handijitcom/domain-manufacturing";
+import type { RecordService } from "@handijitcom/engine-kit";
+import {
+  fieldOf,
+  operation,
+  operationTable,
+  tableRecord,
+  textOf,
+} from "@handijitcom/engine-kit/sqlite";
+import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
+import { z } from "zod";
+
+import { freeCode, IN, refuse } from "../kit";
+import { createRecipeForms, inOurWords, productRef } from "../recipes";
+import type { ComponentRow, OperationRow } from "../recipes";
+import { MFG_TABLE } from "../schema";
+import type { MfgWorld, ProductHead } from "../world";
+
+const revision = z.object({ id: IN.id, version: IN.version });
+
+/** `bom`: the work centres, and the recipes with their revisions. */
+const bomModule = (world: MfgWorld): OperationTable => {
+  const { clock, data, headsOf, nextCode, operations, read, recipes, record } =
+    world;
+
+  // --- İş istasyonu -----------------------------------------------------------------------
+  const stations = world.store("workcenter");
+  const workcenters = tableRecord(data, {
+    table: MFG_TABLE.workcenter,
+    select: `t.code, t.name, t.hourly_rate, t.daily_minutes, t.is_outsource, t.active,
+      (SELECT COUNT(*) FROM mfg_wo_operation o WHERE o.workcenter_id = t.id
+        AND o.status IN ('ready', 'running', 'paused') AND o.deleted_at IS NULL) AS waiting`,
+    booleans: ["is_outsource", "active"],
+    sorts: {
+      code: "t.code_key",
+      name: "t.name",
+      hourly_rate: "t.hourly_rate",
+    },
+    filters: { active: "t.active" },
+    name: "t.name",
+    keys: { code: "code_key" },
+    write: ({ previous, value }) => ({
+      ...freeCode(
+        stations,
+        textOf(value("code")).trim() || nextCode("workcenter", "IST"),
+        previous?.id
+      ),
+      name: value("name"),
+      hourly_rate: value("hourly_rate"),
+      daily_minutes: value("daily_minutes"),
+      is_outsource: value("is_outsource") === true ? 1 : 0,
+      active: value("active") === false ? 0 : 1,
+    }),
+    canRemove: ({ id }) => {
+      if (
+        read.one(
+          `SELECT 1 FROM manufacturing_operation WHERE work_center_id = ?1 AND deleted_at IS NULL
+            UNION ALL SELECT 1 FROM mfg_wo_operation WHERE workcenter_id = ?1 AND deleted_at IS NULL
+            UNION ALL SELECT 1 FROM mfg_equipment WHERE workcenter_id = ?1 AND deleted_at IS NULL
+            LIMIT 1`,
+          id
+        ) !== undefined
+      )
+        refuse(
+          "WRONG_STATUS",
+          "Bu istasyon reçetede, üretim emrinde ya da bir makinede geçiyor, silinemez. Kullanımda işaretini kaldırın."
+        );
+    },
+  });
+
+  // --- Reçete -----------------------------------------------------------------------------
+  const { toInput, toRow } = createRecipeForms(world);
+  const rowOf = (recipe: Recipe, { name }: ProductHead) => ({
+    id: recipe.id,
+    version: recipe.version,
+    created_at: recipe.createdAt,
+    updated_at: recipe.updatedAt,
+    deleted_at: null,
+    product: recipe.item.id,
+    product_name: name,
+    revision: recipe.revision,
+    state: recipe.state,
+    valid_from: recipe.validFrom,
+    output_quantity: recipe.outputQuantity,
+    component_count: recipe.lineCount,
+    operation_count: recipe.operationCount,
+  });
+  const cardOf = (recipe: RecipeDetail) => ({
+    ...rowOf(recipe, world.headOf(recipe.item.id)),
+    ...toRow(recipe),
+    is_used: recipe.isUsed,
+  });
+  const find = (id: string): RecipeDetail | null =>
+    read.one(
+      "SELECT 1 FROM manufacturing_recipe WHERE id = ? AND deleted_at IS NULL",
+      id
+    ) === undefined
+      ? null
+      : recipes.get(id);
+  const boms: RecordService = {
+    list: ({ filters, limit, offset, search, sort }) => {
+      const states = (filters.state ?? []) as readonly RecipeState[];
+      const products = (filters.product ?? []) as readonly string[];
+      const found = recipes
+        .list()
+        .filter(
+          ({ item, state }) =>
+            (states.length === 0 || states.includes(state)) &&
+            (products.length === 0 || products.includes(item.id))
+        );
+      const heads = headsOf([...new Set(found.map(({ item }) => item.id))]);
+      const named = found.map((recipe) => ({
+        recipe,
+        head: heads.get(recipe.item.id) as ProductHead,
+      }));
+      const wanted = search.toLocaleLowerCase("tr-TR");
+      const rows = named
+        .filter(({ head }) =>
+          `${head.code} ${head.name}`
+            .toLocaleLowerCase("tr-TR")
+            .includes(wanted)
+        )
+        // The newest revision of a product comes first, whichever way the products go.
+        .sort(
+          (a, b) =>
+            a.head.name.localeCompare(b.head.name, "tr") *
+              (sort.direction === "desc" ? -1 : 1) ||
+            a.recipe.item.id.localeCompare(b.recipe.item.id) ||
+            b.recipe.revision - a.recipe.revision
+        );
+      return {
+        rows: rows
+          .slice(offset, offset + limit)
+          .map(({ head, recipe }) => rowOf(recipe, head)),
+        total: rows.length,
+      };
+    },
+    get: (id) => {
+      const recipe = find(id);
+      return recipe === null ? null : cardOf(recipe);
+    },
+    save: ({ id, values, version }, previous) => {
+      const value = fieldOf(values, previous);
+      return inOurWords(
+        () =>
+          recipes.save({
+            ...(id === null ? {} : { id, version: version as number }),
+            ...toInput({
+              product: value("product") as string,
+              validFrom: value("valid_from") as string,
+              outputQuantity: value("output_quantity") as number,
+              components: value("components") as readonly ComponentRow[],
+              operations: (value("operations") ??
+                []) as readonly OperationRow[],
+            }),
+          }).id
+      );
+    },
+    remove: ({ id, version }) => {
+      recipes.remove({ id, version });
+    },
+    restore: ({ id, version }) => cardOf(recipes.restore({ id, version })),
+  };
+  const need = (id: string): RecipeDetail =>
+    find(id) ?? refuse("NOT_FOUND", "Reçete bulunamadı.");
+
+  return {
+    ...record(WORKCENTER as never, workcenters),
+    ...record(RECIPE as never, boms),
+    ...operationTable(operations, "bom", {
+      "bom.bom.newRevision": operation({
+        input: z.object({ id: IN.id, validFrom: IN.day.optional() }),
+        undo: "Yeni sürüm",
+        run: ({ id, validFrom = clock.today() }) => {
+          need(id);
+          return { id: recipes.revise({ id, validFrom }).id };
+        },
+      }),
+      "bom.bom.activate": operation({
+        input: revision,
+        undo: "Reçeteyi yürürlüğe alma",
+        run: ({ id, version }) => {
+          need(id);
+          const { state } = inOurWords(() => recipes.activate({ id, version }));
+          return { state };
+        },
+      }),
+      "bom.explode": operation({
+        input: z.object({
+          product: IN.id.optional(),
+          recipe: IN.id.optional(),
+          quantity: IN.quantity,
+        }),
+        run: ({ product, quantity, recipe }) => {
+          const { nodes, totals } = inOurWords(() =>
+            recipes.explode({
+              quantity,
+              ...(product === undefined ? {} : { item: productRef(product) }),
+              ...(recipe === undefined ? {} : { recipeId: recipe }),
+            })
+          );
+          const heads = headsOf([...new Set(nodes.map(({ item }) => item.id))]);
+          const named = (id: string) => {
+            const { code, name, type, unit } = heads.get(id) as ProductHead;
+            return { product: id, code, name, type, unit };
+          };
+          return {
+            nodes: nodes.map((node) => ({
+              ...named(node.item.id),
+              level: node.level,
+              parent: node.parent,
+              quantity: node.quantity,
+            })),
+            totals: totals.map((total) => ({
+              ...named(total.item.id),
+              quantity: total.quantity,
+              isMade: total.isMade,
+            })),
+          };
+        },
+      }),
+    }),
+  };
+};
+
+export { bomModule };
