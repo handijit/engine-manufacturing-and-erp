@@ -23,4 +23,5 @@ export {
 } from "./shared/records";
 export * from "./shared/records/index";
 export { REPORT_GROUPS, REPORTS } from "./shared/reports";
+export * from "./shared/scan";
 export { ENGINE_TERMS } from "./shared/terms";

@@ -47,6 +47,12 @@ const WORK_ORDER_STATUS_OPTIONS = options({
 });
 const WORK_ORDER_STATUSES = values(WORK_ORDER_STATUS_OPTIONS);
 
+const POSTING_KIND_OPTIONS = options({
+  issue: "Malzeme çekme",
+  output: "Mamul girişi",
+});
+const POSTING_KINDS = values(POSTING_KIND_OPTIONS);
+
 const OPERATION_STATUS_OPTIONS = options({
   waiting: "Bekliyor",
   ready: "Hazır",
@@ -160,6 +166,7 @@ const labelOf = (list: readonly Option[], value: string): string =>
 type ProductType = (typeof PRODUCT_TYPE_OPTIONS)[number]["value"];
 type WarehouseRole = keyof typeof WAREHOUSE_ROLES;
 type WorkOrderStatus = (typeof WORK_ORDER_STATUSES)[number];
+type PostingKind = (typeof POSTING_KINDS)[number];
 type OperationStatus = (typeof OPERATION_STATUSES)[number];
 type OperationEvent = (typeof OPERATION_EVENTS)[number];
 type LotState = (typeof LOT_STATES)[number];
@@ -169,6 +176,7 @@ export type {
   OperationEvent,
   OperationStatus,
   Option,
+  PostingKind,
   ProductType,
   WarehouseRole,
   WorkOrderStatus,
@@ -205,6 +213,8 @@ export {
   PACKAGE_KINDS,
   PACKAGE_STATUS_OPTIONS,
   PACKAGE_STATUSES,
+  POSTING_KIND_OPTIONS,
+  POSTING_KINDS,
   PRODUCT_TYPE_OPTIONS,
   REASON_KIND_OPTIONS,
   REASON_KINDS,

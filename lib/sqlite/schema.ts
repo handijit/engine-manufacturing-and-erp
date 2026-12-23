@@ -15,6 +15,7 @@ import {
   OUTSOURCE_STATUSES,
   PACKAGE_KINDS,
   PACKAGE_STATUSES,
+  POSTING_KINDS,
   REASON_KINDS,
   WORK_ORDER_STATUSES,
 } from "@handijitcom/engine-manufacturing-and-erp";
@@ -95,6 +96,8 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       release_note: text,
       released_at: optionalInstant,
       closed_at: optionalInstant,
+      // What it cost, frozen when it is closed.
+      cost_json: object,
       note: text,
     },
     search: ["code", "note"],
@@ -126,12 +129,28 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       workcenter_id: ref("mfg_workcenter"),
       setup_min: whole("$ >= 0", 0),
       unit_sec: whole("$ >= 0", 0),
+      // The station's rate on the day of the release.
+      hourly_rate: scaled("kurus"),
       is_outsource: flag(),
       queue_order: optionalWhole(),
       status: choice(OPERATION_STATUSES, "waiting"),
     },
     unique: [["work_order_id", "seq"]],
     index: [["workcenter_id", "status", "queue_order"]],
+  },
+  // What one issue of materials, or one entry of finished goods, moved: the movements name it as
+  // their source, an issue's line its material. The family tree of a lot is read through it.
+  posting: {
+    columns: {
+      work_order_id: ref("mfg_work_order"),
+      kind: choice(POSTING_KINDS),
+      at: instant,
+      note: text,
+      reversed_at: optionalInstant,
+      reverse_reason: text,
+    },
+    index: [["work_order_id", "at"], ["at"]],
+    checks: ["(reversed_at IS NULL) = (reverse_reason = '')"],
   },
   // shopfloor
   reason: {
@@ -212,22 +231,6 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
     index: [["lot_id", "created_at"]],
   },
   // trace
-  lot_link: {
-    class: "ledger",
-    columns: {
-      input_lot_id: ref("stock_lot"),
-      // An order whose product keeps no lots has none: the trail ends at the order.
-      output_lot_id: optionalRef("stock_lot"),
-      work_order_id: ref("mfg_work_order"),
-      qty: quantity,
-      stock_movement_id: ref("stock_movement"),
-      reverses_id: optionalRef("mfg_lot_link"),
-    },
-    raw: [
-      "CREATE UNIQUE INDEX $_reverses_idx ON $ (reverses_id) WHERE reverses_id IS NOT NULL",
-    ],
-    index: [["input_lot_id"], ["output_lot_id"], ["work_order_id"]],
-  },
   package: {
     columns: {
       code: required,
@@ -272,10 +275,10 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
     class: "derived",
     columns: {
       product_id: anyId,
-      material: scaled("kurus"),
-      conversion: scaled("kurus"),
-      overhead: scaled("kurus"),
-      total: scaled("kurus"),
+      material: scaled("price4"),
+      conversion: scaled("price4"),
+      overhead: scaled("price4"),
+      total: scaled("price4"),
       bom_revision_id: anyId,
       computed_at: instant,
     },

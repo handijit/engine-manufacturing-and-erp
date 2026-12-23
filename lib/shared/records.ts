@@ -7,6 +7,7 @@ import {
   REASON,
   RECIPE,
   WAREHOUSE,
+  WORK_ORDER,
   WORKCENTER,
 } from "./records/index";
 
@@ -22,6 +23,7 @@ const SERVICE_RECORDS = Object.freeze([
   WAREHOUSE,
   REASON,
   EMPLOYEE,
+  WORK_ORDER,
 ]) as unknown as readonly RecordDefinition[];
 
 /** Every record, in the order the export and the import list them. */

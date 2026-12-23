@@ -1,54 +1,102 @@
-import { REASON } from "@handijitcom/engine-manufacturing-and-erp";
-import { tableRecord, textOf } from "@handijitcom/engine-kit/sqlite";
+import {
+  REASON,
+  OPERATION_EVENTS,
+} from "@handijitcom/engine-manufacturing-and-erp";
+import {
+  operation,
+  operationTable,
+  tableRecord,
+  textOf,
+} from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 
-import { freeCode, refuse } from "../kit";
+import { z } from "zod";
+
+import { freeCode, IN, refuse } from "../kit";
+import type { OperationEvents } from "../production/events";
+import { createScanReader, scanState } from "../production/scan";
 import { MFG_TABLE } from "../schema";
 import type { MfgWorld } from "../world";
 
-/** `shopfloor`: why a machine stood still or a piece was scrapped. */
-const shopfloorModule = ({
-  data,
-  nextCode,
-  read,
-  record,
-  store,
-}: MfgWorld): OperationTable => {
+/** `shopfloor`: what happens at the stations, by hand or by the workshop's cards, and why. */
+const shopfloorModule = (
+  world: MfgWorld,
+  { events }: { readonly events: OperationEvents }
+): OperationTable => {
+  const { data, nextCode, operations, read, record, store } = world;
+  const scan = createScanReader(world, { events });
   const reasons = store("reason");
-  return record(
-    REASON as never,
-    tableRecord(data, {
-      table: MFG_TABLE.reason,
-      select: "t.kind, t.code, t.name, t.planned",
-      booleans: ["planned"],
-      sorts: { kind: "t.kind", code: "t.code_key", name: "t.name" },
-      filters: { kind: "t.kind" },
-      name: "t.name",
-      keys: { code: "code_key" },
-      write: ({ previous, value }) => ({
-        kind: value("kind"),
-        ...freeCode(
-          reasons,
-          textOf(value("code")).trim() || nextCode("reason", "N"),
-          previous?.id
-        ),
-        name: value("name"),
-        planned: value("planned") === true ? 1 : 0,
+  const service = tableRecord(data, {
+    table: MFG_TABLE.reason,
+    select: "t.kind, t.code, t.name, t.planned",
+    booleans: ["planned"],
+    sorts: { kind: "t.kind", code: "t.code_key", name: "t.name" },
+    filters: { kind: "t.kind" },
+    name: "t.name",
+    keys: { code: "code_key" },
+    write: ({ previous, value }) => ({
+      kind: value("kind"),
+      ...freeCode(
+        reasons,
+        textOf(value("code")).trim() || nextCode("reason", "N"),
+        previous?.id
+      ),
+      name: value("name"),
+      planned: value("planned") === true ? 1 : 0,
+    }),
+    canRemove: ({ id }) => {
+      if (
+        read.one(
+          "SELECT 1 FROM mfg_operation_log WHERE reason_id = ? LIMIT 1",
+          id
+        ) !== undefined
+      )
+        refuse(
+          "WRONG_STATUS",
+          "Bu neden üretim kaydında geçiyor, silinemez. Adını değiştirebilirsiniz."
+        );
+    },
+  });
+  return {
+    ...record(REASON as never, service),
+    ...operationTable(operations, "shopfloor", {
+      "shopfloor.event": operation({
+        input: z.object({
+          operation: IN.id,
+          event: z.enum(OPERATION_EVENTS as unknown as [string, ...string[]]),
+          quantity: IN.quantity.nullable().default(null),
+          reason: IN.id.nullable().default(null),
+          justification: IN.note,
+          employee: IN.id.nullable().default(null),
+          at: z.iso.datetime().optional(),
+        }),
+        write: true,
+        run: (input) => ({
+          id: events.write({
+            ...input,
+            event: input.event as (typeof OPERATION_EVENTS)[number],
+            source: "screen",
+          }),
+        }),
       }),
-      canRemove: ({ id }) => {
-        if (
-          read.one(
-            "SELECT 1 FROM mfg_operation_log WHERE reason_id = ? LIMIT 1",
-            id
-          ) !== undefined
-        )
-          refuse(
-            "WRONG_STATUS",
-            "Bu neden üretim kaydında geçiyor, silinemez. Adını değiştirebilirsiniz."
-          );
-      },
-    })
-  );
+      "shopfloor.event.reverse": operation({
+        input: z.object({
+          event: IN.id,
+          reason: z.string().trim().min(1, "Nedenini yazın.").max(300),
+        }),
+        write: true,
+        run: ({ event, reason }) => ({ id: events.reverse(event, reason) }),
+      }),
+      "shopfloor.scan": operation({
+        input: z.object({
+          code: z.string().min(1).max(200),
+          state: scanState.default(scanState.parse({})),
+        }),
+        write: true,
+        run: ({ code, state }) => scan(code, state),
+      }),
+    }),
+  };
 };
 
 export { shopfloorModule };

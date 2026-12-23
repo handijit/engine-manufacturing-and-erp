@@ -9,6 +9,9 @@ import type {
 } from "@handijitcom/engine-kit/sqlite";
 
 import { MFG_MIGRATION_CHAIN } from "./chain";
+import { createCosting } from "./costing";
+import { createGoods } from "./goods";
+import { createLotRules } from "./lots";
 import { bomModule } from "./modules/bom";
 import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
@@ -20,7 +23,11 @@ import { shopfloorModule } from "./modules/shopfloor";
 import { staffModule } from "./modules/staff";
 import { stockModule } from "./modules/stock";
 import { transferModule } from "./modules/transfer";
+import { workordersModule } from "./modules/workorders";
 import { installPlaces } from "./places";
+import { createOperationEvents } from "./production/events";
+import { createOrderFlow } from "./production/flow";
+import { createProduction } from "./production/orders";
 import { ENGINE } from "./schema";
 import { createWorld } from "./world";
 import type { MfgWorld } from "./world";
@@ -66,13 +73,26 @@ const createMfgDataHost = ({
       : { sector: { modules: sector.modules } }),
     operations: (engine) => {
       const world = createWorld(engine, { program, stylesheet });
+      const goods = createGoods(world);
+      const lots = createLotRules(world);
+      const costing = createCosting(world);
+      const flow = createOrderFlow(world);
+      const production = createProduction(world, { flow, goods });
+      const events = createOperationEvents(world, { production });
       const operations = {
         ...coreModule(world),
         ...partyModule(world),
         ...catalogModule(world),
         ...bomModule(world),
         ...stockModule(world),
-        ...shopfloorModule(world),
+        ...workordersModule(world, {
+          costing,
+          flow,
+          goods,
+          lots,
+          production,
+        }),
+        ...shopfloorModule(world, { events }),
         ...staffModule(world),
         ...shellModule(world, {
           sources: world.registry.sources,

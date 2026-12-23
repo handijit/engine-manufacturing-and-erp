@@ -63,6 +63,7 @@ import type {
   SettingStore,
 } from "@handijitcom/engine-kit/sqlite";
 
+import { PRODUCTION_KINDS } from "./goods";
 import { createReader, refuse } from "./kit";
 import type { Reader } from "./kit";
 import { createParty } from "./party";
@@ -235,6 +236,7 @@ const createWorld = (
   const stock = createStockService(facts, {
     // A count or a late receipt puts it right; the stock report names what is below zero.
     negativeStock: () => "allow",
+    movementKinds: PRODUCTION_KINDS,
   });
   const product = createProductService(data, {
     onEvent: (event) => {

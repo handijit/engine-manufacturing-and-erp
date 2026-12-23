@@ -1,0 +1,176 @@
+import type { OperationEvent } from "@handijitcom/engine-manufacturing-and-erp";
+
+import { said } from "../goods";
+import { refuse } from "../kit";
+import type { MfgWorld, StoredRow } from "../world";
+import type { OperationRow, Production } from "./orders";
+
+type LogRow = StoredRow & {
+  readonly operation_id: string;
+  readonly event: OperationEvent;
+  readonly at: string;
+  readonly qty: number | null;
+  readonly reason_id: string | null;
+  readonly employee_id: string | null;
+  readonly source: "scan" | "screen" | "outsource";
+  readonly outsource_id: string | null;
+  readonly reverses_id: string | null;
+};
+
+type EventInput = {
+  readonly operation: string;
+  readonly event: OperationEvent;
+  readonly quantity?: number | null | undefined;
+  readonly reason?: string | null | undefined;
+  readonly justification?: string | undefined;
+  readonly employee?: string | null | undefined;
+  /** When it happened; default now. */
+  readonly at?: string | undefined;
+  readonly source: LogRow["source"];
+  readonly outsource?: string;
+};
+
+type OperationEvents = {
+  /** Writes one event; answers its id. */
+  readonly write: (input: EventInput) => string;
+  /** Takes one back with a line of its own; answers the reversing line's id. */
+  readonly reverse: (id: string, why: string) => string;
+  /** The quantity an operation may report before a reason is asked, and what it reported. */
+  readonly limitOf: (operation: OperationRow) => {
+    readonly handed: number;
+    readonly reported: number;
+  };
+};
+
+const COUNTED: ReadonlySet<string> = new Set(["good", "scrap"]);
+/** The kind of reason each event asks for. */
+const REASON_OF: Readonly<Partial<Record<OperationEvent, string>>> = {
+  scrap: "scrap",
+  down_start: "downtime",
+};
+
+/** The ledger of what happens at the stations: lines are added, never changed. */
+const createOperationEvents = (
+  world: MfgWorld,
+  { production }: { readonly production: Production }
+): OperationEvents => {
+  const { clock, headOf, read, store } = world;
+  const log = store<LogRow>("operation_log");
+  const limitOf: OperationEvents["limitOf"] = (operation) => {
+    const { good, scrap } = production.totalsOf(operation.id);
+    return { handed: production.handedTo(operation), reported: good + scrap };
+  };
+  const reasonOf = (
+    event: OperationEvent,
+    id: string | null
+  ): string | null => {
+    const kind = REASON_OF[event];
+    if (kind === undefined) return null;
+    if (id === null)
+      return refuse(
+        "INVALID",
+        kind === "scrap" ? "Fire nedenini seçin." : "Duruş nedenini seçin.",
+        { field: "reason" }
+      );
+    if (
+      read.one(
+        "SELECT 1 FROM mfg_reason WHERE id = ? AND kind = ? AND deleted_at IS NULL",
+        id,
+        kind
+      ) === undefined
+    )
+      refuse("INVALID", "Bu neden bu kayıt için değil; başka neden seçin.", {
+        field: "reason",
+      });
+    return id;
+  };
+  return {
+    limitOf,
+    write: ({
+      at = clock.now(),
+      employee = null,
+      event,
+      justification = "",
+      operation: id,
+      outsource = null,
+      quantity = null,
+      reason = null,
+      source,
+    }) => {
+      const operation = production.operation(id);
+      const order = production.openOrder(operation.work_order_id);
+      if (Date.parse(at) > Date.parse(clock.now()))
+        refuse("INVALID", "Kayıt ileri bir saate yazılmaz.", { field: "at" });
+      const isCounted = COUNTED.has(event);
+      if (isCounted) {
+        if (quantity === null)
+          return refuse("INVALID", "Adedi yazın.", { field: "quantity" });
+        const { handed, reported } = limitOf(operation);
+        if (reported + quantity > handed && justification === "") {
+          const head = headOf(order.product_id);
+          refuse(
+            "INVALID",
+            `${operation.name}: ${said(handed, head)} geldi, bu kayıtla ${said(reported + quantity, head)} olur. Nedenini kısaca yazın.`,
+            {
+              field: "justification",
+              details: {
+                reason: "overLimit",
+                handed,
+                reported: reported + quantity,
+              },
+            }
+          );
+        }
+      }
+      const { id: line } = log.insert({
+        operation_id: id,
+        event,
+        at,
+        qty: isCounted ? quantity : null,
+        reason_id: reasonOf(event, reason),
+        justification,
+        employee_id: employee,
+        source,
+        outsource_id: outsource,
+      });
+      production.refresh(order.id);
+      return line;
+    },
+    reverse: (id, why) => {
+      const line = log.get(id) ?? refuse("NOT_FOUND", "Kayıt bulunamadı.");
+      const operation = production.operation(line.operation_id);
+      const order = production.openOrder(operation.work_order_id);
+      if (
+        line.reverses_id !== null ||
+        read.one(
+          "SELECT 1 FROM mfg_operation_log WHERE reverses_id = ?",
+          id
+        ) !== undefined
+      )
+        refuse("WRONG_STATUS", "Bu kayıt zaten geri alındı.");
+      const { id: back } = log.insert({
+        operation_id: line.operation_id,
+        event: line.event,
+        at: clock.now(),
+        qty: line.qty,
+        reason_id: line.reason_id,
+        justification: why,
+        employee_id: line.employee_id,
+        source: line.source,
+        outsource_id: line.outsource_id,
+        reverses_id: line.id,
+      });
+      production.refresh(order.id);
+      const received = production.receivedOf(order.id);
+      if (received > production.goodOf(order.id))
+        refuse(
+          "WRONG_STATUS",
+          "Bu sağlamlar depoya girdi. Önce mamul girişini geri alın."
+        );
+      return back;
+    },
+  };
+};
+
+export type { EventInput, LogRow, OperationEvents };
+export { createOperationEvents };
