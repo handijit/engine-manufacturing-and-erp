@@ -189,6 +189,11 @@ const catalogModule = (world: MfgWorld): OperationTable => {
           warehouse: customOf(card).warehouse ?? null,
           critical,
           opening_stock: null,
+          standard_cost:
+            read.one<{ total: number }>(
+              "SELECT total FROM mfg_standard_cost WHERE product_id = ?",
+              card.id
+            )?.total ?? null,
           is_critical: critical !== null && stock.onHand(variantId) < critical,
         };
       },

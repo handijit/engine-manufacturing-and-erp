@@ -15,6 +15,7 @@ import { createLotRules } from "./lots";
 import { bomModule } from "./modules/bom";
 import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
+import { costingModule } from "./modules/costing";
 import { dashboardModule } from "./modules/dashboard";
 import { partyModule } from "./modules/party";
 import { sampleModule } from "./modules/sample";
@@ -25,6 +26,7 @@ import { stockModule } from "./modules/stock";
 import { transferModule } from "./modules/transfer";
 import { workordersModule } from "./modules/workorders";
 import { installPlaces } from "./places";
+import { createOrderCosts } from "./production/costs";
 import { createOperationEvents } from "./production/events";
 import { createOrderFlow } from "./production/flow";
 import { createProduction } from "./production/orders";
@@ -78,6 +80,7 @@ const createMfgDataHost = ({
       const costing = createCosting(world);
       const flow = createOrderFlow(world);
       const production = createProduction(world, { flow, goods });
+      const orderCost = createOrderCosts(world, { costing, production });
       const events = createOperationEvents(world, { production });
       const operations = {
         ...coreModule(world),
@@ -90,9 +93,11 @@ const createMfgDataHost = ({
           flow,
           goods,
           lots,
+          orderCost,
           production,
         }),
         ...shopfloorModule(world, { events }),
+        ...costingModule(world, { costing, orderCost, production }),
         ...staffModule(world),
         ...shellModule(world, {
           sources: world.registry.sources,

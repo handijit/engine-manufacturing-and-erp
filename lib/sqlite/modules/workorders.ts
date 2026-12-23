@@ -1,4 +1,3 @@
-import { mulDiv } from "@handijitcom/decimal";
 import type { Price4, Qty4 } from "@handijitcom/decimal";
 import type { WarehouseId } from "@handijitcom/domain-stock";
 import { labelOf } from "@handijitcom/engine-manufacturing-and-erp";
@@ -19,11 +18,11 @@ import type { Clause, OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { z } from "zod";
 
 import type { Costing } from "../costing";
-import { timeCost } from "../costing";
 import type { Goods } from "../goods";
 import { said } from "../goods";
 import { IN, refuse } from "../kit";
 import type { LotRules } from "../lots";
+import type { OrderCost } from "../production/costs";
 import type { OrderFlow } from "../production/flow";
 import { POSTING_SOURCE } from "../production/orders";
 import type {
@@ -33,7 +32,6 @@ import type {
   PostingRow,
   Production,
 } from "../production/orders";
-import { ONE } from "../recipes";
 import { MFG_TABLE } from "../schema";
 import { hit } from "../world";
 import type { MfgWorld, StoredRow } from "../world";
@@ -58,6 +56,7 @@ type WorkOrderParts = {
   readonly costing: Costing;
   readonly flow: OrderFlow;
   readonly goods: Goods;
+  readonly orderCost: (order: OrderRow) => OrderCost;
   readonly lots: LotRules;
   readonly production: Production;
 };
@@ -65,7 +64,7 @@ type WorkOrderParts = {
 /** `workorders`: an order from its draft to its close, with what it took and gave. */
 const workordersModule = (
   world: MfgWorld,
-  { costing, flow, goods, lots, production }: WorkOrderParts
+  { costing, flow, goods, lots, orderCost, production }: WorkOrderParts
 ): OperationTable => {
   const { clock, data, headOf, headsOf, homeOf, nextCode, operations, read } =
     world;
@@ -270,53 +269,6 @@ const workordersModule = (
     });
   };
 
-  // --- Maliyet ----------------------------------------------------------------------------
-  const outsourcedCost = (order: string): number =>
-    read
-      .all<{ quantity: number; price: number }>(
-        `SELECT g.qty AS quantity, j.unit_price AS price FROM mfg_operation_log g
-          JOIN mfg_outsource j ON j.id = g.outsource_id JOIN mfg_wo_operation o ON o.id = g.operation_id
-          WHERE o.work_order_id = ? AND j.unit_price IS NOT NULL AND g.reverses_id IS NULL
-            AND NOT EXISTS (SELECT 1 FROM mfg_operation_log r WHERE r.reverses_id = g.id)`,
-        order
-      )
-      .reduce(
-        (sum, { price, quantity }) => sum + mulDiv(quantity, price * 100, ONE),
-        0
-      );
-
-  const costOf = (order: OrderRow) => {
-    const spent = [...production.issuedOf([order.id]).values()].reduce(
-      (sum, { cost }) => sum + cost,
-      0
-    );
-    const conversion = production.operationsOf(order.id).reduce((sum, row) => {
-      const { runMinutes } = production.totalsOf(row.id);
-      return sum + timeCost(runMinutes * 60, row.hourly_rate);
-    }, outsourcedCost(order.id));
-    const actual = costing.withOverhead(spent, conversion);
-    const good = production.goodOf(order.id);
-    const unit = costing.recipeCostOf(order.bom_revision_id);
-    const times = (amount: number): number => mulDiv(amount, good, ONE);
-    const standard = {
-      material: times(unit.material),
-      conversion: times(unit.conversion),
-      overhead: times(unit.overhead),
-      total: times(unit.total),
-    };
-    return {
-      good,
-      actual,
-      standard,
-      difference: {
-        material: actual.material - standard.material,
-        conversion: actual.conversion - standard.conversion,
-        overhead: actual.overhead - standard.overhead,
-        total: actual.total - standard.total,
-      },
-      unit: good === 0 ? null : mulDiv(actual.total, ONE, good),
-    };
-  };
   const lotStock = (lot: string): number =>
     (
       read.one<{ quantity: number }>(
@@ -407,7 +359,7 @@ const workordersModule = (
                 ? JSON.parse(order["cost_json"] as string)
                 : order.status === "draft"
                   ? null
-                  : costOf(order),
+                  : orderCost(order),
           };
         },
       }),
@@ -680,7 +632,7 @@ const workordersModule = (
           }
           touch(id, {
             closed_at: clock.now(),
-            cost_json: JSON.stringify(costOf(order)),
+            cost_json: JSON.stringify(orderCost(order)),
           });
           flow.move(id, "close");
           production.hold(id);

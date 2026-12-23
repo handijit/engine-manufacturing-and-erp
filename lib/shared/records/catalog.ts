@@ -98,6 +98,12 @@ const PRODUCT = defineRecord({
     },
     active: PRODUCT_FIELDS.active,
     on_hand: PRODUCT_FIELDS.on_hand,
+    standard_cost: {
+      kind: "number",
+      label: "Standart maliyet",
+      scale: "price4",
+      readOnly: true,
+    },
     is_critical: { kind: "boolean", label: "Kritik", readOnly: true },
   },
   title: "name",
@@ -108,6 +114,7 @@ const PRODUCT = defineRecord({
       { field: "type", sortable: false },
       { field: "on_hand", sortable: false },
       { field: "critical", sortable: false },
+      { field: "standard_cost", sortable: false },
     ],
     defaultSort: { field: "name", direction: "asc" },
     filters: [

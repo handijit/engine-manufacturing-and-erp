@@ -28,6 +28,8 @@ type Costing = {
   readonly priceOf: (head: ProductHead) => number;
   /** What a product should cost by its recipe in force; null for one that has none. */
   readonly standardOf: (product: string) => StandardCost | null;
+  /** Keeps every made product's standard cost for the lists; answers how many there are. */
+  readonly keepStandards: () => number;
   /** The same by one revision, whether it is still in force or not. */
   readonly recipeCostOf: (recipe: string) => StandardCost;
   /** The same for any product: a bought one at its price. */
@@ -40,6 +42,8 @@ const timeCost = (seconds: number, hourlyRate: number): number =>
 
 /** The cost rules (engine document 5.2, `costing.*`). */
 const createCosting = ({
+  clock,
+  data,
   headOf,
   read,
   recipes,
@@ -47,7 +51,7 @@ const createCosting = ({
   stock,
 }: Pick<
   MfgWorld,
-  "headOf" | "read" | "recipes" | "settings" | "stock"
+  "clock" | "data" | "headOf" | "read" | "recipes" | "settings" | "stock"
 >): Costing => {
   const withOverhead: Costing["withOverhead"] = (material, conversion) => {
     const overhead = mulDiv(
@@ -116,6 +120,34 @@ const createCosting = ({
     withOverhead,
     priceOf,
     standardOf: (product) => standard(product, new Map()),
+    keepStandards: () => {
+      const known: Known = new Map();
+      const made = read
+        .all<{ product: string }>(
+          "SELECT DISTINCT item_id AS product FROM manufacturing_recipe WHERE deleted_at IS NULL"
+        )
+        .flatMap(({ product }) => {
+          const cost = standard(product, known);
+          return cost === null ? [] : [{ product, cost }];
+        });
+      data.db.prepare("DELETE FROM mfg_standard_cost").run();
+      const keep = data.db.prepare(
+        `INSERT INTO mfg_standard_cost
+          (product_id, material, conversion, overhead, total, bom_revision_id, computed_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const { cost, product } of made)
+        keep.run(
+          product,
+          cost.material,
+          cost.conversion,
+          cost.overhead,
+          cost.total,
+          cost.recipe,
+          clock.now()
+        );
+      return made.length;
+    },
     recipeCostOf: (recipe) => byRecipe(recipes.get(recipe), new Map()),
     unitCostOf: (product) => unitCost(product, new Map()),
   };
