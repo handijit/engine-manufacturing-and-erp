@@ -11,7 +11,7 @@ import { useState } from "react";
 
 import { ActionForm } from "./form";
 import type { ActionValues } from "./form";
-import { sayWarnings, useDefinition, useRun, useSayDone } from "./kit";
+import { sayWarnings, useDefinition, useRun, useWrite } from "./kit";
 import type { Row } from "./kit";
 import { useWorkshop } from "./scan";
 
@@ -75,9 +75,8 @@ type Steps = {
 
 /** What the actions of a page do: at once, after a reason, or with a form of their own. */
 const useSteps = (reload: () => void): Steps => {
-  const { call } = useEngine();
   const run = useRun();
-  const sayDone = useSayDone();
+  const send = useWrite();
   const isOnScreen = useOnScreen();
   const [dialog, setDialog] = useState<ReactNode>(null);
   const close = (): void => setDialog(null);
@@ -91,9 +90,11 @@ const useSteps = (reload: () => void): Steps => {
   };
   /** A dialog's write: a refusal is the dialog's to say. */
   const write = async (step: Step, input: unknown): Promise<void> => {
-    const answer = await call(step.channel, input);
+    const answer = await send<unknown>(step.channel, input, {
+      done: step.done,
+      onUndone: onUndone(step.canUndo ?? false),
+    });
     close();
-    sayDone({ done: step.done, onUndone: onUndone(step.canUndo ?? false) });
     finish(step, answer);
   };
   return {

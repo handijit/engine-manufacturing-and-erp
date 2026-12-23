@@ -264,14 +264,23 @@ type RunOptions = {
   readonly onUndone?: (() => void) | undefined;
 };
 
-/** Says that a write is done, with "Geri al" beside it when it can be undone. */
-const useSayDone = (): ((options: RunOptions) => void) => {
+/**
+ * Does a write and says that it is done. "Geri al" beside the message takes back that write and no
+ * other; a write that changed nothing offers none.
+ */
+const useWrite = (): (<T>(
+  channel: string,
+  input?: unknown,
+  options?: RunOptions
+) => Promise<T>) => {
   const { call } = useEngine();
   // The message stays while the user goes on: whatever screen is open then shows what is there.
   const takenBack = useTakenBack();
-  const undo = async (onUndone: () => void): Promise<void> => {
+  const lastStep = async (): Promise<number | null> =>
+    (await call<{ step: number } | null>("core.undo.peek"))?.step ?? null;
+  const undo = async (step: number, onUndone: () => void): Promise<void> => {
     try {
-      const { label } = await call<{ label: string }>("core.undo");
+      const { label } = await call<{ label: string }>("core.undo", { step });
       toast.success(`Geri alındı: ${label}.`);
       onUndone();
       takenBack();
@@ -279,14 +288,27 @@ const useSayDone = (): ((options: RunOptions) => void) => {
       toast.error(sayError(error));
     }
   };
-  return ({ done, onUndone }) => {
-    if (done === undefined) return;
-    toast.success(
-      done,
-      onUndone === undefined
-        ? {}
-        : { action: { label: "Geri al", onClick: () => void undo(onUndone) } }
-    );
+  return async <T,>(
+    channel: string,
+    input?: unknown,
+    { done, onUndone }: RunOptions = {}
+  ) => {
+    const before = onUndone === undefined ? null : await lastStep();
+    const answer = await call<T>(channel, input);
+    const step = onUndone === undefined ? null : await lastStep();
+    if (done !== undefined)
+      toast.success(
+        done,
+        onUndone === undefined || step === null || step === before
+          ? {}
+          : {
+              action: {
+                label: "Geri al",
+                onClick: () => void undo(step, onUndone),
+              },
+            }
+      );
+    return answer;
   };
 };
 
@@ -299,8 +321,7 @@ const useRun = (): (<T>(
   input?: unknown,
   options?: RunOptions
 ) => Promise<T | undefined>) => {
-  const { call } = useEngine();
-  const sayDone = useSayDone();
+  const write = useWrite();
   const running = useRef(false);
   return async <T,>(
     channel: string,
@@ -310,9 +331,7 @@ const useRun = (): (<T>(
     if (running.current) return undefined;
     running.current = true;
     try {
-      const answer = await call<T>(channel, input);
-      sayDone(options);
-      return answer;
+      return await write<T>(channel, input, options);
     } catch (error) {
       toast.error(sayError(error));
       return undefined;
@@ -485,6 +504,6 @@ export {
   textOfField,
   useDefinition,
   useRun,
-  useSayDone,
+  useWrite,
   without,
 };

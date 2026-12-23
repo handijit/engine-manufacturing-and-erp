@@ -263,8 +263,12 @@ describe("Geri al", () => {
     expect(world.call("core.undo.peek")).toBeNull();
     expect(world.refusal("core.undo")).toBe("NOT_FOUND");
     world.call("shopfloor.reason:save", { kind: "scrap", name: "Çizik" });
-    const step = world.call<{ label: string }>("core.undo.peek");
-    expect(world.call("core.undo")).toEqual(step);
+    const { label, step } = world.call<{ label: string; step: number }>(
+      "core.undo.peek"
+    );
+    // A message offers its own write: after another one it takes nothing back.
+    expect(world.refusal("core.undo", { step: step - 1 })).toBe("WRONG_STATUS");
+    expect(world.call("core.undo", { step })).toEqual({ label });
     expect(
       world.call<{ total: number }>("shopfloor.reason:list", {}).total
     ).toBe(FIRST_REASONS.length);
