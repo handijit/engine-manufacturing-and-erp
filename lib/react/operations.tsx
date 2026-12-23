@@ -2,7 +2,11 @@ import {
   labelOf,
   OPERATION_EVENT_OPTIONS,
 } from "@handijitcom/engine-manufacturing-and-erp";
+import { useEngine } from "@handijitcom/app-kit/program-react";
+import { useNavigation } from "@handijitcom/app-kit/react";
 import type { ReactElement } from "react";
+
+import type { Route } from "./routes";
 
 import type { ActionValues } from "./form";
 import { SUBCONTRACTORS } from "./kit";
@@ -117,7 +121,8 @@ const writeEvent = (steps: Steps, operation: Operation): void => {
 const sendOut = (
   steps: Steps,
   operation: Operation,
-  quantity: number | null
+  quantity: number | null,
+  onSent: (job: string) => void
 ): void =>
   steps.form({
     channel: "outsourcing.send",
@@ -159,9 +164,13 @@ const sendOut = (
       dispatchNo: values["dispatchNo"] ?? "",
       note: values["note"] ?? "",
     }),
+    then: ({ id }: { readonly id: string }) => onSent(id),
   });
 
-/** What is done with an operation from its row: Başlat at once, anything else in the form. */
+/**
+ * What is done with an operation from its row: Başlat at once, anything else in the form. Any
+ * operation that waits may be sent to a firm; one of a firm's station only that way.
+ */
 const OperationButtons = ({
   operation,
   quantity,
@@ -172,38 +181,49 @@ const OperationButtons = ({
   readonly quantity: number | null;
   readonly steps: Steps;
 }): ReactElement | null => {
+  const { has } = useEngine();
+  const navigation = useNavigation<Route>();
   const { id, isOutsource, name, status } = operation;
   // It is written when the firm brings it back.
   if (status === "outsourced") return null;
-  if (isOutsource)
-    return status === "done" ? null : (
-      <RowButton
-        aria-label={`Fasona gönder: ${name}`}
-        onClick={() => sendOut(steps, operation, quantity)}
-      >
-        Fasona gönder
-      </RowButton>
-    );
-  return eventsOf(operation).length === 1 ? (
-    <RowButton
-      aria-label={`${status === "done" ? "Yeniden başlat" : "Başlat"}: ${name}`}
-      onClick={() =>
-        void steps.go({
-          channel: "shopfloor.event",
-          input: { operation: id, event: "start" },
-          done: `${name} başladı.`,
-        })
-      }
-    >
-      {status === "done" ? "Yeniden başlat" : "Başlat"}
-    </RowButton>
-  ) : (
-    <RowButton
-      aria-label={`Kayıt gir: ${name}`}
-      onClick={() => writeEvent(steps, operation)}
-    >
-      Kayıt gir
-    </RowButton>
+  if (isOutsource && status === "done") return null;
+  const isIdle = eventsOf(operation).length === 1;
+  return (
+    <>
+      {has("outsourcing") && (isOutsource || status === "ready") ? (
+        <RowButton
+          aria-label={`Fasona gönder: ${name}`}
+          onClick={() =>
+            sendOut(steps, operation, quantity, (job) =>
+              navigation.navigate({ view: "outsource", id: job })
+            )
+          }
+        >
+          Fasona gönder
+        </RowButton>
+      ) : null}
+      {isOutsource ? null : isIdle ? (
+        <RowButton
+          aria-label={`${status === "done" ? "Yeniden başlat" : "Başlat"}: ${name}`}
+          onClick={() =>
+            void steps.go({
+              channel: "shopfloor.event",
+              input: { operation: id, event: "start" },
+              done: `${name} başladı.`,
+            })
+          }
+        >
+          {status === "done" ? "Yeniden başlat" : "Başlat"}
+        </RowButton>
+      ) : (
+        <RowButton
+          aria-label={`Kayıt gir: ${name}`}
+          onClick={() => writeEvent(steps, operation)}
+        >
+          Kayıt gir
+        </RowButton>
+      )}
+    </>
   );
 };
 

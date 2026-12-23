@@ -59,7 +59,5 @@ it("asks whether the program has a module before a shared screen calls it", () =
   ).toEqual([
     // A receipt knows of an order only when purchasing's own page opened it.
     "../lib/react/pages/ReceiptPages.tsx: purchasing",
-    // An operation is a firm's only where a station of a firm was marked.
-    "../lib/react/operations.tsx: outsourcing",
   ]);
 });

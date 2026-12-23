@@ -235,7 +235,7 @@ const StockPage: FC<{
             onClick: () =>
               void steps.go({
                 channel: "trace.package:save",
-                input: { values: { kind: "box" } },
+                input: { kind: "box" },
                 done: "Koli açıldı.",
                 then: ({ id }: Row) =>
                   navigation.navigate({ view: "package", id }),

@@ -190,7 +190,11 @@ const BREAKDOWN = defineRecord({
     },
     equipment_name: { kind: "text", label: "Makine", readOnly: true },
     workcenter_name: { kind: "text", label: "İstasyon", readOnly: true },
-    reported_at: { kind: "instant", label: "Ne zaman" },
+    reported_at: {
+      kind: "instant",
+      label: "Ne zaman",
+      help: "Boş bırakılırsa şimdi.",
+    },
     description: {
       kind: "text",
       label: "Ne oldu",

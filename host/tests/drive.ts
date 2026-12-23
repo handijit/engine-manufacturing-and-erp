@@ -25,13 +25,13 @@ export const settings = async (page: Page, section: string): Promise<void> => {
     .click();
 };
 
-/** Opens the record of the row with `text`, by its first cell: a link in another opens its own. */
+/** Opens the record of the row with `text`; the first cell of some lists ticks the row instead. */
 export const openRow = (page: Page, text: RegExp): Promise<void> =>
   page
     .getByRole("row", { name: text })
     .first()
     .getByRole("cell")
-    .first()
+    .nth(1)
     .click();
 
 /**

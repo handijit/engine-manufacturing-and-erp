@@ -75,7 +75,7 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
       const moved = await call<Row>("trace.package:save", {
         id: box.id,
         version: box.version,
-        values: { parent: id },
+        parent: id,
       });
       load.reload();
       return `${moved["code"] as string} palete kondu.`;

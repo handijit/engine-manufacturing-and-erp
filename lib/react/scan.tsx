@@ -177,7 +177,11 @@ const ScanBox = ({
         setLast({ text: await onCode(code.trim()), isTaken: true });
       } catch (error) {
         soundRefusal();
-        setLast({ text: `${code}: ${sayError(error)}`, isTaken: false });
+        const why = sayError(error);
+        setLast({
+          text: why.includes(code) ? why : `${code}: ${why}`,
+          isTaken: false,
+        });
       }
     });
   };
