@@ -1,6 +1,6 @@
 import { today } from "@handijitcom/date";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation, Wizard } from "@handijitcom/app-kit/react";
+import { useLanding, useNavigation, Wizard } from "@handijitcom/app-kit/react";
 import { Alert, FormGrid, TableCheckbox, toast } from "@handijitcom/ui";
 import type { FC } from "react";
 import { useState } from "react";
@@ -48,6 +48,7 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
   order,
 }) => {
   const navigation = useNavigation<Route>();
+  const land = useLanding<Route>();
   const { call } = useEngine();
   const form = useFields({
     fields: {
@@ -240,7 +241,7 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
           setTouched(false);
           toast.success(`${answer.number} sevk edildi.`);
           sayWarnings(answer.warnings);
-          navigation.replace({ view: "shipment", id: answer.id });
+          land({ view: "shipment", id: answer.id }, "replace");
         } catch (failure) {
           const said = form.refuse(failure);
           throw said === null ? new Error("İşaretli alanı düzeltin.") : failure;

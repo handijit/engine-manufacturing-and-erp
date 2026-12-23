@@ -4,6 +4,7 @@ import {
   useEngine,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
+import { useOnScreen } from "@handijitcom/app-kit/react";
 import type { Load } from "@handijitcom/app-kit/program-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useState } from "react";
@@ -39,7 +40,7 @@ type Step = {
   readonly done: string;
   /** The write can be taken back from its message. */
   readonly canUndo?: boolean;
-  /** Instead of reading the page again: where the answer leads. */
+  /** Instead of reading the page again: where the answer leads whoever is still on it. */
   readonly then?: (answer: never) => void;
 };
 type FormStep = Step &
@@ -77,11 +78,14 @@ const useSteps = (reload: () => void): Steps => {
   const { call } = useEngine();
   const run = useRun();
   const sayDone = useSayDone();
+  const isOnScreen = useOnScreen();
   const [dialog, setDialog] = useState<ReactNode>(null);
   const close = (): void => setDialog(null);
   const onUndone = (canUndo: boolean) => (canUndo ? reload : undefined);
   const finish = ({ then }: Step, answer: unknown): void => {
     sayWarnings((answer as Answer)?.warnings);
+    // Whoever opened another page meanwhile is not pulled back.
+    if (!isOnScreen()) return;
     if (then === undefined) reload();
     else then(answer as never);
   };
@@ -145,7 +149,7 @@ const useSteps = (reload: () => void): Steps => {
           onClose={close}
           onSaved={(row) => {
             close();
-            onSaved(row as Row);
+            if (isOnScreen()) onSaved(row as Row);
           }}
         />
       ),

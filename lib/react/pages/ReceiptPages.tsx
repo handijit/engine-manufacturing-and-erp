@@ -4,6 +4,7 @@ import {
   ContentCard,
   PatternState,
   RecordPage,
+  useLanding,
   useNavigation,
   Wizard,
 } from "@handijitcom/app-kit/react";
@@ -50,6 +51,7 @@ const ReceiptForm = ({
   readonly initial: ActionValues;
 }): ReactElement => {
   const navigation = useNavigation<Route>();
+  const land = useLanding<Route>();
   const { call } = useEngine();
   const [isPosted, setPosted] = useState(false);
   const form = useFields({
@@ -143,7 +145,7 @@ const ReceiptForm = ({
           });
           setPosted(true);
           toast.success(`${answer.number} kabul edildi, stok arttı.`);
-          navigation.replace({ view: "receipt", id: answer.id });
+          land({ view: "receipt", id: answer.id }, "replace");
         } catch (failure) {
           const said = form.refuse(failure);
           throw said === null ? new Error("İşaretli alanı düzeltin.") : failure;

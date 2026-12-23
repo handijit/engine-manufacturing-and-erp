@@ -30,13 +30,16 @@ type Answer = {
 type Workshop = {
   /** Grows with every record the cards wrote: an open page reads itself again. */
   readonly round: number;
-  /** Takes a card of the workshop; false when the code is not one. */
-  readonly read: (code: string) => Promise<boolean>;
+  /**
+   * Takes a card of the workshop; false when the code is not one. The card waits its turn behind
+   * those read before it: nobody waits for it here, so the next one is not missed.
+   */
+  readonly read: (code: string) => boolean;
 };
 
 const WorkshopContext = createContext<Workshop>({
   round: 0,
-  read: () => Promise.resolve(false),
+  read: () => false,
 });
 const useWorkshop = (): Workshop => useContext(WorkshopContext);
 
@@ -78,9 +81,9 @@ const WorkshopProvider = ({
   useEffect(() => {
     latest.current = call;
   });
-  const read = useCallback((text: string): Promise<boolean> => {
+  const read = useCallback((text: string): boolean => {
     const code = asPrinted(text);
-    if (!CARD.test(code.replaceAll("*", "-"))) return Promise.resolve(false);
+    if (!CARD.test(code.replaceAll("*", "-"))) return false;
     queue.current = queue.current.then(async () => {
       try {
         const answer = await latest.current<Answer>("shopfloor.scan", {
@@ -98,7 +101,7 @@ const WorkshopProvider = ({
         toast.warning(sayError(error));
       }
     });
-    return queue.current.then(() => true);
+    return true;
   }, []);
   const workshop = useMemo(() => ({ round, read }), [round, read]);
   return (
@@ -131,9 +134,7 @@ const GlobalScan = (): null => {
   useGlobalScan<Scanned | "card">({
     isBlocked: hasOpenDialog,
     lookup: async (code) =>
-      (await read(code))
-        ? "card"
-        : call<Scanned | null>("shell.scan.route", { code }),
+      read(code) ? "card" : call<Scanned | null>("shell.scan.route", { code }),
     onFound: (found) => {
       if (found === "card") return;
       navigation.navigate(
@@ -172,7 +173,7 @@ const ScanBox = ({
     setTyped("");
     if (code.trim() === "") return;
     queue.current = queue.current.then(async () => {
-      if (await read(code)) return;
+      if (read(code)) return;
       try {
         setLast({ text: await onCode(code.trim()), isTaken: true });
       } catch (error) {
