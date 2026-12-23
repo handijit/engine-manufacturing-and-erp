@@ -139,6 +139,12 @@ const OrdersPage: FC<{
       fixed={fixed}
       filters={filters}
       columns={ORDER_COLUMNS}
+      // What waits is by its termin; among what is finished the last one is looked for.
+      order={
+        current === "shipped" || current === "all"
+          ? { field: "due_on", direction: "desc" }
+          : undefined
+      }
       placeholder="Sipariş no ya da müşteri"
       empty={{
         title:

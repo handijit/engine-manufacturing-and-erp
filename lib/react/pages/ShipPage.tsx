@@ -6,8 +6,8 @@ import type { FC } from "react";
 import { useState } from "react";
 
 import { useFields } from "../form";
-import { CUSTOMERS, RecordPicker, sayWarnings } from "../kit";
-import type { Page, Row } from "../kit";
+import { CUSTOMERS, everyRow, RecordPicker, sayWarnings } from "../kit";
+import type { Row } from "../kit";
 import { actions, col, FIXED, Lines, RowButton } from "../parts";
 import type { Route } from "../routes";
 import { ScanBox } from "../scan";
@@ -117,13 +117,11 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
     };
   };
   const load = useLoad(async () => {
-    const closed = await call<Page<Row>>("trace.package:list", {
+    const closed = await everyRow<Row>(call, "trace.package", {
       filters: { status: ["closed"] },
-      limit: 200,
     });
     if (opened !== undefined) setBoxes([await boxOf(opened)]);
-    if (order === undefined)
-      return { closed: closed.rows, lines: [], stands: [] };
+    if (order === undefined) return { closed, lines: [], stands: [] };
     const [row, lines] = await Promise.all([
       call<Row>("orders.order:get", order),
       call<readonly OrderLine[]>("orders.progress", { order }),
@@ -143,7 +141,7 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
         })
       )
     );
-    return { closed: closed.rows, lines: waiting, stands };
+    return { closed, lines: waiting, stands };
   }, [order, opened]);
   const lines = load.data?.lines ?? [];
   const stands = [...(load.data?.stands ?? []), ...added];

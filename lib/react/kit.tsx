@@ -34,8 +34,31 @@ type Row = Readonly<Record<string, unknown>> & {
   readonly id: string;
   readonly version: number;
 };
-type Page<Each> = { readonly rows: readonly Each[]; readonly total: number };
+type Page<Each> = {
+  readonly rows: readonly Each[];
+  readonly total: number;
+  readonly nextCursor?: string | null;
+};
 type Filters = Readonly<Record<string, unknown>>;
+/** Every row of a record's list, read to its end: what is worked with, not only shown. */
+const everyRow = async <Each,>(
+  call: ReturnType<typeof useEngine>["call"],
+  channel: string,
+  query: Readonly<Record<string, unknown>>
+): Promise<readonly Each[]> => {
+  const rows: Each[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: Page<Each> = await call<Page<Each>>(`${channel}:list`, {
+      ...query,
+      limit: 1_000,
+      ...(cursor === null ? {} : { cursor }),
+    });
+    rows.push(...page.rows);
+    cursor = page.nextCursor ?? null;
+  } while (cursor !== null);
+  return rows;
+};
 /** The values without one of them. */
 const without = <Value,>(
   values: Readonly<Record<string, Value>>,
@@ -493,6 +516,7 @@ export {
   Badges,
   CUSTOMERS,
   day,
+  everyRow,
   Fact,
   Facts,
   instant,

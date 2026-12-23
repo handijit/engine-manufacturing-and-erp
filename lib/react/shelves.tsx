@@ -2,8 +2,8 @@ import type { Engine } from "@handijitcom/app-kit/program-react";
 import { ScaledInput } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
-import { day, NONE, ONE, quantity } from "./kit";
-import type { Page, Row } from "./kit";
+import { day, everyRow, NONE, ONE, quantity } from "./kit";
+import type { Row } from "./kit";
 import { col, FIXED, Lines, NUMERIC } from "./parts";
 import type { Shelf } from "./share-out";
 
@@ -61,13 +61,12 @@ const standsOf = async (
   asked: readonly Asked[]
 ): Promise<readonly Stand[]> => {
   if (asked.length === 0) return [];
-  const { rows } = await call<Page<LotRow>>("stock.lot:list", {
+  const rows = await everyRow<LotRow>(call, "stock.lot", {
     filters: {
       product: [...new Set(asked.map(({ product }) => product))],
       state: ["released"],
     },
     sort: { field: "expires_on", direction: "asc" },
-    limit: 1_000,
   });
   return asked.flatMap(({ most, name, of, product, there, unit }) => {
     const lots = rows.filter((lot) => lot.product === product);

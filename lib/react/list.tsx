@@ -365,6 +365,8 @@ type RecordListProps = {
   readonly columns: readonly ColumnSpec[];
   /** What the tab itself lists; not asked in Süz. */
   readonly fixed?: Filters;
+  /** The order the list opens in, when it is not the record's own. */
+  readonly order?: Sort | undefined;
   /** The filters the list opens with (a tile of Bugün). */
   readonly filters?: Filters | undefined;
   readonly placeholder: string;
@@ -440,6 +442,7 @@ const RecordList = ({
   label,
   onChosen,
   onOpen,
+  order,
   placeholder,
   record,
   rowAction,
@@ -448,7 +451,7 @@ const RecordList = ({
   const definition = useDefinition(record);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Filters>(opened);
-  const [sort, setSort] = useState<Sort>();
+  const [sort, setSort] = useState<Sort | undefined>(order);
   const [isFiltering, setFiltering] = useState(false);
   const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
   const offered = {

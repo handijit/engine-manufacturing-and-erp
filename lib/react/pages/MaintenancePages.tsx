@@ -33,6 +33,7 @@ import {
   FIXED,
   Lines,
   LineTable,
+  moreOf,
   NUMERIC,
   RowButton,
   useListTabs,
@@ -453,6 +454,7 @@ const Breakdowns = ({
       rows={list.rows}
       keyOf={(row) => row.id}
       empty="Arıza yazılmamış."
+      footer={moreOf(list)}
       columns={[
         col("code", "No", (row) => row["code"] as string, FIXED),
         col("description", "Ne oldu", (row) => row["description"] as string),

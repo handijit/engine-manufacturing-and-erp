@@ -9,7 +9,13 @@ import {
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import type { RecordAction, RecordPage } from "@handijitcom/app-kit/react";
-import { Button, DataTable, UISize, UIVariant } from "@handijitcom/ui";
+import {
+  Button,
+  DataTable,
+  formatNumber,
+  UISize,
+  UIVariant,
+} from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useState } from "react";
@@ -115,6 +121,28 @@ const PAGE_OF: Readonly<Record<string, Route["view"]>> = {
   product: "product",
 };
 
+/** The way to the next rows of a card's table, with how many there are; nothing when all are there. */
+const moreOf = ({
+  more,
+  rows,
+  total,
+}: ReturnType<typeof useRows>): ReactNode =>
+  rows.length >= total ? undefined : (
+    <>
+      {`${formatNumber(total)} kayıttan ilk ${formatNumber(rows.length)} tanesi`}
+      {more === undefined ? null : (
+        <Button
+          type="button"
+          variant={UIVariant.GHOST}
+          size={UISize.SMALL}
+          onClick={more}
+        >
+          Daha fazla göster
+        </Button>
+      )}
+    </>
+  );
+
 /** The records of another kind that belong to this one, each leading to its page. */
 const Related = ({
   columns,
@@ -140,20 +168,7 @@ const Related = ({
     <TableCard
       title={title}
       {...(toolbar === undefined ? {} : { toolbar })}
-      {...(list.more === undefined
-        ? {}
-        : {
-            footer: (
-              <Button
-                type="button"
-                variant={UIVariant.GHOST}
-                size={UISize.SMALL}
-                onClick={list.more}
-              >
-                Daha fazla göster
-              </Button>
-            ),
-          })}
+      footer={moreOf(list)}
     >
       <PatternState
         isLoading={list.isLoading}
@@ -258,6 +273,7 @@ export {
   LineTable,
   Link,
   MONEY,
+  moreOf,
   NUMERIC,
   Related,
   RowButton,
