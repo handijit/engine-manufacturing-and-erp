@@ -64,6 +64,27 @@ describe("a work order", () => {
   });
 });
 
+describe("a draft", () => {
+  it("says what it needs, and keeps its recipe from being removed", () => {
+    const { order, recipe, shop } = tableShop();
+    const { id } = order(2);
+    const need = () =>
+      shop.call<{ name: string }[]>("workorders.availability", { order: id });
+    expect(need()).toMatchObject([
+      { name: "Tabla", required: 2 * ONE },
+      { name: "Vida", required: 8 * ONE },
+    ]);
+    const { version } = shop.get("bom.bom", recipe.id);
+    const at = { id: recipe.id, version };
+    expect(shop.refused("bom.bom:remove", at).message).toMatch(/^UE-0001/u);
+    const draft = shop.get(ORDER, id);
+    shop.call(`${ORDER}:remove`, { id, version: draft.version });
+    shop.call("bom.bom:remove", at);
+    expect(shop.rows("bom.bom")).toEqual([]);
+    expect(shop.refusal(`${ORDER}:get`, recipe.id)).toBe("NOT_FOUND");
+  });
+});
+
 describe("a release", () => {
   it("copies the recipe in force and holds the materials; a later revision does not touch it", () => {
     const { detail, id, order, recipe, screw, shop, table } = released();

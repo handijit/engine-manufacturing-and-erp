@@ -2,6 +2,7 @@ import type { FieldIssue, JsonValue } from "@handijitcom/data";
 import { uniqueKey } from "@handijitcom/data";
 import type { SqlValue } from "@handijitcom/data/sqlite";
 import { EngineError } from "@handijitcom/engine-kit";
+import type { RecordService } from "@handijitcom/engine-kit";
 import type { SqlConnection } from "@handijitcom/data/sqlite";
 import { z } from "zod";
 
@@ -74,9 +75,23 @@ const noInput = z.object({}).optional();
 
 const IN = { id, day, version, quantity, price, note, noInput } as const;
 
+/** A record written whole by a step of its own: its form saves and removes nothing. */
+const stepsOnly = (
+  view: Pick<RecordService, "find" | "get" | "list">,
+  message: string
+): RecordService => ({
+  ...view,
+  save: () => refuse("WRONG_STATUS", message),
+  remove: () => refuse("WRONG_STATUS", message),
+});
+
+/** A number's key (`uniqueKey`) as the words a search reads: "S-1/A" is found by "s-1" and by "a". */
+const wordsOf = (key: string): string =>
+  `lower(${["-", "/", ".", "_"].reduce((sql, mark) => `replace(${sql}, '${mark}', ' ')`, key)})`;
+
 /** `?` for each value, for an `IN (…)`. */
 const marks = (values: readonly unknown[]): string =>
   values.map(() => "?").join(", ");
 
 export type { Reader, MfgRefusal };
-export { createReader, freeCode, IN, marks, refuse };
+export { createReader, freeCode, IN, marks, refuse, stepsOnly, wordsOf };

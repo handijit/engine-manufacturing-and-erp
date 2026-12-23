@@ -9,16 +9,34 @@ Deleted when the engine is ready for its first release. The contract is program-
 - The records of firms, products, work centres, recipes, warehouses, reasons and employees; a
   recipe's new revision, its putting in force and the explosion of a quantity.
 
+- Production: work orders, release and availability, issue and output, the stations' ledger and the
+  workshop's cards, costs, orders and shipments, receipts, returns, disposal, counts, purchasing,
+  subcontracting, boxes and pallets, the family tree and the recall (3.4/1-8, 14, 16).
+
 ## Next
 
-1. Production: work orders, release and availability, issue with lot links, shop floor events and
-   totals, output, orders and shipments, receipts, purchasing, costs, subcontracting, family tree,
-   recall (engine document 3.4/1-8, 14, 16; S01-S13).
-2. Quality and equipment (3.4/9-13, 15; S16-S19), the daily jobs, random worlds (S14).
-3. Outputs, reports, the sample.
-4. Screens, tours, G1-G12, qa, volume.
+1. Quality and equipment (3.4/9-13, 15; S16-S19), the daily jobs, random worlds (S14).
+2. Outputs, reports, the sample.
+3. Screens, tours, G1-G12, qa, volume (S13).
 
 ## Decisions
+
+- What an order took and made is a posting (`mfg_posting`) its stock movements name as their source;
+  the family tree is read from it, no table links lots.
+- A step that writes a ledger (stock, a document's events, an operation's log) is not in Geri al: it
+  has a step of its own that takes it back.
+- A draft order, a customer's or a supplier's, is removed, not cancelled; approving it, its first
+  work order, shipment or receipt makes it final, and then only its termin changes.
+- An order's work orders are made for what is left, less what is being made and what is usable.
+- What is to be bought counts quarantined goods and goods on the way as there; a product with a recipe
+  is made, never bought.
+- Goods return to a supplier with a paper of their own (`supplier_return`), and are destroyed with
+  `stock.dispose`; each has its own reasons.
+- A firm gets no more of an operation than waits for it; what it brings back stands in the
+  operation's log. A station's rate and whether it is a firm's are read when an order is released.
+- The blocking of a recall is not in Geri al: each lot is freed on its own page.
+- A box is closed before it ships; a best-before date is answered for when it ships.
+- Series: SIP, SAS, SVK, MKB, IAD; UE, L, KL, GC, FS.
 
 - A draft order points at the recipe in force; its release copies the one in force on that day.
 - A lot with a control still to do is not released by hand.

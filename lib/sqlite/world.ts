@@ -66,6 +66,7 @@ import type {
 import { PRODUCTION_KINDS } from "./goods";
 import { createReader, refuse } from "./kit";
 import type { Reader } from "./kit";
+import { SUPPLIER_RETURN } from "./papers";
 import { createParty } from "./party";
 import { createPlaces } from "./places";
 import { MFG_TABLE, SETTING_TABLE } from "./schema";
@@ -113,8 +114,6 @@ type Registry = {
   readonly productListeners: ((event: ProductEvent) => void)[];
   /** What Ctrl+K finds. */
   readonly sources: SearchSource[];
-  /** The record services other records name (a reference's text in an export). */
-  readonly services: Map<string, RecordService>;
 };
 
 /** One open file's services (`createWorld`). */
@@ -207,7 +206,6 @@ const createWorld = (
   const registry: Registry = {
     productListeners: [],
     sources: [],
-    services: new Map(),
   };
   // A movement's moment is a business fact: it is the company's day, a sample's past one too.
   const facts = { ...data, now: clock.now };
@@ -251,6 +249,7 @@ const createWorld = (
     return party.contacts.get(contactId) as Contact;
   };
   const documents = createCommercialDocumentService(data, {
+    types: [SUPPLIER_RETURN],
     ledger: party.ledger,
     partyOf: (account) => {
       const card = holderOf(account);
@@ -296,7 +295,6 @@ const createWorld = (
     // The critical level is kept once per product, at the raw materials' warehouse.
     item: stockItem(facts, product, stock, {
       warehouse: () => place("raw"),
-      supplierName: (account) => holderOf(account).name,
     }),
     documents,
     recipes,
@@ -309,17 +307,14 @@ const createWorld = (
     }),
     store: <R extends StoredRow = StoredRow>(table: MfgTableName) =>
       createStore<R>(data, MFG_TABLE[table]),
-    record: (definition, service) => {
-      registry.services.set(definition.id, service);
-      return serviceRecordOps(definition, service, {
+    record: (definition, service) =>
+      serviceRecordOps(definition, service, {
         track: undo.track,
         transaction,
         batches: serviceImports,
         isModuleOn: program.isModuleOn,
         text: program.text,
-        refs: (name) => registry.services.get(name),
-      });
-    },
+      }),
     place,
     typeGroup,
     homeOf: ({ type, warehouse }) =>

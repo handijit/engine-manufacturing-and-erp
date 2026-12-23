@@ -5,3 +5,5 @@ export * from "./shopfloor";
 export * from "./staff";
 export * from "./stock";
 export * from "./workorders";
+export * from "./papers";
+export * from "./trace";

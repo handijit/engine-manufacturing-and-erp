@@ -23,6 +23,8 @@ type LotUse = {
 type LotSource = { readonly type: string; readonly id: string };
 
 type LotRules = {
+  /** Refuses to free a lot by hand that a control or a decision still waits on (3.4/10 and 15). */
+  readonly mayRelease: (lot: Lot) => void;
   /** A product's lot by the number on its label; null when it has none of that number. */
   readonly find: (head: ProductHead, lotNo: string) => Lot | null;
   readonly require: (lot: string) => Lot;
@@ -40,9 +42,10 @@ type LotRules = {
 /** What every movement of a lot asks first, and the ledger of its states. */
 const createLotRules = ({
   clock,
+  read,
   stock,
   store,
-}: Pick<MfgWorld, "clock" | "stock" | "store">): LotRules => {
+}: Pick<MfgWorld, "clock" | "read" | "stock" | "store">): LotRules => {
   const decisions = store("lot_decision");
   const find: LotRules["find"] = ({ productId }, lotNo) =>
     stock.lots.find(productId as never, lotNo);
@@ -51,6 +54,25 @@ const createLotRules = ({
   return {
     find,
     require: need,
+    mayRelease: ({ id, lotNo }) => {
+      const waits = (reason: string, message: string, sql: string): void => {
+        if (read.one(sql, id) !== undefined)
+          refuse("BLOCKED", `${lotNo} lotu ${message}`, {
+            field: "state",
+            details: { lot: id, lotNo, reason },
+          });
+      };
+      waits(
+        "inspection",
+        "kontrol bekliyor: kontrolü tamamlanınca kendiliğinden serbest kalır.",
+        `SELECT 1 FROM mfg_inspection WHERE lot_id = ? AND result = 'pending' AND deleted_at IS NULL LIMIT 1`
+      );
+      waits(
+        "nonconformity",
+        "için karar verilmemiş uygunsuzluk var. Önce kararını yazın.",
+        `SELECT 1 FROM mfg_nonconformity WHERE lot_id = ? AND status = 'open' AND deleted_at IS NULL LIMIT 1`
+      );
+    },
     check: ({ head, lot: id, reason = "" }) => {
       const lot = need(id);
       if ((lot.productId as string) !== head.productId)

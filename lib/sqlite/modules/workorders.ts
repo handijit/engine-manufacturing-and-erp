@@ -89,10 +89,6 @@ const workordersModule = (
       `(t.id IN (SELECT value FROM json_each('${shortOrders()}')))`,
       value
     );
-  const codeOf = (): { code: string; code_key: string } => {
-    const code = nextCode("work_order", "UE");
-    return { code, code_key: uniqueKey(code) };
-  };
   const table = tableRecord(data, {
     table: MFG_TABLE.work_order,
     select:
@@ -158,7 +154,7 @@ const workordersModule = (
         return free;
       }
       return {
-        ...(previous === null ? codeOf() : {}),
+        ...(previous === null ? production.nextCode() : {}),
         product_id: product,
         bom_revision_id: production.recipeOf(product).id,
         planned_qty: planned,
@@ -429,13 +425,11 @@ const workordersModule = (
               workcenter_id: row.workCenter.id,
               setup_min: row.setupMinutes,
               unit_sec: row.unitSeconds,
-              hourly_rate: (
-                read.one<{ rate: number }>(
-                  "SELECT hourly_rate AS rate FROM mfg_workcenter WHERE id = ?",
-                  row.workCenter.id
-                ) as { rate: number }
-              ).rate,
-              is_outsource: row.isOutsourced ? 1 : 0,
+              // The station as it is today: the recipe may be older than its card.
+              ...(read.one<{ hourly_rate: number; is_outsource: number }>(
+                "SELECT hourly_rate, is_outsource FROM mfg_workcenter WHERE id = ?",
+                row.workCenter.id
+              ) as { hourly_rate: number; is_outsource: number }),
             });
           touch(id, {
             bom_revision_id: recipe.id,
@@ -660,9 +654,7 @@ const workordersModule = (
               "Emre malzeme çekilmiş ya da mamulü girmiş. Önce bu kayıtları geri alın."
             );
           if (
-            production
-              .operationsOf(id)
-              .some(({ status }) => status === "outsourced")
+            production.operationsOf(id).some((row) => production.isAway(row.id))
           )
             refuse(
               "WRONG_STATUS",

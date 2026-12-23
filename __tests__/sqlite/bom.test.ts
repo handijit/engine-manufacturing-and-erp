@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { inOurWords, productRef } from "../../lib/sqlite/recipes";
 import { ONE, openShop } from "../support/shop";
 import type { Shop } from "../support/shop";
 
@@ -24,6 +25,28 @@ const message = (shop: Shop, channel: string, input: object) => {
   const { fields, message: text } = shop.refused(channel, input);
   return [fields.map(({ field }) => field), text] as const;
 };
+
+describe("a refusal of the recipe package", () => {
+  it("names the record's own fields, and leaves one it does not know", () => {
+    const { shop, table } = workshop();
+    const refusal = (): unknown => {
+      try {
+        return inOurWords(() =>
+          shop.engine.recipes.explode({
+            item: productRef(table.id),
+            quantity: 0 as never,
+          })
+        );
+      } catch (error) {
+        return error;
+      }
+    };
+    expect(refusal()).toMatchObject({
+      code: "INVALID",
+      fields: [{ field: "quantity" }],
+    });
+  });
+});
 
 describe("a work centre", () => {
   it("has a code the program gives, and one of its own", () => {

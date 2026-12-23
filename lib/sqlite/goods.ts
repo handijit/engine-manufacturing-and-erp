@@ -47,7 +47,17 @@ type Goods = {
   };
   /** What there is to use or ship of each product: no quarantined, blocked or past-date lot. */
   readonly usable: (variants: readonly string[]) => ReadonlyMap<string, number>;
+  /** The same as an SQL term, for the variant a list's own term names. */
+  readonly usableSql: (variant: string) => string;
 };
+
+/** The balances that may be used or shipped on a day (`b`, its product `p`, its lot `l`). */
+const usableRows = (today: string): string => `stock_balance b
+    JOIN stock_warehouse w ON w.id = b.warehouse_id AND w.kind <> 'virtual'
+    JOIN product_variant v ON v.id = b.variant_id JOIN product_product p ON p.id = v.product_id
+    LEFT JOIN stock_lot l ON l.id = b.lot_key
+    WHERE (l.id IS NULL OR (l.status NOT IN ('quarantine', 'blocked')
+      AND NOT (p.expiry_kind = 'use_by' AND IFNULL(l.expires_on, '9') < '${today}')))`;
 
 type StandingRow = {
   readonly warehouse: WarehouseId;
@@ -141,19 +151,14 @@ const createGoods = ({
     new Map(
       read
         .all<{ variant: string; quantity: number }>(
-          `SELECT b.variant_id AS variant, SUM(b.quantity) AS quantity FROM stock_balance b
-            JOIN stock_warehouse w ON w.id = b.warehouse_id AND w.kind <> 'virtual'
-            JOIN product_variant v ON v.id = b.variant_id JOIN product_product p ON p.id = v.product_id
-            LEFT JOIN stock_lot l ON l.id = b.lot_key
-            WHERE b.variant_id IN (SELECT value FROM json_each(?))
-              AND (l.id IS NULL OR (l.status NOT IN ('quarantine', 'blocked')
-                AND NOT (p.expiry_kind = 'use_by' AND IFNULL(l.expires_on, '9') < ?)))
-            GROUP BY b.variant_id`,
-          JSON.stringify(variants),
-          clock.today()
+          `SELECT b.variant_id AS variant, SUM(b.quantity) AS quantity FROM ${usableRows(clock.today())}
+            AND b.variant_id IN (SELECT value FROM json_each(?)) GROUP BY b.variant_id`,
+          JSON.stringify(variants)
         )
         .map(({ quantity, variant }) => [variant, quantity])
     ),
+  usableSql: (variant) =>
+    `(SELECT IFNULL(SUM(b.quantity), 0) FROM ${usableRows(clock.today())} AND b.variant_id = ${variant})`,
 });
 
 export type { Goods, Leaving };

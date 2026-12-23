@@ -162,6 +162,17 @@ const bomModule = (world: MfgWorld): OperationTable => {
       );
     },
     remove: ({ id, version }) => {
+      // A released order froze it already; a draft still reads it.
+      const waiting = read.one<{ readonly code: string }>(
+        `SELECT code FROM mfg_work_order
+          WHERE bom_revision_id = ? AND status = 'draft' AND deleted_at IS NULL LIMIT 1`,
+        id
+      );
+      if (waiting !== undefined)
+        refuse(
+          "WRONG_STATUS",
+          `${waiting.code} taslağı bu reçeteyle açılmış, reçete silinemez. Önce taslağı silin.`
+        );
       recipes.remove({ id, version });
     },
     restore: ({ id, version }) => cardOf(recipes.restore({ id, version })),

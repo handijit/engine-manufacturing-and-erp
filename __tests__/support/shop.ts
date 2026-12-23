@@ -32,6 +32,8 @@ type Shop = TestWorld & {
   readonly station: (values?: object) => Row;
   /** A recipe put in force today. */
   readonly recipe: (values: object) => Row;
+  /** A firm: a customer unless told otherwise. */
+  readonly firm: (name: string, kind?: string) => Row;
   /** Goods in the product's own warehouse at a unit price (in lira), as a lot when it names one. */
   readonly stockIn: (
     product: Row,
@@ -198,6 +200,7 @@ const openShop = (options: TestWorldOptions = {}): Shop => {
       world.call("bom.bom.activate", { id, version });
       return world.call<Row>("bom.bom:get", id);
     },
+    firm: (name, kind = "customer") => save("party.contact", { name, kind }),
     stockIn: ({ id }, quantity, { expiresOn, lot, price = 10 } = {}) => {
       const { headOf, homeOf, stock } = engine as MfgWorld;
       const head = headOf(id);

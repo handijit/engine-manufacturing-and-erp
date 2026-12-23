@@ -1,4 +1,9 @@
-import type { OperationEvent } from "@handijitcom/engine-manufacturing-and-erp";
+import type {
+  OperationEvent,
+  OutsourceStatus,
+} from "@handijitcom/engine-manufacturing-and-erp";
+
+import { today } from "@handijitcom/date";
 
 import { said } from "../goods";
 import { refuse } from "../kit";
@@ -40,6 +45,11 @@ type OperationEvents = {
     readonly handed: number;
     readonly reported: number;
   };
+  /** What a firm brought back of a job, sound or not, and when it last did. */
+  readonly backOf: (job: string) => {
+    readonly back: number;
+    readonly last: string | null;
+  };
 };
 
 const COUNTED: ReadonlySet<string> = new Set(["good", "scrap"]);
@@ -49,6 +59,18 @@ const REASON_OF: Readonly<Partial<Record<OperationEvent, string>>> = {
   down_start: "downtime",
 };
 
+type JobRow = StoredRow & {
+  readonly code: string;
+  readonly operation_id: string;
+  readonly sent_qty: number;
+  readonly sent_on: string;
+  readonly status: OutsourceStatus;
+};
+
+/** An event (`g`) that was not taken back and takes none back itself. */
+const STANDS = `g.reverses_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM mfg_operation_log r WHERE r.reverses_id = g.id)`;
+
 /** The ledger of what happens at the stations: lines are added, never changed. */
 const createOperationEvents = (
   world: MfgWorld,
@@ -56,6 +78,28 @@ const createOperationEvents = (
 ): OperationEvents => {
   const { clock, headOf, read, store } = world;
   const log = store<LogRow>("operation_log");
+  const jobs = store<JobRow>("outsource");
+  const backOf: OperationEvents["backOf"] = (id) =>
+    read.one<{ back: number; last: string | null }>(
+      `SELECT IFNULL(SUM(g.qty), 0) AS back, MAX(g.at) AS last FROM mfg_operation_log g
+        WHERE g.outsource_id = ? AND ${STANDS}`,
+      id
+    ) as { back: number; last: string | null };
+  /** Works out how much of a job is back from the ledger; what an operation waits for follows. */
+  const refreshJob = (id: string | null): void => {
+    if (id === null) return;
+    const job = jobs.get(id) as JobRow;
+    const { back, last } = backOf(id);
+    jobs.update(id, job.version, {
+      returned_on: last === null ? null : today({ now: Date.parse(last) }),
+      status:
+        back === 0
+          ? "sent"
+          : back < job.sent_qty
+            ? "partly_returned"
+            : "returned",
+    });
+  };
   const limitOf: OperationEvents["limitOf"] = (operation) => {
     const { good, scrap } = production.totalsOf(operation.id);
     return { handed: production.handedTo(operation), reported: good + scrap };
@@ -86,6 +130,7 @@ const createOperationEvents = (
   };
   return {
     limitOf,
+    backOf,
     write: ({
       at = clock.now(),
       employee = null,
@@ -133,6 +178,7 @@ const createOperationEvents = (
         source,
         outsource_id: outsource,
       });
+      refreshJob(outsource);
       production.refresh(order.id);
       return line;
     },
@@ -160,6 +206,7 @@ const createOperationEvents = (
         outsource_id: line.outsource_id,
         reverses_id: line.id,
       });
+      refreshJob(line.outsource_id);
       production.refresh(order.id);
       const received = production.receivedOf(order.id);
       if (received > production.goodOf(order.id))
@@ -172,5 +219,5 @@ const createOperationEvents = (
   };
 };
 
-export type { EventInput, LogRow, OperationEvents };
-export { createOperationEvents };
+export type { EventInput, JobRow, LogRow, OperationEvents };
+export { createOperationEvents, STANDS };

@@ -110,6 +110,8 @@ describe("a product", () => {
     expect(names({ critical: true })).toEqual(["Masa", "Vida"]);
     expect(names({ critical: true, type: ["raw"] })).toEqual(["Vida"]);
     expect(shop.get(CHANNEL, low.id)["is_critical"]).toBe(true);
+    const cleared = shop.save(CHANNEL, { critical: null }, low);
+    expect(cleared).toMatchObject({ critical: null, is_critical: false });
     expect(shop.call("shell.search", { text: "vida" })).toMatchObject([
       { kind: "product", id: low.id, subtitle: "Hammadde · U000001" },
     ]);

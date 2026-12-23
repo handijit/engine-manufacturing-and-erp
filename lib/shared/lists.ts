@@ -47,6 +47,56 @@ const WORK_ORDER_STATUS_OPTIONS = options({
 });
 const WORK_ORDER_STATUSES = values(WORK_ORDER_STATUS_OPTIONS);
 
+/** Where a customer's order stands: worked out from its lines, its work orders and the stock. */
+const CUSTOMER_ORDER_STATUS_OPTIONS = options({
+  draft: "Taslak",
+  open: "Açık",
+  in_production: "Üretimde",
+  ready: "Sevke hazır",
+  shipped: "Sevk edildi",
+  closed: "Kapatıldı",
+  cancelled: "İptal",
+});
+/** Where an order given to a supplier stands. */
+const PURCHASE_ORDER_STATUS_OPTIONS = options({
+  draft: "Taslak",
+  waiting: "Bekleniyor",
+  partly: "Kısmen geldi",
+  received: "Geldi",
+  closed: "Kapatıldı",
+  cancelled: "İptal",
+});
+const SHIPMENT_STATUS_OPTIONS = options({
+  posted: "Sevk edildi",
+  cancelled: "İptal",
+});
+const RECEIPT_STATUS_OPTIONS = options({
+  posted: "Kabul edildi",
+  cancelled: "İptal",
+});
+
+/** Why goods are destroyed or thrown away (engine document 3.4/14: apart from the returns). */
+const DISPOSAL_REASON_OPTIONS = options({
+  use_by: "Son tüketim tarihi geçti",
+  best_before: "Tavsiye edilen tüketim tarihi geçti",
+  damaged: "Hasarlı",
+  quality: "Kaliteye uygun değil",
+  lost: "Kayıp",
+  other: "Diğer",
+});
+const DISPOSAL_REASONS = values(DISPOSAL_REASON_OPTIONS);
+/** Why goods go back to their supplier. */
+const RETURN_REASON_OPTIONS = options({
+  use_by: "Son tüketim tarihi geçti",
+  best_before: "Tavsiye edilen tüketim tarihi geçti",
+  damaged: "Hasarlı geldi",
+  quality: "Kaliteye uygun değil",
+  wrong: "Yanlış mal geldi",
+  surplus: "Fazla geldi",
+  other: "Diğer",
+});
+const RETURN_REASONS = values(RETURN_REASON_OPTIONS);
+
 const POSTING_KIND_OPTIONS = options({
   issue: "Malzeme çekme",
   output: "Mamul girişi",
@@ -92,6 +142,19 @@ const LOT_STATE_OPTIONS = options({
   blocked: "Bloke",
 });
 const LOT_STATES = values(LOT_STATE_OPTIONS);
+
+/** What moved the stock, as a list of movements says it. */
+const MOVEMENT_KIND_OPTIONS = options({
+  opening: "Açılış",
+  receipt: "Mal kabul",
+  issue: "Sevk",
+  production_issue: "Üretime çekiş",
+  production_output: "Mamul girişi",
+  purchase_return: "Tedarikçiye iade",
+  scrap: "İmha",
+  count_surplus: "Sayım fazlası",
+  count_shortage: "Sayım eksiği",
+});
 
 const PACKAGE_KIND_OPTIONS = options({ box: "Koli", pallet: "Palet" });
 const PACKAGE_KINDS = values(PACKAGE_KIND_OPTIONS);
@@ -169,15 +232,21 @@ type WorkOrderStatus = (typeof WORK_ORDER_STATUSES)[number];
 type PostingKind = (typeof POSTING_KINDS)[number];
 type OperationStatus = (typeof OPERATION_STATUSES)[number];
 type OperationEvent = (typeof OPERATION_EVENTS)[number];
+type DisposalReason = (typeof DISPOSAL_REASONS)[number];
+type ReturnReason = (typeof RETURN_REASONS)[number];
 type LotState = (typeof LOT_STATES)[number];
+type OutsourceStatus = (typeof OUTSOURCE_STATUSES)[number];
 
 export type {
+  DisposalReason,
   LotState,
   OperationEvent,
   OperationStatus,
   Option,
+  OutsourceStatus,
   PostingKind,
   ProductType,
+  ReturnReason,
   WarehouseRole,
   WorkOrderStatus,
 };
@@ -188,6 +257,9 @@ export {
   CONTROL_KINDS,
   CONTROL_STAGE_OPTIONS,
   CONTROL_STAGES,
+  CUSTOMER_ORDER_STATUS_OPTIONS,
+  DISPOSAL_REASON_OPTIONS,
+  DISPOSAL_REASONS,
   EQUIPMENT_KIND_OPTIONS,
   EQUIPMENT_KINDS,
   EVENT_SOURCE_OPTIONS,
@@ -197,6 +269,7 @@ export {
   labelOf,
   LOT_STATE_OPTIONS,
   LOT_STATES,
+  MOVEMENT_KIND_OPTIONS,
   NONCONFORMITY_DECISION_OPTIONS,
   NONCONFORMITY_DECISIONS,
   NONCONFORMITY_ORIGIN_OPTIONS,
@@ -216,8 +289,13 @@ export {
   POSTING_KIND_OPTIONS,
   POSTING_KINDS,
   PRODUCT_TYPE_OPTIONS,
+  PURCHASE_ORDER_STATUS_OPTIONS,
   REASON_KIND_OPTIONS,
   REASON_KINDS,
+  RECEIPT_STATUS_OPTIONS,
+  RETURN_REASON_OPTIONS,
+  RETURN_REASONS,
+  SHIPMENT_STATUS_OPTIONS,
   WAREHOUSE_ROLES,
   WORK_ORDER_STATUS_OPTIONS,
   WORK_ORDER_STATUSES,

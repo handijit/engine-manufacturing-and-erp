@@ -2,6 +2,7 @@ import {
   defineMfgProgram,
   isExported,
   isImported,
+  labelOf,
   MENU_ITEMS,
   MESSAGE_TEXTS,
   MODULE_LIST,
@@ -23,6 +24,11 @@ describe("a program on the engine", () => {
     expect(program.modules).toEqual(MODULE_LIST);
     expect(program.isModuleOn("core")).toBe(true);
     expect(program.isModuleOn("unknown")).toBe(false);
+  });
+
+  it("reads a value no list knows as it is", () => {
+    expect(labelOf([{ value: "a", label: "A" }], "a")).toBe("A");
+    expect(labelOf([], "b")).toBe("b");
   });
 
   it("refuses a module set that lacks what one of its modules needs", () => {

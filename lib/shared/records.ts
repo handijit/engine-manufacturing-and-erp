@@ -2,10 +2,19 @@ import type { RecordDefinition } from "@handijitcom/engine-kit";
 
 import {
   CONTACT,
+  CUSTOMER_ORDER,
   EMPLOYEE,
+  LOT,
+  OUTSOURCE_JOB,
+  PACKAGE,
   PRODUCT,
+  PURCHASE_ORDER,
   REASON,
+  RECALL,
+  RECEIPT,
+  SUPPLIER_RETURN_PAPER,
   RECIPE,
+  SHIPMENT,
   WAREHOUSE,
   WORK_ORDER,
   WORKCENTER,
@@ -23,7 +32,16 @@ const SERVICE_RECORDS = Object.freeze([
   WAREHOUSE,
   REASON,
   EMPLOYEE,
+  CUSTOMER_ORDER,
   WORK_ORDER,
+  LOT,
+  RECEIPT,
+  SUPPLIER_RETURN_PAPER,
+  SHIPMENT,
+  PURCHASE_ORDER,
+  PACKAGE,
+  RECALL,
+  OUTSOURCE_JOB,
 ]) as unknown as readonly RecordDefinition[];
 
 /** Every record, in the order the export and the import list them. */

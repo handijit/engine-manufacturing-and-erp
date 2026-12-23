@@ -82,7 +82,8 @@ const createOrderFlow = (world: MfgWorld): OrderFlow => {
     ) !== undefined;
   const flow = createWorkflowService(data, {
     workflows: [WORK_ORDER_FLOW],
-    permissions: { has: () => true },
+    // Nobody signs in: whoever sits at the program may take every step.
+    permissions: { has: Boolean },
     permissionRegistry: WORKFLOW_PERMISSIONS,
     subjects: {
       [SUBJECT]: {

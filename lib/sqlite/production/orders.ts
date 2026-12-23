@@ -1,3 +1,4 @@
+import { uniqueKey } from "@handijitcom/data";
 import { requirementsOf } from "@handijitcom/domain-manufacturing";
 import type { RecipeDetail } from "@handijitcom/domain-manufacturing";
 import { mulDiv } from "@handijitcom/decimal";
@@ -77,7 +78,20 @@ const OPEN: readonly WorkOrderStatus[] = [
   "completed",
 ];
 
+/** An order for work to be made without its form: for a customer's line, from its own recipe. */
+type PlannedOrder = {
+  readonly product: string;
+  readonly quantity: number;
+  readonly dueOn: string | null;
+  readonly document: string;
+  readonly line: string;
+};
+
 type Production = {
+  /** The next order's number with its key. */
+  readonly nextCode: () => { readonly code: string; readonly code_key: string };
+  /** Makes a draft for a customer's line; answers its id. */
+  readonly plan: (order: PlannedOrder) => string;
   readonly order: (id: string) => OrderRow;
   /** The same; one that is not open for work is refused. */
   readonly openOrder: (id: string) => OrderRow;
@@ -112,6 +126,8 @@ type Production = {
    * order's own state from them. A ledger that does not read is refused with its sentence.
    */
   readonly refresh: (order: string) => void;
+  /** Whether some of an operation is at a firm. */
+  readonly isAway: (operation: string) => boolean;
 };
 
 /** The state of an operation nobody has started here. */
@@ -201,7 +217,7 @@ const createProduction = (
       `SELECT good_qty AS good, scrap_qty AS scrap, run_min AS runMinutes
         FROM mfg_operation_total WHERE operation_id = ?`,
       id
-    ) ?? { good: 0, scrap: 0, runMinutes: 0 };
+    ) as Pick<LogTotals, "good" | "runMinutes" | "scrap">;
   const goodOf: Production["goodOf"] = (id) => {
     const last = operationsOf(id).at(-1);
     return last === undefined ? receivedOf(id) : totalsOf(last.id).good;
@@ -226,16 +242,14 @@ const createProduction = (
       row,
       lines:
         row.status === "draft"
-          ? requirementsOf(
-              recipes.forItem(productRef(row.product_id)) ??
-                recipes.get(row.bom_revision_id),
-              row.planned_qty
-            ).map(({ item, operationSeq, quantity }) => ({
-              id: null,
-              product_id: item.id,
-              operation_seq: operationSeq,
-              required_qty: quantity,
-            }))
+          ? requirementsOf(recipeOf(row.product_id), row.planned_qty).map(
+              ({ item, operationSeq, quantity }) => ({
+                id: null,
+                product_id: item.id,
+                operation_seq: operationSeq,
+                required_qty: quantity,
+              })
+            )
           : materialsOf(row.id),
     }));
     const heads = headsOf([
@@ -376,7 +390,9 @@ const createProduction = (
           ? idleState({ isAway, isBack: hasBeen && good + scrap >= fed }, isFed)
           : state === "down"
             ? "paused"
-            : state;
+            : state === "done" && isAway
+              ? "outsourced"
+              : state;
       if (status !== each.status)
         operations.update(each.id, each.version, { status });
       begun ||= state !== null || hasBeen;
@@ -394,7 +410,22 @@ const createProduction = (
     if (!done && status === "completed") flow.move(id, "resume");
   };
 
+  const nextOrderCode: Production["nextCode"] = () => {
+    const code = world.nextCode("work_order", "UE");
+    return { code, code_key: uniqueKey(code) };
+  };
   return {
+    nextCode: nextOrderCode,
+    plan: ({ document, dueOn, line, product, quantity }) =>
+      orders.insert({
+        ...nextOrderCode(),
+        product_id: product,
+        bom_revision_id: recipeOf(product).id,
+        planned_qty: quantity,
+        due_on: dueOn,
+        order_document_id: document,
+        order_line_id: line,
+      }).id,
     order,
     openOrder,
     recipeOf,
@@ -410,6 +441,7 @@ const createProduction = (
     needsOf,
     hold,
     refresh,
+    isAway: (id) => awayOf(id).isAway,
   };
 };
 

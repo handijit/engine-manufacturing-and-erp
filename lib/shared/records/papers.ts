@@ -1,0 +1,392 @@
+import { defineRecord } from "@handijitcom/engine-kit";
+
+import {
+  CUSTOMER_ORDER_STATUS_OPTIONS,
+  PURCHASE_ORDER_STATUS_OPTIONS,
+  RECEIPT_STATUS_OPTIONS,
+  SHIPMENT_STATUS_OPTIONS,
+} from "../lists";
+
+const firm = (label: string) =>
+  ({
+    contact: {
+      kind: "ref",
+      label,
+      record: "contact",
+      display: "name",
+      table: "party_contact",
+      required: true,
+    },
+    contact_name: { kind: "text", label: `${label} adı`, readOnly: true },
+  }) as const;
+const PAPER_FIELDS = {
+  number: { kind: "code", label: "No", readOnly: true, search: true },
+  date: { kind: "date", label: "Tarih", required: true },
+  note: { kind: "text", label: "Not", multiline: true, maxLength: 1_000 },
+} as const;
+const PRODUCT_COLUMN = {
+  kind: "ref",
+  label: "Ürün",
+  record: "product",
+  display: "name",
+  table: "product_product",
+  required: true,
+} as const;
+const QUANTITY_COLUMN = {
+  kind: "number",
+  label: "Miktar",
+  scale: "qty4",
+  required: true,
+  min: 1,
+} as const;
+const PRICE_COLUMN = {
+  kind: "number",
+  label: "Birim fiyat (KDV hariç)",
+  scale: "price4",
+  min: 0,
+} as const;
+const LINE_COUNT = {
+  kind: "integer",
+  label: "Satır",
+  readOnly: true,
+} as const;
+
+/**
+ * Sipariş (`orders.order`): what a customer wants and by when. It is a draft, free to change, until
+ * it is approved or its first work order or shipment is made; its termin changes after that too.
+ */
+const CUSTOMER_ORDER = defineRecord({
+  id: "customer_order",
+  module: "orders",
+  class: "main",
+  channel: "orders.order",
+  terms: { one: "customerOrder", many: "customerOrder.plural" },
+  fields: {
+    ...PAPER_FIELDS,
+    ...firm("Müşteri"),
+    due_on: { kind: "date", label: "Termin", required: true },
+    customer_ref: {
+      kind: "text",
+      label: "Müşterinin sipariş no'su",
+      maxLength: 60,
+      search: true,
+    },
+    lines: {
+      kind: "rows",
+      label: "Satırlar",
+      required: true,
+      maxRows: 500,
+      columns: {
+        product: PRODUCT_COLUMN,
+        quantity: QUANTITY_COLUMN,
+        unit_price: PRICE_COLUMN,
+        vat_rate: {
+          kind: "number",
+          label: "KDV (%)",
+          scale: "pct2",
+          min: 0,
+          max: 10_000,
+        },
+      },
+    },
+    line_count: LINE_COUNT,
+    total: {
+      kind: "number",
+      label: "Tutar (KDV hariç)",
+      scale: "kurus",
+      readOnly: true,
+    },
+    made_rate: {
+      kind: "number",
+      label: "Üretilen (%)",
+      scale: "pct2",
+      readOnly: true,
+    },
+    shipped_rate: {
+      kind: "number",
+      label: "Sevk (%)",
+      scale: "pct2",
+      readOnly: true,
+    },
+    status: {
+      kind: "choice",
+      label: "Durum",
+      options: CUSTOMER_ORDER_STATUS_OPTIONS,
+      readOnly: true,
+    },
+    is_late: { kind: "boolean", label: "Termini geçti", readOnly: true },
+  },
+  title: "number",
+  list: {
+    columns: [
+      { field: "number" },
+      { field: "contact_name" },
+      { field: "due_on" },
+      { field: "line_count", sortable: false },
+      { field: "made_rate", sortable: false },
+      { field: "shipped_rate", sortable: false },
+      { field: "status", sortable: false },
+    ],
+    defaultSort: { field: "due_on", direction: "asc" },
+    filters: [
+      { id: "status", label: "Durum", field: "status", kind: "choice" },
+      { id: "contact", label: "Müşteri", field: "contact", kind: "ref" },
+      {
+        id: "late",
+        label: "Termini geçen",
+        field: "is_late",
+        kind: "boolean",
+      },
+    ],
+  },
+  export: {
+    columns: [
+      "number",
+      "contact_name",
+      "date",
+      "due_on",
+      "customer_ref",
+      "total",
+      "status",
+    ],
+  },
+});
+
+/** Alış siparişi (`purchasing.order`): what is asked of a supplier; a draft until it is given. */
+const PURCHASE_ORDER = defineRecord({
+  id: "purchase_order",
+  module: "purchasing",
+  class: "main",
+  channel: "purchasing.order",
+  terms: { one: "purchaseOrder", many: "purchaseOrder.plural" },
+  fields: {
+    ...PAPER_FIELDS,
+    ...firm("Tedarikçi"),
+    due_on: { kind: "date", label: "Beklenen tarih" },
+    lines: {
+      kind: "rows",
+      label: "Satırlar",
+      required: true,
+      maxRows: 500,
+      columns: {
+        product: PRODUCT_COLUMN,
+        quantity: QUANTITY_COLUMN,
+        unit_price: PRICE_COLUMN,
+      },
+    },
+    line_count: LINE_COUNT,
+    total: {
+      kind: "number",
+      label: "Tutar (KDV hariç)",
+      scale: "kurus",
+      readOnly: true,
+    },
+    received_rate: {
+      kind: "number",
+      label: "Gelen (%)",
+      scale: "pct2",
+      readOnly: true,
+    },
+    status: {
+      kind: "choice",
+      label: "Durum",
+      options: PURCHASE_ORDER_STATUS_OPTIONS,
+      readOnly: true,
+    },
+    is_late: { kind: "boolean", label: "Gecikti", readOnly: true },
+  },
+  title: "number",
+  list: {
+    columns: [
+      { field: "number" },
+      { field: "contact_name" },
+      { field: "due_on" },
+      { field: "line_count", sortable: false },
+      { field: "received_rate", sortable: false },
+      { field: "status", sortable: false },
+    ],
+    defaultSort: { field: "number", direction: "desc" },
+    filters: [
+      { id: "status", label: "Durum", field: "status", kind: "choice" },
+      { id: "contact", label: "Tedarikçi", field: "contact", kind: "ref" },
+      { id: "late", label: "Geciken", field: "is_late", kind: "boolean" },
+    ],
+  },
+  export: {
+    columns: ["number", "contact_name", "date", "due_on", "total", "status"],
+  },
+});
+
+/** Sevk (`orders.shipment`): goods that left for a customer, written whole by its own step. */
+const SHIPMENT = defineRecord({
+  id: "shipment",
+  module: "orders",
+  class: "main",
+  channel: "orders.shipment",
+  terms: { one: "shipment", many: "shipment.plural" },
+  fields: {
+    ...PAPER_FIELDS,
+    ...firm("Müşteri"),
+    order_number: { kind: "text", label: "Sipariş", readOnly: true },
+    dispatch_no: {
+      kind: "text",
+      label: "İrsaliye no",
+      readOnly: true,
+      search: true,
+    },
+    plate: { kind: "text", label: "Araç plakası", readOnly: true },
+    driver: { kind: "text", label: "Şoför", readOnly: true },
+    line_count: LINE_COUNT,
+    package_count: { kind: "integer", label: "Koli", readOnly: true },
+    status: {
+      kind: "choice",
+      label: "Durum",
+      options: SHIPMENT_STATUS_OPTIONS,
+      readOnly: true,
+    },
+  },
+  title: "number",
+  list: {
+    columns: [
+      { field: "number" },
+      { field: "contact_name" },
+      { field: "date" },
+      { field: "order_number", sortable: false },
+      { field: "package_count", sortable: false },
+      { field: "dispatch_no", sortable: false },
+      { field: "status", sortable: false },
+    ],
+    defaultSort: { field: "number", direction: "desc" },
+    filters: [
+      { id: "status", label: "Durum", field: "status", kind: "choice" },
+      { id: "contact", label: "Müşteri", field: "contact", kind: "ref" },
+      { id: "date", label: "Tarih", field: "date", kind: "date-range" },
+    ],
+  },
+  export: {
+    columns: [
+      "number",
+      "contact_name",
+      "date",
+      "order_number",
+      "dispatch_no",
+      "status",
+    ],
+  },
+});
+
+/** Mal kabul (`stock.receipt`): goods that came from a supplier, written whole by its own step. */
+const RECEIPT = defineRecord({
+  id: "receipt",
+  module: "stock",
+  class: "main",
+  channel: "stock.receipt",
+  terms: { one: "receipt", many: "receipt.plural" },
+  fields: {
+    ...PAPER_FIELDS,
+    ...firm("Tedarikçi"),
+    order_number: { kind: "text", label: "Alış siparişi", readOnly: true },
+    dispatch_no: {
+      kind: "text",
+      label: "Tedarikçinin irsaliye no'su",
+      readOnly: true,
+      search: true,
+    },
+    line_count: LINE_COUNT,
+    status: {
+      kind: "choice",
+      label: "Durum",
+      options: RECEIPT_STATUS_OPTIONS,
+      readOnly: true,
+    },
+  },
+  title: "number",
+  list: {
+    columns: [
+      { field: "number" },
+      { field: "contact_name" },
+      { field: "date" },
+      { field: "order_number", sortable: false },
+      { field: "dispatch_no", sortable: false },
+      { field: "line_count", sortable: false },
+      { field: "status", sortable: false },
+    ],
+    defaultSort: { field: "number", direction: "desc" },
+    filters: [
+      { id: "status", label: "Durum", field: "status", kind: "choice" },
+      { id: "contact", label: "Tedarikçi", field: "contact", kind: "ref" },
+      { id: "date", label: "Tarih", field: "date", kind: "date-range" },
+    ],
+  },
+  export: {
+    columns: [
+      "number",
+      "contact_name",
+      "date",
+      "order_number",
+      "dispatch_no",
+      "status",
+    ],
+  },
+});
+
+/** Tedarikçiye iade (`stock.return`): goods that went back to their supplier, each with a reason. */
+const SUPPLIER_RETURN_PAPER = defineRecord({
+  id: "supplier_return",
+  module: "stock",
+  class: "main",
+  channel: "stock.return",
+  terms: { one: "supplierReturn", many: "supplierReturn.plural" },
+  fields: {
+    ...PAPER_FIELDS,
+    ...firm("Tedarikçi"),
+    dispatch_no: {
+      kind: "text",
+      label: "İrsaliye no",
+      readOnly: true,
+      search: true,
+    },
+    line_count: LINE_COUNT,
+    status: {
+      kind: "choice",
+      label: "Durum",
+      options: SHIPMENT_STATUS_OPTIONS,
+      readOnly: true,
+    },
+  },
+  title: "number",
+  list: {
+    columns: [
+      { field: "number" },
+      { field: "contact_name" },
+      { field: "date" },
+      { field: "note", sortable: false },
+      { field: "dispatch_no", sortable: false },
+      { field: "status", sortable: false },
+    ],
+    defaultSort: { field: "number", direction: "desc" },
+    filters: [
+      { id: "status", label: "Durum", field: "status", kind: "choice" },
+      { id: "contact", label: "Tedarikçi", field: "contact", kind: "ref" },
+      { id: "date", label: "Tarih", field: "date", kind: "date-range" },
+    ],
+  },
+  export: {
+    columns: [
+      "number",
+      "contact_name",
+      "date",
+      "note",
+      "dispatch_no",
+      "status",
+    ],
+  },
+});
+
+export {
+  CUSTOMER_ORDER,
+  PURCHASE_ORDER,
+  RECEIPT,
+  SHIPMENT,
+  SUPPLIER_RETURN_PAPER,
+};

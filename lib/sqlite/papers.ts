@@ -1,0 +1,360 @@
+import { mulDiv } from "@handijitcom/decimal";
+import type { Pct2, Price4, Qty4 } from "@handijitcom/decimal";
+import { defineDocumentType } from "@handijitcom/domain-commercial-document";
+import type {
+  CommercialDocument,
+  DocumentLine,
+  LineInput,
+} from "@handijitcom/domain-commercial-document";
+import { COMMERCIAL_DOCUMENT_TABLES } from "@handijitcom/domain-commercial-document/sqlite";
+import { unitCodeOf } from "@handijitcom/domain-product";
+import type { RecordService } from "@handijitcom/engine-kit";
+import {
+  flagClause,
+  inClause,
+  rangeClause,
+  tableView,
+} from "@handijitcom/engine-kit/sqlite";
+
+import { refuse } from "./kit";
+import type { MfgWorld, ProductHead } from "./world";
+
+/** Who the movements of a receipt, a shipment or a return name as their source. */
+const PAPER_SOURCE = "commercialdocument.document";
+const VARIANT = "product.variant";
+const HUNDRED_PERCENT = 10_000;
+
+/** Goods sent back to their supplier: the package's own returns are invoices, and post money. */
+const SUPPLIER_RETURN = defineDocumentType({
+  id: "supplier_return",
+  label: "Tedarikçiye iade sevki",
+  role: "dispatch",
+  direction: "purchase",
+  stock: "out",
+});
+
+type PaperType =
+  | "purchase_dispatch"
+  | "purchase_order"
+  | "sales_dispatch"
+  | "sales_order"
+  | "supplier_return";
+
+const SERIES: readonly {
+  readonly prefix: string;
+  readonly name: string;
+  readonly documentType: PaperType;
+}[] = [
+  { prefix: "SIP", name: "Müşteri siparişi", documentType: "sales_order" },
+  { prefix: "SAS", name: "Alış siparişi", documentType: "purchase_order" },
+  { prefix: "SVK", name: "Sevk", documentType: "sales_dispatch" },
+  { prefix: "MKB", name: "Mal kabul", documentType: "purchase_dispatch" },
+  { prefix: "IAD", name: "Tedarikçiye iade", documentType: "supplier_return" },
+];
+
+/** A line as an operation is given it. */
+type AskedLine = {
+  readonly head: ProductHead;
+  readonly quantity: number;
+  /** `Price4` without VAT; default the order's, else the card's. */
+  readonly unitPrice?: number | null;
+  readonly vatRate?: number | null;
+  readonly lotNo?: string | null;
+};
+type Chained<L extends AskedLine> = L & { readonly source: string | null };
+
+type PaperInput = {
+  readonly contact: string;
+  readonly date: string;
+  readonly dueOn?: string | null;
+  /** The other side's own number: a customer's order, a supplier's irsaliye. */
+  readonly reference?: string | null;
+  readonly note?: string | null;
+  readonly plate?: string | null;
+  readonly driver?: string | null;
+  readonly lines: readonly LineInput[];
+};
+
+type Papers = {
+  /** The number series of the papers, made once for the file. */
+  readonly installSeries: () => void;
+  readonly get: (id: string, type: PaperType) => CommercialDocument;
+  readonly draft: (
+    type: PaperType,
+    input: PaperInput,
+    previous?: { readonly id: string; readonly version: number } | null
+  ) => CommercialDocument;
+  /** Makes a paper final; one that is so already stays. */
+  readonly approve: (paper: CommercialDocument) => CommercialDocument;
+  readonly line: (line: Chained<AskedLine>) => LineInput;
+  /**
+   * The lines of goods that move for an order, each on the order's line it fulfils: what is over
+   * what the order still waits for is a line of its own.
+   */
+  readonly chain: <L extends AskedLine>(
+    order: CommercialDocument | null,
+    lines: readonly L[]
+  ) => Chained<L>[];
+  /** What an order still waits for, by its line. */
+  readonly remaining: (
+    order: CommercialDocument
+  ) => ReadonlyMap<string, number>;
+  /** A paper's lines with the cards of their products. */
+  readonly linesOf: (paper: CommercialDocument) => readonly {
+    readonly line: DocumentLine;
+    readonly head: ProductHead;
+  }[];
+  /** Cancels goods that moved: the stock goes back; it is refused when they have moved on. */
+  readonly cancel: (paper: CommercialDocument, reason: string) => void;
+  /** The live order of a contact the goods are for; null when none is named. */
+  readonly orderFor: (
+    order: string | null,
+    type: "purchase_order" | "sales_order",
+    contact: string
+  ) => CommercialDocument | null;
+};
+
+const createPapers = ({
+  accountOf,
+  clock,
+  documents,
+  headsOf: cardsOf,
+  read,
+  stock,
+}: Pick<
+  MfgWorld,
+  "accountOf" | "clock" | "documents" | "headsOf" | "read" | "stock"
+>): Papers => {
+  const get: Papers["get"] = (id, type) => {
+    const paper = documents.get(id);
+    return paper === null || paper.type !== type
+      ? refuse("NOT_FOUND", "Kayıt bulunamadı.")
+      : paper;
+  };
+  const linesOf: Papers["linesOf"] = ({ lines }) => {
+    const products = new Map(
+      read
+        .all<{ variant: string; product: string }>(
+          `SELECT id AS variant, product_id AS product FROM product_variant
+            WHERE id IN (SELECT value FROM json_each(?))`,
+          JSON.stringify(lines.map(({ item }) => item?.id))
+        )
+        .map(({ product, variant }) => [variant, product])
+    );
+    const cards = cardsOf([...products.values()]);
+    return lines.map((line) => ({
+      line,
+      head: cards.get(
+        products.get((line.item as { id: string }).id) as string
+      ) as ProductHead,
+    }));
+  };
+  const remaining: Papers["remaining"] = (order) =>
+    new Map(
+      order.storedStatus === "final"
+        ? documents
+            .remaining(
+              order.id,
+              order.type === "sales_order"
+                ? "sales_dispatch"
+                : "purchase_dispatch"
+            )
+            .map(({ lineId, remaining: left }) => [lineId, left as number])
+        : order.lines.map(({ id, quantity }) => [id, quantity])
+    );
+  return {
+    installSeries: () => {
+      for (const series of SERIES)
+        if (
+          documents.series.list({ documentType: series.documentType })
+            .length === 0
+        )
+          documents.series.create({ ...series, isDefault: true });
+    },
+    get,
+    linesOf,
+    remaining,
+    cancel: (paper, reason) => {
+      if (paper.status === "cancelled")
+        refuse("WRONG_STATUS", "Bu kayıt zaten iptal edilmiş.");
+      const source = { type: PAPER_SOURCE, id: paper.id };
+      if (stock.reversalShortages(source).length > 0)
+        refuse(
+          "WRONG_STATUS",
+          "Gelen malın bir kısmı depodan çıkmış. Önce çıkışını geri alın."
+        );
+      stock.reverse(source);
+      documents.cancel(paper.id, { reason, date: clock.today() });
+    },
+    draft: (type, input, previous = null) => {
+      const isOrder = type === "sales_order" || type === "purchase_order";
+      if (
+        input.dueOn !== null &&
+        input.dueOn !== undefined &&
+        input.dueOn < input.date
+      )
+        refuse("INVALID", "Bu tarih belge tarihinden önce olamaz.", {
+          field: "due_on",
+        });
+      const paper = {
+        type,
+        date: input.date,
+        accountId: accountOf(input.contact),
+        deliveryDate: input.dueOn ?? null,
+        ...(isOrder
+          ? { channelOrderNo: input.reference ?? null }
+          : { externalRef: input.reference ?? null }),
+        note: input.note ?? null,
+        shipment:
+          type === "sales_dispatch"
+            ? { plate: input.plate ?? null, driverName: input.driver ?? null }
+            : null,
+        lines: input.lines,
+      };
+      return previous === null
+        ? documents.createDraft(paper)
+        : documents.updateDraft(previous.id, previous.version, paper);
+    },
+    approve: (paper) =>
+      paper.storedStatus === "final"
+        ? paper
+        : documents.finalize(paper.id, paper.version),
+    line: ({ head, lotNo = null, quantity, source, unitPrice, vatRate }) => ({
+      item: { type: VARIANT, id: head.variantId },
+      itemCode: head.code,
+      description: head.name,
+      quantity: quantity as Qty4,
+      unitCode: unitCodeOf(head.unit),
+      unitPrice: (unitPrice ?? 0) as Price4,
+      vatRate: (vatRate ?? head.vatRate) as Pct2,
+      tracksStock: true,
+      lotCode: lotNo,
+      sourceLineId: source,
+    }),
+    chain: <L extends AskedLine>(
+      order: CommercialDocument | null,
+      lines: readonly L[]
+    ): Chained<L>[] => {
+      if (order === null)
+        return lines.map((line) => ({ ...line, source: null }));
+      const left = new Map(remaining(order));
+      const wantedLines = linesOf(order);
+      return lines.flatMap((line) => {
+        let rest = line.quantity;
+        const parts: Chained<L>[] = [];
+        for (const { head, line: wanted } of wantedLines) {
+          if (head.productId !== line.head.productId) continue;
+          const part = Math.min(rest, left.get(wanted.id) as number);
+          if (part === 0) continue;
+          left.set(wanted.id, (left.get(wanted.id) as number) - part);
+          rest -= part;
+          parts.push({
+            ...line,
+            quantity: part,
+            unitPrice: line.unitPrice ?? wanted.unitPrice,
+            vatRate: wanted.vatRate,
+            source: wanted.id,
+          });
+        }
+        return rest === 0
+          ? parts
+          : [...parts, { ...line, quantity: rest, source: null }];
+      });
+    },
+    orderFor: (id, type, contact) => {
+      if (id === null) return null;
+      const order = get(id, type);
+      if (order.accountId !== accountOf(contact))
+        refuse("INVALID", "Sipariş başka bir firmanın.", { field: "order" });
+      if (order.status === "cancelled" || order.status === "closed")
+        refuse("WRONG_STATUS", "Bu sipariş kapanmış.", { field: "order" });
+      return order;
+    },
+  };
+};
+
+const EVENT = (kinds: string): string =>
+  `(SELECT e.kind FROM commercialdocument_event e WHERE e.document_id = t.id AND e.kind IN (${kinds})
+    ORDER BY e.created_at DESC, e.id DESC LIMIT 1)`;
+/** What a list says of any paper: whether it was cancelled, closed by hand, or is a draft. */
+const PAPER_SQL = {
+  isCancelled: `${EVENT("'cancelled'")} IS NOT NULL`,
+  isClosed: `IFNULL(${EVENT("'closed', 'reopened'")}, '') = 'closed'`,
+  isDraft: "t.status <> 'final'",
+  /** The day the goods are due: as agreed since, else the order's own. */
+  dueOn: "COALESCE(t.agreed_delivery_date, t.delivery_date)",
+  /** The lines of a paper with what has moved of each, for a `FROM`. */
+  lines: `commercialdocument_line x LEFT JOIN commercialdocument_line_progress g ON g.line_id = x.id
+    WHERE x.document_id = t.id AND x.deleted_at IS NULL`,
+  left: "MAX(0, x.quantity - IFNULL(g.delivered_quantity, 0))",
+  /** The order a shipment or a receipt fulfils. */
+  orderNumber: `(SELECT o.number FROM commercialdocument_line x JOIN commercialdocument_line s ON s.id = x.source_line_id
+    JOIN commercialdocument_document o ON o.id = s.document_id WHERE x.document_id = t.id LIMIT 1)`,
+  /** The number of the irsaliye the goods left with, an e-İrsaliye's or a printed form's. */
+  dispatchNo: "COALESCE(t.edocument_number, t.form_number)",
+} as const;
+
+/** The share of an order that has moved, line by line, in `Pct2`. */
+const MOVED_RATE = `(SELECT IFNULL(CAST(10000.0 * SUM(MIN(x.quantity, IFNULL(g.delivered_quantity, 0)))
+    / NULLIF(SUM(x.quantity), 0) AS INTEGER), 0) FROM ${PAPER_SQL.lines})`;
+
+type PaperView = {
+  readonly type: PaperType;
+  /** The columns beside those of every paper. */
+  readonly select: string | (() => string);
+  readonly status: string | (() => string);
+  readonly late?: () => string;
+  readonly read?: Parameters<typeof tableView>[1]["read"];
+  readonly sorts?: Readonly<Record<string, string>>;
+};
+
+/** A paper's list and card over the document tables. */
+const paperView = (
+  { data }: Pick<MfgWorld, "data">,
+  { late, read, select, sorts = {}, status, type }: PaperView
+): Required<Pick<RecordService, "find" | "get" | "list">> => {
+  const said = (part: string | (() => string)): string =>
+    typeof part === "string" ? part : part();
+  return tableView(data, {
+    table: COMMERCIAL_DOCUMENT_TABLES.document,
+    select:
+      () => `t.number, t.date, t.note, a.contact_id AS contact, c.name AS contact_name,
+      (SELECT COUNT(*) FROM commercialdocument_line x WHERE x.document_id = t.id AND x.deleted_at IS NULL) AS line_count,
+      (${said(status)}) AS status, ${late === undefined ? "" : `(${late()}) AS is_late,`} ${said(select)}`,
+    joins: `JOIN party_account a ON a.id = t.account_id JOIN party_contact c ON c.id = a.contact_id`,
+    where: `t.type = '${type}'`,
+    booleans: late === undefined ? [] : ["is_late"],
+    // A draft has no number yet: the newest of all.
+    name: "IFNULL(t.number, 'ZZZ')",
+    sorts: {
+      number: "IFNULL(t.number, 'ZZZ')",
+      contact_name: "c.name_sort",
+      date: "t.date",
+      ...sorts,
+    },
+    filters: {
+      status: (value) => inClause(`(${said(status)})`, value),
+      contact: "a.contact_id",
+      date: (value) => rangeClause("t.date", value),
+      ...(late === undefined
+        ? {}
+        : { late: (value) => flagClause(`(${late()})`, value) }),
+    },
+    ...(read === undefined ? {} : { read }),
+  });
+};
+
+/** A share in `Pct2`, never over the whole. */
+const rateOf = (part: number, whole: number): number =>
+  Math.min(HUNDRED_PERCENT, mulDiv(part, HUNDRED_PERCENT, whole));
+
+export type { AskedLine, Papers, PaperType };
+export {
+  createPapers,
+  MOVED_RATE,
+  PAPER_SOURCE,
+  PAPER_SQL,
+  paperView,
+  rateOf,
+  SUPPLIER_RETURN,
+};
