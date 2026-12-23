@@ -1,7 +1,3 @@
-import {
-  REPORT_GROUPS,
-  REPORTS,
-} from "@handijitcom/engine-manufacturing-and-erp";
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { reportOutput } from "@handijitcom/report/print";
@@ -10,7 +6,11 @@ import {
   registerReportFunctions,
 } from "@handijitcom/report/sqlite";
 
+import type { Equipment } from "../equipment";
 import { IN } from "../kit";
+import type { OrderCost } from "../production/costs";
+import type { OrderRow } from "../production/orders";
+import { createReports, REPORT_GROUPS } from "../reports";
 import type { MfgWorld } from "../world";
 
 const DAY = 86_400_000;
@@ -58,19 +58,19 @@ type ListAnswer = {
 };
 
 /** `dashboard`: Bugün, and Raporlar: each report as a page, a printout and an Excel file. */
-const dashboardModule = ({
-  clock,
-  db,
-  operations,
-  ops,
-  outputs,
-  program,
-  read,
-}: MfgWorld): OperationTable => {
+const dashboardModule = (
+  world: MfgWorld,
+  parts: {
+    readonly equipment: Equipment;
+    readonly orderCost: (order: OrderRow) => OrderCost;
+  }
+): OperationTable => {
+  const { clock, db, operations, ops, outputs, program, read } = world;
   registerReportFunctions(db.raw);
+  const definitions = createReports(world, parts);
   const reports = createReportOperations({
     db: db.raw,
-    definitions: () => REPORTS,
+    definitions: () => definitions,
     groups: REPORT_GROUPS,
     isModuleOn: program.isModuleOn,
     today: clock.today,

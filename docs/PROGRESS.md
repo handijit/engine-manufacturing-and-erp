@@ -14,10 +14,11 @@ Deleted when the engine is ready for its first release. The contract is program-
   subcontracting, boxes and pallets, the family tree and the recall (3.4/1-8, 14, 16).
 - Quality (plans, controls, nonconformities, corrective actions) and equipment (machines, moulds,
   service, breakdowns), Bugün's list of what waits, Geri al, random worlds (3.4/9-13, 15; S14-S19).
+- The 19 reports, the 12 papers, the labels of lots and packages.
 
 ## Next
 
-1. Outputs, reports, the sample.
+1. The sample.
 2. Screens, tours, G1-G12, qa, volume (S13).
 
 ## Decisions
@@ -43,6 +44,9 @@ Deleted when the engine is ready for its first release. The contract is program-
   operation's log. A station's rate and whether it is a firm's are read when an order is released.
 - The blocking of a recall is not in Geri al: each lot is freed on its own page.
 - A box is closed before it ships; a best-before date is answered for when it ships.
+- A report that no single query answers (needs, order costs, service plans) is computed first and
+  handed to its query as JSON.
+- Labels are channels, not outputs: many records, each with its copies, in one print.
 - Series: SIP, SAS, SVK, MKB, IAD; UE, L, KL, GC, FS.
 
 - A draft order points at the recipe in force; its release copies the one in force on that day.

@@ -127,6 +127,8 @@ type MfgWorld = EngineWorld & {
   readonly clock: CompanyClock;
   readonly settings: SettingStore;
   readonly outputs: Outputs;
+  /** The documents' stylesheet, for the labels drawn without a template. */
+  readonly stylesheet: string;
   readonly read: Reader;
   readonly registry: Registry;
   readonly sequences: Sequences;
@@ -305,6 +307,7 @@ const createWorld = (
     operations,
     clock,
     settings,
+    stylesheet,
     read,
     registry,
     sequences: createSequences(data),

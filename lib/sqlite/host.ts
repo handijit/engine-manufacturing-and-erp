@@ -12,6 +12,7 @@ import { MFG_MIGRATION_CHAIN } from "./chain";
 import { createCosting } from "./costing";
 import { createEquipment } from "./equipment";
 import { createGoods } from "./goods";
+import { createLabels } from "./labels";
 import { createLeavings } from "./leaving";
 import { createLotRules } from "./lots";
 import { bomModule } from "./modules/bom";
@@ -33,6 +34,8 @@ import { stockModule } from "./modules/stock";
 import { traceModule } from "./modules/trace";
 import { transferModule } from "./modules/transfer";
 import { workordersModule } from "./modules/workorders";
+import { registerOutputs } from "./outputs";
+import { createPaperReader } from "./outputs/reader";
 import { createPackages } from "./packages";
 import { createPapers } from "./papers";
 import { installPlaces } from "./places";
@@ -104,12 +107,15 @@ const createMfgDataHost = ({
       const leavings = createLeavings(world, { goods, lots, papers });
       const packages = createPackages(world);
       const trace = createTrace(world);
+      const labels = createLabels(world, createPaperReader(world), {
+        packages,
+      });
       const operations = {
         ...coreModule(world),
         ...partyModule(world),
         ...catalogModule(world),
         ...bomModule(world),
-        ...stockModule(world, { leavings, lots, papers, quality }),
+        ...stockModule(world, { labels, leavings, lots, papers, quality }),
         ...ordersModule(world, { goods, lots, packages, papers, production }),
         ...purchasingModule(world, { goods, papers, production }),
         ...workordersModule(world, {
@@ -123,7 +129,7 @@ const createMfgDataHost = ({
         }),
         ...shopfloorModule(world, { events }),
         ...outsourcingModule(world, { events, production }),
-        ...traceModule(world, { lots, packages, trace }),
+        ...traceModule(world, { labels, lots, packages, trace }),
         ...costingModule(world, { costing, orderCost, production }),
         ...qualityModule(world, { leavings, lots, papers, quality }),
         ...equipmentModule(world, { equipment }),
@@ -134,11 +140,12 @@ const createMfgDataHost = ({
             world.read.one("SELECT 1 FROM product_product LIMIT 1") !==
             undefined,
         }),
-        ...dashboardModule(world),
+        ...dashboardModule(world, { equipment, orderCost }),
         ...transferModule(world),
         ...sampleModule(world, sector.sample ?? NO_SAMPLE),
         ...sector.operations?.(world),
       };
+      registerOutputs(world, { packages });
       world.outputs.install();
       installPlaces(world);
       papers.installSeries();

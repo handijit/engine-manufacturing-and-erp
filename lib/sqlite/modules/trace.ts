@@ -1,4 +1,8 @@
-import { PACKAGE, RECALL } from "@handijitcom/engine-manufacturing-and-erp";
+import {
+  LABEL_SIZES,
+  PACKAGE,
+  RECALL,
+} from "@handijitcom/engine-manufacturing-and-erp";
 import { uniqueKey } from "@handijitcom/data";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
@@ -11,7 +15,8 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { z } from "zod";
 
 import { said } from "../goods";
-import { IN, refuse, stepsOnly, wordsOf } from "../kit";
+import { IN, labelsOn, refuse, stepsOnly, wordsOf } from "../kit";
+import type { Labels } from "../labels";
 import type { LotRules } from "../lots";
 import { why } from "../order-form";
 import type { PackageRow, Packages } from "../packages";
@@ -32,6 +37,7 @@ type RecallRow = StoredRow & {
 };
 
 type TraceParts = {
+  readonly labels: Labels;
   readonly lots: LotRules;
   readonly packages: Packages;
   readonly trace: Trace;
@@ -40,7 +46,7 @@ type TraceParts = {
 /** `trace`: the boxes goods ship in, a lot's family tree and the recalls. */
 const traceModule = (
   world: MfgWorld,
-  { lots, packages, trace }: TraceParts
+  { labels, lots, packages, trace }: TraceParts
 ): OperationTable => {
   const { clock, data, headOf, nextCode, operations, product, read, store } =
     world;
@@ -310,6 +316,10 @@ const traceModule = (
           boxes.update(id, version, { status: "open" });
           return service.get(id);
         },
+      }),
+      "trace.package.labels": operation({
+        input: labelsOn(LABEL_SIZES.package),
+        run: ({ items, size }) => labels.draw("package", size, items),
       }),
       "trace.recall.open": operation({
         input: z.object({ lot: IN.id, reason: why }),

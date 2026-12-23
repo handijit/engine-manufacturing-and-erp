@@ -78,6 +78,21 @@ const price = z.number().int().min(0, "Fiyat eksi olamaz.").max(1e13);
 const note = z.string().trim().max(300).default("");
 const noInput = z.object({}).optional();
 
+type LabelsAsked = {
+  readonly items: readonly { readonly id: string; readonly copies: number }[];
+  readonly size: string;
+};
+/** Which labels to print and on what: each record with its copies. */
+const labelsOn = (sizes: readonly string[]): z.ZodType<LabelsAsked, unknown> =>
+  z.object({
+    items: z
+      .array(
+        z.object({ id, copies: z.number().int().min(1).max(999).default(1) })
+      )
+      .min(1)
+      .max(500),
+    size: z.enum(sizes as [string, ...string[]]).default(sizes[0] as string),
+  });
 const IN = { id, day, version, quantity, price, note, noInput } as const;
 
 /** A record written whole by a step of its own: its form saves and removes nothing. */
@@ -99,4 +114,13 @@ const marks = (values: readonly unknown[]): string =>
   values.map(() => "?").join(", ");
 
 export type { Reader, MfgRefusal };
-export { createReader, freeCode, IN, marks, refuse, stepsOnly, wordsOf };
+export {
+  createReader,
+  freeCode,
+  IN,
+  labelsOn,
+  marks,
+  refuse,
+  stepsOnly,
+  wordsOf,
+};

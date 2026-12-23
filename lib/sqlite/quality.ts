@@ -123,7 +123,7 @@ const limitsOf = ({
   lower_limit: lower,
   unit,
   upper_limit: upper,
-}: ValueRow): string => {
+}: Pick<ValueRow, "lower_limit" | "unit" | "upper_limit">): string => {
   const range =
     lower === null
       ? `en çok ${spoken(upper as number)}`
@@ -439,4 +439,11 @@ export type {
   Reading,
   ValueRow,
 };
-export { createQuality, NONCONFORMITY_SOURCE, OPERATION_SOURCE, ORDER_SOURCE };
+export {
+  createQuality,
+  limitsOf,
+  NONCONFORMITY_SOURCE,
+  OPERATION_SOURCE,
+  ORDER_SOURCE,
+  spoken,
+};

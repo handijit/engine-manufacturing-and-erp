@@ -7,7 +7,7 @@ export * from "./shared/lists";
 export { MESSAGE_TEXTS, SETTING, SETTING_DEFAULTS } from "./shared/messages";
 export { MODULE_LIST, MODULE_NEEDS } from "./shared/modules";
 export type { MfgModule } from "./shared/modules";
-export { OUTPUT_NAMES } from "./shared/outputs";
+export { LABEL_SIZES, OUTPUT, OUTPUT_NAMES } from "./shared/outputs";
 export { defineMfgProgram, MENU_ITEMS } from "./shared/program";
 export type {
   MenuItemId,
@@ -22,6 +22,5 @@ export {
   SERVICE_RECORDS,
 } from "./shared/records";
 export * from "./shared/records/index";
-export { REPORT_GROUPS, REPORTS } from "./shared/reports";
 export * from "./shared/scan";
 export { ENGINE_TERMS } from "./shared/terms";

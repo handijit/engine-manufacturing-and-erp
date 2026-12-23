@@ -45,7 +45,7 @@ const LOT = defineRecord({
       options: LOT_LIST_STATE_OPTIONS,
       readOnly: true,
     },
-    came_on: { kind: "date", label: "Geliş", readOnly: true },
+    came_on: { kind: "date", label: "Stoğa giriş", readOnly: true },
     produced_on: { kind: "date", label: "Üretim", readOnly: true },
     expires_on: { kind: "date", label: "Tüketim tarihi", readOnly: true },
     supplier_name: { kind: "text", label: "Tedarikçi", readOnly: true },

@@ -162,4 +162,4 @@ const createGoods = ({
 });
 
 export type { Goods, Leaving };
-export { createGoods, PRODUCTION_KINDS, said };
+export { createGoods, PRODUCTION_KINDS, said, usableRows };

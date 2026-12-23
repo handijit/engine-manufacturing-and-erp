@@ -1,5 +1,6 @@
 import {
   DISPOSAL_REASONS,
+  LABEL_SIZES,
   labelOf,
   LOT,
   LOT_STATES,
@@ -33,7 +34,8 @@ import {
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { z } from "zod";
 
-import { IN, refuse, stepsOnly, wordsOf } from "../kit";
+import { IN, labelsOn, refuse, stepsOnly, wordsOf } from "../kit";
+import type { Labels } from "../labels";
 import type { Leavings } from "../leaving";
 import type { LotRules } from "../lots";
 import { why } from "../order-form";
@@ -57,6 +59,7 @@ const LOT_STATE = `CASE WHEN ${LOT_QUANTITY} = 0 THEN 'empty'
 
 type StockParts = {
   readonly leavings: Leavings;
+  readonly labels: Labels;
   readonly lots: LotRules;
   readonly papers: Papers;
   readonly quality: Quality;
@@ -65,7 +68,7 @@ type StockParts = {
 /** `stock`: the warehouses, the lots, what came, what went back and what a count put right. */
 const stockModule = (
   world: MfgWorld,
-  { leavings, lots, papers, quality }: StockParts
+  { labels, leavings, lots, papers, quality }: StockParts
 ): OperationTable => {
   const { clock, data, documents, headOf, headsOf, homeOf, nextCode } = world;
   const { operations, product, read, record, settings, stock } = world;
@@ -489,6 +492,10 @@ const stockModule = (
       }),
 
       // --- Lotun durumu ve hareketler -----------------------------------------------------
+      "stock.lot.labels": operation({
+        input: labelsOn(LABEL_SIZES.lot),
+        run: ({ items, size }) => labels.draw("lot", size, items),
+      }),
       "stock.lot.detail": operation({
         input: z.object({ lot: IN.id }),
         run: ({ lot }) => {
