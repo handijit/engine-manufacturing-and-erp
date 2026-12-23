@@ -135,6 +135,19 @@ const EVENT_SOURCES = values(EVENT_SOURCE_OPTIONS);
 const REASON_KIND_OPTIONS = options({ downtime: "Duruş", scrap: "Fire" });
 const REASON_KINDS = values(REASON_KIND_OPTIONS);
 
+/** The reasons a new file has; their codes are read from the workshop's cards. */
+const FIRST_REASONS = Object.freeze([
+  { kind: "downtime", code: "D1", name: "Arıza", planned: 0 },
+  { kind: "downtime", code: "D2", name: "Malzeme yok", planned: 0 },
+  { kind: "downtime", code: "D3", name: "Ayar", planned: 0 },
+  { kind: "downtime", code: "D4", name: "Personel yok", planned: 0 },
+  { kind: "downtime", code: "D5", name: "Planlı mola", planned: 1 },
+  { kind: "scrap", code: "F1", name: "Ölçü hatası", planned: 0 },
+  { kind: "scrap", code: "F2", name: "Yüzey hatası", planned: 0 },
+  { kind: "scrap", code: "F3", name: "Ayar firesi", planned: 0 },
+  { kind: "scrap", code: "F4", name: "Malzeme hatası", planned: 0 },
+] as const);
+
 /** The states a lot is given by hand or by a control (domain-stock knows more). */
 const LOT_STATE_OPTIONS = options({
   quarantine: "Karantina",
@@ -283,6 +296,7 @@ export {
   EQUIPMENT_STATE_OPTIONS,
   EVENT_SOURCE_OPTIONS,
   EVENT_SOURCES,
+  FIRST_REASONS,
   INSPECTION_RESULT_OPTIONS,
   INSPECTION_RESULTS,
   labelOf,

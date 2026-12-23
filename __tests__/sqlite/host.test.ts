@@ -3,6 +3,7 @@ import {
   migrateModules,
 } from "@handijitcom/engine-kit/sqlite";
 import {
+  FIRST_REASONS,
   MODULE_LIST,
   defineMfgProgram,
 } from "@handijitcom/engine-manufacturing-and-erp";
@@ -260,6 +261,20 @@ describe("Geri al", () => {
     expect(world.call("core.undo")).toEqual(step);
     expect(
       world.call<{ total: number }>("shopfloor.reason:list", {}).total
-    ).toBe(0);
+    ).toBe(FIRST_REASONS.length);
+  });
+
+  it("does not bring back a reason of a new file that was removed", () => {
+    const world = open();
+    const { rows } = world.call<{ rows: { id: string; version: number }[] }>(
+      "shopfloor.reason:list",
+      { limit: 1 }
+    );
+    const [{ id, version }] = rows as [(typeof rows)[number]];
+    world.call("shopfloor.reason:remove", { id, version });
+    world.restart();
+    expect(
+      world.call<{ total: number }>("shopfloor.reason:list", {}).total
+    ).toBe(FIRST_REASONS.length - 1);
   });
 });

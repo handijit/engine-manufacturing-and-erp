@@ -41,6 +41,7 @@ describe("a firm", () => {
       account_id: account,
       qty: 1,
       description: "Çizik",
+      opened_at: "2026-12-22T09:00:00.000Z",
     });
     expect(shop.refused("party.contact:remove", at(kept)).message).toBe(
       "Bu firma silinemez: uygunsuzluk içinde geçiyor."
@@ -91,14 +92,16 @@ describe("a reason", () => {
   it("has a code to read and stays once it is used", () => {
     const shop = openShop();
     const save = (values: object) => shop.save("shopfloor.reason", values);
-    const broken = save({ kind: "downtime", name: "Arıza" });
-    const pause = save({ kind: "downtime", name: "Mola", planned: true });
-    save({ kind: "scrap", name: "Ölçü hatası", code: "OLCU" });
+    const broken = save({ kind: "downtime", name: "Elektrik kesik" });
+    const pause = save({ kind: "downtime", name: "Temizlik", planned: true });
+    save({ kind: "scrap", name: "Kırıldı", code: "KIRIK" });
     expect(broken).toMatchObject({ code: "N-0001", planned: false });
     expect(pause["planned"]).toBe(true);
     expect(
-      shop.rows("shopfloor.reason", { filters: { kind: ["scrap"] } })
-    ).toHaveLength(1);
+      shop
+        .rows("shopfloor.reason", { filters: { kind: ["scrap"] } })
+        .map((row) => row["code"])
+    ).toEqual(["F3", "KIRIK", "F4", "F1", "F2"]);
     const { store } = shop.engine;
     const table = shop.product({ type: "finished" });
     const station = shop.station();
@@ -133,7 +136,9 @@ describe("a reason", () => {
       "WRONG_STATUS"
     );
     shop.call("shopfloor.reason:remove", at(pause));
-    expect(shop.rows("shopfloor.reason")).toHaveLength(2);
+    expect(shop.rows("shopfloor.reason").map(({ id }) => id)).not.toContain(
+      pause.id
+    );
   });
 });
 

@@ -304,6 +304,7 @@ describe("a lot", () => {
       account_id: accountOf(supplier.id),
       qty: ONE,
       description: "Nemli",
+      opened_at: "2026-12-22T09:00:00.000Z",
     });
     expect(shop.refused("stock.lot.setState", free)).toMatchObject({
       code: "BLOCKED",

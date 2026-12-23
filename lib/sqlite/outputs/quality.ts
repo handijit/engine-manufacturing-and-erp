@@ -70,7 +70,7 @@ const FAULT = paper(OUTPUT.nonconformityReport, [
     ["Firma", '{{fault.contact_name | default:"–"}}', 2],
     ["Üretim emri", '{{fault.work_order | default:"–"}}'],
     ["Kontrol", '{{fault.inspection | default:"–"}}'],
-    ["Açıldı", "{{fault.created_at | datetime}}", 2],
+    ["Açıldı", "{{fault.opened_at | datetime}}", 2],
     ["Durum", "{{status}}"]
   ),
   `<div class="hd-section">AÇIKLAMA</div>

@@ -1,3 +1,4 @@
+import { sortKeyTr } from "@handijitcom/tr";
 import {
   REASON,
   OPERATION_EVENTS,
@@ -30,9 +31,9 @@ const shopfloorModule = (
     table: MFG_TABLE.reason,
     select: "t.kind, t.code, t.name, t.planned",
     booleans: ["planned"],
-    sorts: { kind: "t.kind", code: "t.code_key", name: "t.name" },
+    sorts: { kind: "t.kind", code: "t.code_key", name: "t.name_sort" },
     filters: { kind: "t.kind" },
-    name: "t.name",
+    name: "t.name_sort",
     keys: { code: "code_key" },
     write: ({ previous, value }) => ({
       kind: value("kind"),
@@ -42,6 +43,7 @@ const shopfloorModule = (
         previous?.id
       ),
       name: value("name"),
+      name_sort: sortKeyTr(value("name") as string),
       planned: value("planned") === true ? 1 : 0,
     }),
     canRemove: ({ id }) => {

@@ -1,7 +1,10 @@
+import { sortKeyTr } from "@handijitcom/tr";
+import { uniqueKey } from "@handijitcom/data";
 import type { ProductService } from "@handijitcom/domain-product/sqlite";
 import type { WarehouseId } from "@handijitcom/domain-stock";
 import type { StockService } from "@handijitcom/domain-stock/sqlite";
 import {
+  FIRST_REASONS,
   PRODUCT_TYPE_OPTIONS,
   SETTING,
   WAREHOUSE_ROLES,
@@ -10,9 +13,10 @@ import type {
   ProductType,
   WarehouseRole,
 } from "@handijitcom/engine-manufacturing-and-erp";
-import type { EngineWorld, SettingStore } from "@handijitcom/engine-kit/sqlite";
+import type { SettingStore } from "@handijitcom/engine-kit/sqlite";
 
 import type { Reader } from "./kit";
+import type { MfgWorld } from "./world";
 
 /** The program's own rows of two packages: the four warehouses it uses and the product types. */
 type Places = {
@@ -65,14 +69,30 @@ const createPlaces = ({
     }),
 });
 
-/** Opens a new file with every warehouse and type; nobody's work, so "Geri al" never offers it. */
+/**
+ * Opens a new file with every warehouse, type and reason; nobody's work, so "Geri al" never offers
+ * it. The reasons are their user's from then on: one removed does not come back.
+ */
 const installPlaces = ({
   context,
   place,
+  settings,
+  store,
   typeGroup,
   undo,
-}: Places & Pick<EngineWorld, "context" | "undo">): void => {
+}: Places &
+  Pick<MfgWorld, "context" | "settings" | "store" | "undo">): void => {
   context.transaction(() => {
+    if (settings.entry(SETTING.warehouses).version === null) {
+      const reasons = store("reason");
+      for (const { code, ...reason } of FIRST_REASONS)
+        reasons.insert({
+          code,
+          code_key: uniqueKey(code),
+          name_sort: sortKeyTr(reason.name),
+          ...reason,
+        });
+    }
     for (const { value } of PRODUCT_TYPE_OPTIONS) typeGroup(value);
     for (const role of Object.keys(WAREHOUSE_ROLES) as WarehouseRole[])
       place(role);

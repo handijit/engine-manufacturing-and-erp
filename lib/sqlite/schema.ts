@@ -43,6 +43,7 @@ const {
   ref,
   required,
   scaled,
+  sortText,
   text,
   whole,
 } = column;
@@ -69,6 +70,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       code: required,
       code_key: key("code"),
       name: required,
+      name_sort: sortText,
       hourly_rate: scaled("kurus"),
       daily_minutes: whole("$ BETWEEN 1 AND 1440", 480),
       is_outsource: flag(),
@@ -159,6 +161,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       code: required,
       code_key: key("code"),
       name: required,
+      name_sort: sortText,
       planned: flag(),
     },
     search: ["code", "name"],
@@ -221,6 +224,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
     class: "ledger",
     columns: {
       lot_id: ref("stock_lot"),
+      at: instant,
       from_status: required,
       to_status: choice(LOT_STATES),
       note: text,
@@ -228,7 +232,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       source_id: optionalId,
     },
     checks: ["to_status <> 'blocked' OR note <> ''"],
-    index: [["lot_id", "created_at"]],
+    index: [["lot_id", "at"]],
   },
   // trace
   package: {
@@ -290,6 +294,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       code: required,
       code_key: key("code"),
       name: required,
+      name_sort: sortText,
       stage: choice(CONTROL_STAGES),
       product_id: ref("product_product"),
       operation_name: text,
@@ -328,6 +333,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       source_type: required,
       source_id: anyId,
       inspector_id: optionalRef("employee_staff"),
+      opened_at: instant,
       result: choice(INSPECTION_RESULTS, "pending"),
       completed_at: optionalInstant,
       note: text,
@@ -335,7 +341,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
     search: ["code", "note"],
     unique: [["code_key"]],
     index: [
-      ["result", "created_at"],
+      ["result", "opened_at"],
       ["lot_id"],
       ["source_type", "source_id"],
       ["plan_id"],
@@ -370,6 +376,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       account_id: optionalRef("party_account"),
       qty: quantity,
       description: required,
+      opened_at: instant,
       decision: optionalChoice(NONCONFORMITY_DECISIONS),
       decision_note: text,
       decided_at: optionalInstant,
@@ -380,7 +387,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
     search: ["code", "description"],
     unique: [["code_key"]],
     index: [
-      ["status", "created_at"],
+      ["status", "opened_at"],
       ["lot_id"],
       ["inspection_id"],
       ["product_id"],

@@ -192,7 +192,7 @@ const registerProductionPapers = (
       `SELECT v.product_id AS product, w.name AS warehouse, l.lot_no AS lot, SUM(b.quantity) AS quantity
         FROM ${usableRows(clock.today())} AND v.product_id IN (SELECT value FROM json_each(?))
         GROUP BY v.product_id, w.id, l.id HAVING SUM(b.quantity) > 0
-        ORDER BY IFNULL(l.expires_on, '9'), l.created_at, w.name`,
+        ORDER BY IFNULL(l.expires_on, '9'), l.created_at, w.name_sort`,
       JSON.stringify(products)
     );
 

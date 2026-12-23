@@ -508,8 +508,8 @@ const stockModule = (
               lot
             ),
             decisions: read.all(
-              `SELECT created_at AS at, from_status AS "from", to_status AS "to", note FROM mfg_lot_decision
-                WHERE lot_id = ? ORDER BY created_at DESC, id DESC`,
+              `SELECT at, from_status AS "from", to_status AS "to", note FROM mfg_lot_decision
+                WHERE lot_id = ? ORDER BY at DESC, id DESC`,
               lot
             ),
           };

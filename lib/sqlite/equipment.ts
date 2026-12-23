@@ -52,6 +52,8 @@ type Equipment = {
   readonly used: (input: Used & { readonly quantity: number }) => void;
   /** A line of the operation's ledger was taken back by another (`by`): so is the wear. */
   readonly givenBack: (input: Used & { readonly by: string }) => void;
+  /** The wear before a day nobody keeps any more goes into what the counter began with. */
+  readonly settle: (ids: readonly string[]) => void;
 };
 
 const TYPES: Readonly<
@@ -139,6 +141,17 @@ const createEquipment = ({
       (asset.objectTypes.getByCode(`mfg.${kind}`) as { id: string }).id,
     get,
     meterOf,
+    settle: (ids) => {
+      for (const id of ids) {
+        const row = get(id);
+        const last = asset.meters.last(row.object_id as ObjectId)?.value ?? 0;
+        const lost = last - meterOf(row);
+        if (lost > 0)
+          equipment.update(id, row.version, {
+            opening_meter: row.opening_meter + lost,
+          });
+      }
+    },
     plansOf: (row) => {
       const meter = meterOf(row);
       const today = clock.today();

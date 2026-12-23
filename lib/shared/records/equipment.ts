@@ -216,7 +216,7 @@ const BREAKDOWN = defineRecord({
   list: {
     columns: [
       { field: "code" },
-      { field: "equipment_name" },
+      { field: "equipment_name", sortable: false },
       { field: "description", sortable: false },
       { field: "reported_at" },
       { field: "fixed_at", sortable: false },

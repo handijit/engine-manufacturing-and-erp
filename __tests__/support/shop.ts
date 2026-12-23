@@ -158,17 +158,18 @@ type OrderDetail = {
 };
 
 /** A workshop to test in: 22 December 2026, Turkish noon. */
-const openShop = (options: TestWorldOptions = {}): Shop => {
+const openShop = ({ sector, ...options }: TestWorldOptions = {}): Shop => {
   let engine: MfgWorld | undefined;
   const world = createTestWorld({
     now: () => Date.parse("2026-12-22T09:00:00.000Z"),
+    ...options,
     sector: {
+      ...sector,
       operations: (opened) => {
         engine = opened;
-        return {};
+        return sector?.operations?.(opened) ?? {};
       },
     },
-    ...options,
   });
   onTestFinished(world.close);
   let made = 0;

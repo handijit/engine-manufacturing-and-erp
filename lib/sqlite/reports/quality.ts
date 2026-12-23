@@ -91,7 +91,7 @@ const qualityReports = ({
     description:
       "Kaynağı, miktarı, kararı ve düzeltici faaliyetleriyle uygunsuzluklar.",
     keywords: "hurda iade karar düzeltici",
-    source: `SELECT n.id AS id, n.code, report_day(n.created_at) AS day, n.origin, n.status,
+    source: `SELECT n.id AS id, n.code, report_day(n.opened_at) AS day, n.origin, n.status,
         ${labelSql("n.origin", NONCONFORMITY_ORIGIN_OPTIONS)} AS origin_name, ${PRODUCT_SQL}, IFNULL(l.lot_no, '') AS lot,
         n.qty AS quantity, IFNULL(${labelSql("n.decision", NONCONFORMITY_DECISION_OPTIONS)}, 'Karar bekliyor') AS decision_name,
         ${labelSql("n.status", NONCONFORMITY_STATUS_OPTIONS)} AS status_name, n.description, 1 AS count,

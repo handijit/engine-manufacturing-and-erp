@@ -1,3 +1,4 @@
+import { sortKeyTr } from "@handijitcom/tr";
 import {
   CONTROL_PLAN,
   CONTROL_STAGE_OPTIONS,
@@ -88,9 +89,13 @@ const qualityModule = (
     joins: "JOIN product_product p ON p.id = t.product_id",
     booleans: ["active"],
     search: "(t.search || ' ' || p.search)",
-    name: "t.name",
+    name: "t.name_sort",
     keys: { code: "code_key" },
-    sorts: { code: "t.code_key", name: "t.name", product_name: "p.name_sort" },
+    sorts: {
+      code: "t.code_key",
+      name: "t.name_sort",
+      product_name: "p.name_sort",
+    },
     filters: { stage: "t.stage", product: "t.product_id", active: "t.active" },
     read: ({ id }) => ({
       points: pointStore
@@ -133,6 +138,7 @@ const qualityModule = (
           previous?.id
         ),
         name: value("name"),
+        name_sort: sortKeyTr(value("name") as string),
         product_id: product,
         stage,
         operation_name: step,
@@ -177,7 +183,7 @@ const qualityModule = (
     table: MFG_TABLE.inspection,
     select: `t.code, k.name AS plan_name, k.product_id AS product, p.name AS product_name, t.lot_id AS lot,
       l.lot_no, k.stage, COALESCE(d.number, w.code, ow.code || ' · ' || o.name, n.code) AS paper,
-      t.created_at AS opened_at, t.completed_at, t.result, NULLIF(t.note, '') AS note,
+      t.opened_at, t.completed_at, t.result, NULLIF(t.note, '') AS note,
       (SELECT c.name FROM employee_staff e JOIN party_contact c ON c.id = e.contact_id
         WHERE e.id = t.inspector_id) AS inspector_name`,
     joins: `JOIN mfg_control_plan k ON k.id = t.plan_id JOIN product_product p ON p.id = k.product_id
@@ -192,7 +198,7 @@ const qualityModule = (
     sorts: {
       code: "t.code",
       product_name: "p.name_sort",
-      opened_at: "t.created_at",
+      opened_at: "t.opened_at",
     },
     filters: { result: "t.result", stage: "k.stage", product: "k.product_id" },
   });
@@ -206,7 +212,7 @@ const qualityModule = (
     table: MFG_TABLE.nonconformity,
     select: `t.code, t.origin, t.product_id AS product, p.name AS product_name, t.lot_id AS lot, l.lot_no,
       t.qty AS quantity, u.symbol AS unit, a.contact_id AS contact, c.name AS contact_name, t.description,
-      w.code AS work_order, i.code AS inspection, t.decision, NULLIF(t.decision_note, '') AS decision_note,
+      w.code AS work_order, i.code AS inspection, t.opened_at, t.decision, NULLIF(t.decision_note, '') AS decision_note,
       t.decided_at, d.number AS paper, t.status`,
     joins: `JOIN product_product p ON p.id = t.product_id JOIN product_unit u ON u.id = p.base_unit_id
       LEFT JOIN stock_lot l ON l.id = t.lot_id LEFT JOIN mfg_work_order w ON w.id = t.work_order_id
@@ -216,7 +222,11 @@ const qualityModule = (
     search:
       "(t.search || ' ' || p.search || ' ' || IFNULL(lower(l.lot_key), ''))",
     name: "t.code",
-    sorts: { code: "t.code", product_name: "p.name_sort" },
+    sorts: {
+      code: "t.code",
+      product_name: "p.name_sort",
+      opened_at: "t.opened_at",
+    },
     filters: {
       status: "t.status",
       origin: "t.origin",
@@ -239,7 +249,9 @@ const qualityModule = (
           field: "lot",
         });
       return {
-        ...(previous === null ? quality.nextCode() : {}),
+        ...(previous === null
+          ? { ...quality.nextCode(), opened_at: clock.now() }
+          : {}),
         origin: value("origin"),
         product_id: product,
         lot_id: lot,
@@ -518,6 +530,8 @@ const qualityModule = (
           if (amount < row.qty)
             rest = nonconformities.insert({
               ...quality.nextCode(),
+              // The same fault, known since the same day.
+              opened_at: row.opened_at,
               origin: row.origin,
               inspection_id: row.inspection_id,
               product_id: row.product_id,

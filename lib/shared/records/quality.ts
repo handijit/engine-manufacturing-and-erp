@@ -271,11 +271,13 @@ const NONCONFORMITY = defineRecord({
       options: NONCONFORMITY_STATUS_OPTIONS,
       readOnly: true,
     },
+    opened_at: { kind: "instant", label: "Açıldı", readOnly: true },
   },
   title: "code",
   list: {
     columns: [
       { field: "code" },
+      { field: "opened_at" },
       { field: "product_name" },
       { field: "lot_no", sortable: false },
       { field: "quantity", sortable: false },
@@ -293,6 +295,7 @@ const NONCONFORMITY = defineRecord({
   export: {
     columns: [
       "code",
+      "opened_at",
       "origin",
       "product_name",
       "lot_no",

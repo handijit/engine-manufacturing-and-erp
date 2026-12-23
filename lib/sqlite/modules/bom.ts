@@ -1,3 +1,4 @@
+import { sortKeyTr } from "@handijitcom/tr";
 import { RECIPE, WORKCENTER } from "@handijitcom/engine-manufacturing-and-erp";
 import type {
   Recipe,
@@ -38,11 +39,11 @@ const bomModule = (world: MfgWorld): OperationTable => {
     booleans: ["is_outsource", "active"],
     sorts: {
       code: "t.code_key",
-      name: "t.name",
+      name: "t.name_sort",
       hourly_rate: "t.hourly_rate",
     },
     filters: { active: "t.active" },
-    name: "t.name",
+    name: "t.name_sort",
     keys: { code: "code_key" },
     write: ({ previous, value }) => ({
       ...freeCode(
@@ -51,6 +52,7 @@ const bomModule = (world: MfgWorld): OperationTable => {
         previous?.id
       ),
       name: value("name"),
+      name_sort: sortKeyTr(value("name") as string),
       hourly_rate: value("hourly_rate"),
       daily_minutes: value("daily_minutes"),
       is_outsource: value("is_outsource") === true ? 1 : 0,

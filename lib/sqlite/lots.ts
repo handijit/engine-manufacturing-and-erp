@@ -141,6 +141,7 @@ const createLotRules = ({
       stock.lots.setStatus([lot.id], to);
       decisions.insert({
         lot_id: lot.id,
+        at: clock.now(),
         from_status: lot.status,
         to_status: to,
         note,

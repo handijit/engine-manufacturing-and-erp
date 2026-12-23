@@ -177,6 +177,7 @@ const createQuality = (
       lot_id: lot,
       source_type: source.type,
       source_id: source.id,
+      opened_at: clock.now(),
     });
     // The plan may change tomorrow: a control keeps the limits it was opened with.
     for (const point of points.list({
@@ -418,6 +419,7 @@ const createQuality = (
       }
       const { id: opened } = nonconformities.insert({
         ...nextCode(),
+        opened_at: at,
         origin: STAGE_ORIGIN[plan.stage],
         inspection_id: id,
         product_id: plan.product_id,

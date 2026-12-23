@@ -6,7 +6,7 @@ one-line entries; everything a user sees and every rule of the data comes from h
 | Entry         | Where it runs    | What it has                                                |
 | ------------- | ---------------- | ---------------------------------------------------------- |
 | `.`           | everywhere       | `defineMfgProgram`, records, words, channels, output names |
-| `/sqlite`     | the data process | `createMfgDataHost`, the migration chain                   |
+| `/sqlite`     | the data process | `createMfgDataHost`, `WORKSHOP_SAMPLE`, the migrations     |
 | `/react`      | the page         | `MfgProgram`, the whole program                            |
 | `/main`       | the main process | `mfgProgramOptions` for app-kit's `startProgram`           |
 | `/preload`    | the preload      | `exposeMfgProgramBridge`                                   |

@@ -310,7 +310,6 @@ const equipmentModule = (
     name: "t.code",
     sorts: {
       code: "t.code",
-      equipment_name: "o.name",
       reported_at: "t.reported_at",
     },
     filters: {

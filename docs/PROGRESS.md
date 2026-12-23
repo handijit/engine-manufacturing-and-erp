@@ -15,11 +15,11 @@ Deleted when the engine is ready for its first release. The contract is program-
 - Quality (plans, controls, nonconformities, corrective actions) and equipment (machines, moulds,
   service, breakdowns), Bugün's list of what waits, Geri al, random worlds (3.4/9-13, 15; S14-S19).
 - The 19 reports, the 12 papers, the labels of lots and packages.
+- The workshop's sample, what goes with it and what stays; the reasons a new file has.
 
 ## Next
 
-1. The sample.
-2. Screens, tours, G1-G12, qa, volume (S13).
+1. Screens, tours, G1-G12, qa, volume (S13).
 
 ## Decisions
 
@@ -46,6 +46,8 @@ Deleted when the engine is ready for its first release. The contract is program-
 - A box is closed before it ships; a best-before date is answered for when it ships.
 - A report that no single query answers (needs, order costs, service plans) is computed first and
   handed to its query as JSON.
+- A new file has nine reasons of its own (`FIRST_REASONS`); one removed does not come back.
+- A service written on a sample machine goes with the machine; a breakdown keeps it.
 - Labels are channels, not outputs: many records, each with its copies, in one print.
 - Series: SIP, SAS, SVK, MKB, IAD; UE, L, KL, GC, FS.
 

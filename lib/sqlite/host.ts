@@ -142,7 +142,7 @@ const createMfgDataHost = ({
         }),
         ...dashboardModule(world, { equipment, orderCost }),
         ...transferModule(world),
-        ...sampleModule(world, sector.sample ?? NO_SAMPLE),
+        ...sampleModule(world, sector.sample ?? NO_SAMPLE, { equipment }),
         ...sector.operations?.(world),
       };
       registerOutputs(world, { packages });
