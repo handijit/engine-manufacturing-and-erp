@@ -11,6 +11,11 @@ import type { MfgWorld } from "../world";
 
 /** What a record of the engine's own is whole with, when the workshop's own work stands on it. */
 const PARTS: NonNullable<SampleKeepOptions["parts"]> = [
+  // An order is read by what was made for it and what was shipped from it.
+  ["mfg_work_order", "order_document_id"],
+  ["mfg_work_order", "order_line_id"],
+  ["commercialdocument_line", "source_line_id"],
+  ["mfg_outsource", "operation_id"],
   ["mfg_wo_material", "work_order_id"],
   ["mfg_wo_operation", "work_order_id"],
   ["mfg_posting", "work_order_id"],

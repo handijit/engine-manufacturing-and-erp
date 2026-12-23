@@ -6,6 +6,7 @@ export {
   MFG_OUTPUT_CHANNELS,
 } from "./shared/channels";
 export * from "./shared/lists";
+export { measureText } from "./shared/measures";
 export { MESSAGE_TEXTS, SETTING, SETTING_DEFAULTS } from "./shared/messages";
 export { MODULE_LIST, MODULE_NEEDS } from "./shared/modules";
 export type { MfgModule } from "./shared/modules";

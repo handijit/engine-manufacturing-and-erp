@@ -163,12 +163,11 @@ const TodayPage: FC = () => {
   const tiles: readonly Tile[] = [
     {
       id: "due",
-      label: "Termini gelen emirler",
+      label: "Termini gelen",
       count: late + count("dueOrders"),
       tone:
         late > 0 ? "danger" : count("dueOrders") > 0 ? "warning" : "neutral",
-      hint:
-        late > 0 ? `${String(late)} emrin termini geçti` : "Önümüzdeki 7 gün",
+      hint: late > 0 ? `${String(late)} emir gecikti` : "Önümüzdeki 7 gün",
       onOpen: to(
         { view: "work-orders", tab: "all" },
         late > 0 ? "lateOrders" : "dueOrders"
@@ -176,10 +175,10 @@ const TodayPage: FC = () => {
     },
     {
       id: "short",
-      label: "Eksik malzemeli emirler",
+      label: "Eksik malzemeli",
       count: count("shortOrders"),
       tone: count("shortOrders") > 0 ? "warning" : "neutral",
-      hint: "Eksikleri Satın alma'dan sipariş edin",
+      hint: "Emirlere git",
       onOpen: to({ view: "work-orders", tab: "all" }, "shortOrders"),
     },
     {
@@ -192,15 +191,7 @@ const TodayPage: FC = () => {
             ? quantity(first.quantity, first.unit)
             : `${String(data?.produced.length ?? 0)} ürün`,
       tone: "neutral",
-      hint:
-        first === undefined
-          ? "Henüz mamul çıkmadı"
-          : (data?.produced ?? [])
-              .slice(0, 2)
-              .map(
-                (each) => `${each.name}: ${quantity(each.quantity, each.unit)}`
-              )
-              .join(", "),
+      hint: first === undefined ? "Henüz mamul çıkmadı" : "Günlük üretim",
       onOpen: () =>
         navigation.navigate({ view: "report", id: "shopfloor.daily" }),
     },
@@ -211,7 +202,7 @@ const TodayPage: FC = () => {
             label: "Bekleyen kontroller",
             count: count("inspections"),
             tone: count("inspections") > 0 ? "warning" : "neutral",
-            hint: "Lotu kontrolden geçince kullanılır",
+            hint: "Kontrole git",
             onOpen: to({ view: "quality", tab: "pending" }),
           } as const,
         ]

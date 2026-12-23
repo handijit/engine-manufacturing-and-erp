@@ -15,6 +15,7 @@ import {
   LOT_STATE_OPTIONS,
   NONCONFORMITY_DECISION_OPTIONS,
   NONCONFORMITY_STATUS_OPTIONS,
+  measureText,
   OUTPUT,
 } from "@handijitcom/engine-manufacturing-and-erp";
 import { FormGrid, toast } from "@handijitcom/ui";
@@ -368,6 +369,19 @@ const ReadingsGrid = ({
       ? (stored?.ok ?? null)
       : (stored?.value ?? null);
   };
+  const texts = new Map(
+    points.map((point) => [
+      point.point,
+      measureText([
+        point.lower,
+        point.upper,
+        ...samples.map((sample) => {
+          const value = valueOf(point, sample);
+          return typeof value === "number" ? value : null;
+        }),
+      ]),
+    ])
+  );
   const columns: GridColumn<Point>[] = [
     {
       key: "name",
@@ -396,7 +410,7 @@ const ReadingsGrid = ({
             ? value
               ? "Uygun"
               : "Uygun değil"
-            : quantity(value);
+            : texts.get(point.point)?.(value);
         return isGood ? text : <strong className="mfg-out">{text}</strong>;
       },
       edit: {

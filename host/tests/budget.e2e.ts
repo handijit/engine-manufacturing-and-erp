@@ -183,7 +183,7 @@ const TASKS: readonly Task[] = [
     id: "G9",
     budget: 4,
     run: async ({ page, read }) => {
-      await read("L-0040");
+      await read("L-0041");
       const grid = page.getByRole("grid", { name: "Ölçümler" });
       // The row's first cells are its name and its limits: the readings start at the third.
       await grid.locator('[data-cell="0:2"]').click();

@@ -73,11 +73,11 @@ describe("the workshop's sample (engine document section 10)", () => {
     expect(tally(shop, "outsourcing.job", "status")).toEqual({
       sent: 1,
       partly_returned: 1,
-      returned: 1,
+      returned: 2,
     });
     expect(tally(shop, "quality.inspection", "result")).toEqual({
       pending: 1,
-      passed: 9,
+      passed: 10,
       failed: 2,
     });
     expect(tally(shop, "quality.nonconformity", "decision")).toEqual({
@@ -97,7 +97,7 @@ describe("the workshop's sample (engine document section 10)", () => {
       true: 1,
       false: 3,
     });
-    expect(rows(shop, "stock.lot")).toHaveLength(40);
+    expect(rows(shop, "stock.lot")).toHaveLength(41);
     expect(rows(shop, "staff.employee")).toHaveLength(6);
     expect(rows(shop, "bom.workcenter")).toHaveLength(5);
     expect(rows(shop, "quality.plan")).toHaveLength(3);
@@ -106,6 +106,46 @@ describe("the workshop's sample (engine document section 10)", () => {
       closed: 1,
       shipped: 3,
     });
+  });
+
+  it("shows an order made and shipped, one half made and one met from stock", () => {
+    const shop = loaded();
+    const orders = Object.fromEntries(
+      rows(shop, "orders.order").map(
+        ({ made_rate, number, shipped_rate, status }) => [
+          number,
+          { made_rate, shipped_rate, status },
+        ]
+      )
+    );
+    expect(orders).toMatchObject({
+      SIP2026000000001: { made_rate: null, status: "shipped" },
+      SIP2026000000002: {
+        made_rate: 10_000,
+        shipped_rate: 10_000,
+        status: "shipped",
+      },
+      SIP2026000000005: { made_rate: 2666, status: "in_production" },
+    });
+  });
+
+  it("follows a table from its timber to the customer", () => {
+    const shop = loaded();
+    const lot = by(shop, "stock.lot", "lot_no", "L-0020");
+    const back = shop.call<{ nodes: { lotNo: string | null }[] }>(
+      "trace.genealogy",
+      { lot: lot["id"], direction: "back" }
+    );
+    // Its top and its legs, and the timber they were cut from.
+    expect(back.nodes.map((node) => node.lotNo)).toEqual(
+      expect.arrayContaining(["L-0013", "L-0014", "L-0001"])
+    );
+    const timber = by(shop, "stock.lot", "lot_no", "L-0001");
+    const forward = shop.call<{ shipments: Row[] }>("trace.genealogy", {
+      lot: timber["id"],
+      direction: "forward",
+    });
+    expect(JSON.stringify(forward.shipments)).toContain("Kafe Çınar");
   });
 
   it("gives today something made and each thing that waits", () => {

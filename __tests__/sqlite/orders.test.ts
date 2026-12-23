@@ -64,7 +64,8 @@ describe("a customer's order", () => {
       status: "draft",
       customer_ref: "PO-7",
       line_count: 1,
-      made_rate: 0,
+      // Nothing is made for it: it may be met from the stock.
+      made_rate: null,
       shipped_rate: 0,
       is_late: false,
       total: 0,

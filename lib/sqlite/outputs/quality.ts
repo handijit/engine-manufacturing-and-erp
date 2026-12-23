@@ -5,13 +5,14 @@ import {
   EQUIPMENT_STATE_OPTIONS,
   INSPECTION_RESULT_OPTIONS,
   labelOf,
+  measureText,
   NONCONFORMITY_DECISION_OPTIONS,
   NONCONFORMITY_ORIGIN_OPTIONS,
   NONCONFORMITY_STATUS_OPTIONS,
   OUTPUT,
 } from "@handijitcom/engine-manufacturing-and-erp";
 
-import { limitsOf, spoken } from "../quality";
+import { limitsOf } from "../quality";
 import type { MfgWorld } from "../world";
 import { fields, paper, paperOutput, quantity, signs, table } from "./paper";
 import type { PaperReader } from "./reader";
@@ -211,29 +212,35 @@ const registerQualityPapers = (
           samples: [...new Set(readings.map(({ sample }) => sample))],
           points: readings
             .filter(({ sample }) => sample === 1)
-            .map((point) => ({
-              name: point.name,
-              limits:
-                point.kind === "measure"
-                  ? limitsOf({
-                      lower_limit: point.lower,
-                      upper_limit: point.upper,
-                      unit: point.unit,
-                    })
-                  : "Uygun / uygun değil",
-              // Blank until it is looked at: the paper is the form to fill in by hand.
-              readings: readings
-                .filter((each) => each.point === point.point)
-                .map(({ ok, value }) =>
+            .map((point) => {
+              const its = readings.filter((each) => each.point === point.point);
+              const textOf = measureText([
+                point.lower,
+                point.upper,
+                ...its.map(({ value }) => value),
+              ]);
+              return {
+                name: point.name,
+                limits:
+                  point.kind === "measure"
+                    ? limitsOf({
+                        lower_limit: point.lower,
+                        upper_limit: point.upper,
+                        unit: point.unit,
+                      })
+                    : "Uygun / uygun değil",
+                // Blank until it is looked at: the paper is the form to fill in by hand.
+                readings: its.map(({ ok, value }) =>
                   value !== null
-                    ? `${spoken(value)}${ok === false ? " ✗" : ""}`
+                    ? `${textOf(value)}${ok === false ? " ✗" : ""}`
                     : ok === null
                       ? ""
                       : ok
                         ? "Uygun"
                         : "Uygun değil"
                 ),
-            })),
+              };
+            }),
         };
       },
       frozen: (id) => need("inspection", id)["result"] !== "pending",

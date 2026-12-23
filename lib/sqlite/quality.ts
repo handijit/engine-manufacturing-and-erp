@@ -447,5 +447,4 @@ export {
   NONCONFORMITY_SOURCE,
   OPERATION_SOURCE,
   ORDER_SOURCE,
-  spoken,
 };

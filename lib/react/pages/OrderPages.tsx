@@ -174,7 +174,8 @@ type Progress = {
   readonly ordered: number;
   readonly planned: number;
   readonly made: number;
-  readonly madeRate: number;
+  /** Null while no work order makes the line. */
+  readonly madeRate: number | null;
   readonly shipped: number;
   readonly left: number;
   readonly inStock: number;
@@ -435,7 +436,9 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                     "made",
                     "Üretilen",
                     ({ made, madeRate, unit }) =>
-                      `${quantity(made, unit)} (${formatPercent(madeRate / 100)})`,
+                      madeRate === null
+                        ? NONE
+                        : `${quantity(made, unit)} (${formatPercent(madeRate / 100)})`,
                     NUMERIC
                   ),
                   col(

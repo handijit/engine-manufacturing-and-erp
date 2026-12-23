@@ -93,6 +93,8 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
     inspection: string,
     { fault = 0, middle }: { fault?: number; middle: number }
   ): void => {
+    // A board is read with a caliper to its hundredth, a chair with a rule to its tenth.
+    const step = middle < 100 ? UNIT / 100 : UNIT / 10;
     const readings = call<Reading[]>("quality.inspection.detail", {
       inspection,
     });
@@ -104,12 +106,14 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
         sample,
         ...(kind === "measure"
           ? {
-              value: Math.round(
-                (middle +
-                  (sample === 1 ? fault : 0) +
-                  (sample - 2) * middle * 0.0005) *
-                  UNIT
-              ),
+              value:
+                Math.round(
+                  ((middle +
+                    (sample === 1 ? fault : 0) +
+                    (sample - 2) * middle * 0.0005) *
+                    UNIT) /
+                    step
+                ) * step,
             }
           : { ok: true }),
       })),
@@ -244,6 +248,35 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
     true
   );
 
+  /** The orders that make what a customer ordered, by the names their lines are given. */
+  const makeFor = (
+    offset: number,
+    time: string,
+    customerOrder: string,
+    names: readonly (readonly [name: string, quantity: number, due: number])[]
+  ): void => {
+    plan(offset, time, () => {
+      const { orders } = call<{ orders: { id: string }[] }>(
+        "orders.order.createWorkOrders",
+        { order: idOf(customerOrder) }
+      );
+      for (const [index, [name, quantity, due]] of names.entries()) {
+        const {
+          row: { id, version },
+        } = call<{ row: SampleRow }>("workorders.order:get", orders[index]?.id);
+        // The batch is larger than the order: the rest is for the shelf.
+        rows.set(
+          name,
+          add("workorders.order", {
+            id,
+            version,
+            planned_qty: quantity * UNIT,
+            due_on: day(due),
+          })
+        );
+      }
+    });
+  };
   /** An order of the workshop's own, released with everything it needs. */
   const make = (
     offset: number,
@@ -570,7 +603,10 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
   close(-46, "seats");
 
   // The varnish of the tables was a firm's: the workshop's booth was full.
-  make(-44, "tables", TABLE, 30, -36);
+  makeFor(-44, "08:00", "cafe", [
+    ["tables", 30, -36],
+    ["chairs", 110, -30],
+  ]);
   start(-44, "tables");
   did(-43, "tables", {
     seq: 1,
@@ -592,7 +628,6 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
   check(-38, "19:00", { middle: 1_600 });
   close(-37, "tables");
 
-  make(-36, "chairs", CHAIR, 110, -30);
   start(-36, "chairs");
   did(-35, "chairs", {
     seq: 1,
@@ -721,24 +756,30 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
   sell(-7, "cupboards", "Bahar Anaokulu", 11, [[CUPBOARD, 10]]);
   sell(-6, "late", "Kafe Çınar", -1, [[CHAIR, 30]]);
   sell(-1, "asked", "Yıldız Mobilya Mağazası", 25, [[CHAIR, 60]], true);
-  plan(-5, "09:00", () => {
-    for (const name of ["hotel", "cupboards"]) {
-      const { orders } = call<{ orders: { id: string }[] }>(
-        "orders.order.createWorkOrders",
-        { order: idOf(name) }
-      );
-      rows.set(`${name}.order`, { id: orders[0]?.id as string, version: 1 });
-    }
-  });
-  start(-4, "hotel.order");
-  did(-3, "hotel.order", {
+  makeFor(-5, "09:00", "hotel", [["hotelTables", 7, 9]]);
+  makeFor(-5, "09:00", "cupboards", [["newCupboards", 10, 11]]);
+  // Four of the seven are back from the varnish and on the shelf, three are still there.
+  start(-4, "hotelTables");
+  did(-4, "hotelTables", {
     seq: 1,
     by: "Zeynep Arı",
     from: "09:00",
     minutes: 138,
     good: 7,
   });
-  send(-2, "hotelOut", "hotel.order", 7, 3, "A-1251");
+  send(-3, "hotelFirst", "hotelTables", 4, -2, "A-1247");
+  comeBack(-2, "hotelFirst", 4);
+  did(-2, "hotelTables", {
+    seq: 3,
+    by: "Elif Su",
+    from: "15:30",
+    minutes: 32,
+    good: 4,
+    isLeft: true,
+  });
+  store(-2, "hotelTables", TABLE, 4);
+  check(-2, "19:00", { middle: 1_600 });
+  send(-2, "hotelRest", "hotelTables", 3, 3, "A-1251");
 
   // What went wrong, and what was done about it.
   plan(-19, "10:00", () => {

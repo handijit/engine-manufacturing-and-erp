@@ -97,7 +97,8 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Sipariş",
-      open: steps(at("Siparişler"), tab("Tümü"), row()),
+      // Made by its own work orders and sent.
+      open: steps(at("Siparişler"), tab("Tümü"), row(/SIP2026000000002/)),
       tabs: ["Özet", "Satırlar", "Üretim", "Sevk"],
     },
     {
@@ -189,7 +190,8 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Lot",
-      open: steps(at("Stok"), tab("Lotlar"), row(/Serbest/)),
+      // Tables with their parts, their control, their fault and the customers they went to.
+      open: steps(at("Stok"), tab("Lotlar"), row(/L-0020/)),
       tabs: ["Özet", "Geriye", "İleriye", "Kalite", "Hareketler"],
       dialogs: [
         more("Etiket bas"),

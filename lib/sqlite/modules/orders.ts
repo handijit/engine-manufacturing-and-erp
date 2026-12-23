@@ -38,8 +38,11 @@ const MADE = `(SELECT IFNULL(SUM(m.quantity), 0) FROM mfg_work_order w
     JOIN mfg_posting g ON g.work_order_id = w.id AND g.kind = 'output' AND g.reversed_at IS NULL
     JOIN stock_movement m ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = g.id
     WHERE w.order_line_id = x.id AND w.deleted_at IS NULL)`;
-const MADE_RATE = `(SELECT IFNULL(CAST(10000.0 * SUM(MIN(x.quantity, ${MADE}))
-    / NULLIF(SUM(x.quantity), 0) AS INTEGER), 0) FROM ${PAPER_SQL.lines})`;
+/** Of the lines that are made for the order; null while it has none: it is met from the stock. */
+const MADE_RATE = `(SELECT CAST(10000.0 * SUM(MIN(x.quantity, ${MADE}))
+    / NULLIF(SUM(x.quantity), 0) AS INTEGER) FROM ${PAPER_SQL.lines}
+    AND EXISTS (SELECT 1 FROM mfg_work_order w WHERE w.order_line_id = x.id
+      AND w.status <> 'cancelled' AND w.deleted_at IS NULL))`;
 const IS_LEFT = `EXISTS (SELECT 1 FROM ${PAPER_SQL.lines} AND ${PAPER_SQL.left} > 0)`;
 
 type OrdersParts = {
@@ -265,7 +268,7 @@ const ordersModule = (
               ordered: line.quantity,
               planned: live.reduce((sum, each) => sum + each.planned, 0),
               made,
-              madeRate: rateOf(made, line.quantity),
+              madeRate: live.length === 0 ? null : rateOf(made, line.quantity),
               shipped: line.quantity - waiting,
               left: waiting,
               inStock: usable.get(head.variantId) ?? 0,

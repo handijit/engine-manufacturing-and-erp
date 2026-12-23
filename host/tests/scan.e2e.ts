@@ -57,7 +57,7 @@ test("codes read in a burst write the workshop's records and open their pages", 
   });
 
   await test.step("a lot that waits for its control opens the control, another its page", async () => {
-    await read("L-0040");
+    await read("L-0041");
     await expect(page.getByRole("grid", { name: "Ölçümler" })).toBeVisible();
     await read("L-0030");
     await expect(

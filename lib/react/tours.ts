@@ -10,7 +10,7 @@ const STOPS: readonly (readonly [string, Route, string])[] = [
   [
     "Bugün",
     { view: "today" },
-    "Termini gelen emirler, eksik malzeme, bekleyen kontroller ve arızalar burada toplanır. Bir kutuya tıklayınca listesi açılır.",
+    "Termini gelen ve eksik malzemeli emirler, bekleyen kontroller ve arızalar burada toplanır. Bir kutuya tıklayınca listesi açılır.",
   ],
   [
     "Siparişler",
