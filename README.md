@@ -22,6 +22,3 @@ one-line entries; everything a user sees and every rule of the data comes from h
   smoke test of the packed package.
 - `npm run test:host`: the host built and driven in Electron: its tasks and the QA gates.
 - `npm run dist:dir`: the host as an installed program would be, in `host/dist` (not packed).
-
-The version stays 0.x while the engine is written; a push to `master` is then verified and never
-published. Version 1.0.0 is the first release.

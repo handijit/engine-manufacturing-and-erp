@@ -29,3 +29,15 @@ test("a page left while it was writing does not come back", async () => {
   await expect(page.getByRole("row", { name: /UE-0013/ })).toBeVisible();
   await app.close();
 });
+
+test("the goods receipt opens on its supplier, ready to type", async () => {
+  const { app, page } = await launchHost();
+  await passFirstStart(page, { company: "Demir Makina", isSample: true });
+  await menu(page, "Stok");
+  await tab(page, /^Mal kabuller/);
+  await button(page, "Mal kabul").click();
+  await expect(
+    page.getByTestId("new-receipt").getByRole("combobox").first()
+  ).toBeFocused();
+  await app.close();
+});

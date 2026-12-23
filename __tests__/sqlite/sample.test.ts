@@ -4,7 +4,7 @@ import {
   MFG_MIGRATION_CHAIN,
   WORKSHOP_SAMPLE,
 } from "@handijitcom/engine-manufacturing-and-erp/sqlite";
-import { RECORDS } from "@handijitcom/engine-manufacturing-and-erp";
+import { OUTPUT, RECORDS } from "@handijitcom/engine-manufacturing-and-erp";
 import { describe, expect, it } from "vitest";
 
 import { ONE, openShop } from "../support/shop";
@@ -147,6 +147,41 @@ describe("the workshop's sample (engine document section 10)", () => {
     });
     expect(JSON.stringify(forward.shipments)).toContain("Kafe Çınar");
   });
+
+  it.each(["00:30", "12:00", "23:30"])(
+    "says one day for a shipment on every screen and on its paper, at %s",
+    (time) => {
+      const shop = loaded(time);
+      const lot = by(shop, "stock.lot", "lot_no", "L-0020");
+      const { shipments } = shop.call<{ shipments: Row[] }>("trace.genealogy", {
+        lot: lot["id"],
+        direction: "forward",
+      });
+      const moved = shop.call<{ rows: Row[] }>("stock.movements", {
+        lot: lot["id"],
+      }).rows;
+      expect(shipments).toHaveLength(2);
+      for (const { date, number, shipment } of shipments) {
+        const row = by(shop, "orders.shipment", "number", number as string);
+        expect(row["date"]).toBe(date);
+        // The screen writes a movement's instant in the workshop's own time zone.
+        const days = moved
+          .filter((each) => JSON.stringify(each).includes(number as string))
+          .map((each) =>
+            new Date(each["at"] as string).toLocaleDateString("sv-SE", {
+              timeZone: "Europe/Istanbul",
+            })
+          );
+        expect(new Set(days)).toEqual(new Set([date]));
+        const { html } = shop.call<{ html: string }>("outputs.render", {
+          output: OUTPUT.deliveryNote,
+          record: shipment,
+          params: {},
+        });
+        expect(html).toContain((date as string).split("-").reverse().join("."));
+      }
+    }
+  );
 
   it("gives today something made and each thing that waits", () => {
     const shop = loaded();
