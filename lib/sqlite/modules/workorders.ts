@@ -12,6 +12,7 @@ import {
   flagClause,
   operation,
   operationTable,
+  rangeClause,
   tableRecord,
 } from "@handijitcom/engine-kit/sqlite";
 import type { Clause, OperationTable } from "@handijitcom/engine-kit/sqlite";
@@ -34,6 +35,8 @@ import type {
 } from "../production/orders";
 import { MFG_TABLE } from "../schema";
 import { hit } from "../world";
+import { ORDER_SOURCE } from "../quality";
+import type { Quality } from "../quality";
 import type { MfgWorld, StoredRow } from "../world";
 
 const RUNNING: ReadonlySet<string> = new Set([
@@ -59,12 +62,13 @@ type WorkOrderParts = {
   readonly orderCost: (order: OrderRow) => OrderCost;
   readonly lots: LotRules;
   readonly production: Production;
+  readonly quality: Quality;
 };
 
 /** `workorders`: an order from its draft to its close, with what it took and gave. */
 const workordersModule = (
   world: MfgWorld,
-  { costing, flow, goods, lots, orderCost, production }: WorkOrderParts
+  { costing, flow, goods, lots, orderCost, production, quality }: WorkOrderParts
 ): OperationTable => {
   const { clock, data, headOf, headsOf, homeOf, nextCode, operations, read } =
     world;
@@ -124,6 +128,7 @@ const workordersModule = (
             AND o.workcenter_id IN (SELECT value FROM json_each(?)))`,
         params: [JSON.stringify([value].flat())],
       }),
+      due: (value) => rangeClause("t.due_on", value),
       late: (value) => flagClause(isLate(), value),
       short: shortClause,
     },
@@ -570,6 +575,12 @@ const workordersModule = (
             posting: source.id,
             lot,
             lotNo: lot === null ? null : lots.require(lot).lotNo,
+            inspection: quality.expect({
+              product: head.productId,
+              stage: "final",
+              source: { type: ORDER_SOURCE, id },
+              lot,
+            }),
           };
         },
       }),
@@ -595,6 +606,8 @@ const workordersModule = (
           });
           production.hold(row.work_order_id);
           production.refresh(row.work_order_id);
+          if (production.receivedOf(row.work_order_id) === 0)
+            quality.drop([row.work_order_id]);
           return { posting };
         },
       }),
@@ -662,6 +675,10 @@ const workordersModule = (
             );
           flow.move(id, "cancel", why);
           production.hold(id);
+          quality.drop([
+            id,
+            ...production.operationsOf(id).map((row) => row.id),
+          ]);
           return freshRow(id);
         },
       }),

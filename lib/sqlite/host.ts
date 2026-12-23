@@ -10,17 +10,21 @@ import type {
 
 import { MFG_MIGRATION_CHAIN } from "./chain";
 import { createCosting } from "./costing";
+import { createEquipment } from "./equipment";
 import { createGoods } from "./goods";
+import { createLeavings } from "./leaving";
 import { createLotRules } from "./lots";
 import { bomModule } from "./modules/bom";
 import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
 import { costingModule } from "./modules/costing";
 import { dashboardModule } from "./modules/dashboard";
+import { equipmentModule } from "./modules/equipment";
 import { ordersModule } from "./modules/orders";
 import { outsourcingModule } from "./modules/outsourcing";
 import { partyModule } from "./modules/party";
 import { purchasingModule } from "./modules/purchasing";
+import { qualityModule } from "./modules/quality";
 import { sampleModule } from "./modules/sample";
 import { shellModule } from "./modules/shell";
 import { shopfloorModule } from "./modules/shopfloor";
@@ -36,6 +40,7 @@ import { createOrderCosts } from "./production/costs";
 import { createOperationEvents } from "./production/events";
 import { createOrderFlow } from "./production/flow";
 import { createProduction } from "./production/orders";
+import { createQuality } from "./quality";
 import { ENGINE } from "./schema";
 import { createTrace } from "./trace";
 import { createWorld } from "./world";
@@ -88,8 +93,15 @@ const createMfgDataHost = ({
       const flow = createOrderFlow(world);
       const production = createProduction(world, { flow, goods });
       const orderCost = createOrderCosts(world, { costing, production });
-      const events = createOperationEvents(world, { production });
+      const quality = createQuality(world, { lots });
+      const equipment = createEquipment(world);
+      const events = createOperationEvents(world, {
+        equipment,
+        production,
+        quality,
+      });
       const papers = createPapers(world);
+      const leavings = createLeavings(world, { goods, lots, papers });
       const packages = createPackages(world);
       const trace = createTrace(world);
       const operations = {
@@ -97,7 +109,7 @@ const createMfgDataHost = ({
         ...partyModule(world),
         ...catalogModule(world),
         ...bomModule(world),
-        ...stockModule(world, { goods, lots, papers }),
+        ...stockModule(world, { leavings, lots, papers, quality }),
         ...ordersModule(world, { goods, lots, packages, papers, production }),
         ...purchasingModule(world, { goods, papers, production }),
         ...workordersModule(world, {
@@ -107,11 +119,14 @@ const createMfgDataHost = ({
           lots,
           orderCost,
           production,
+          quality,
         }),
         ...shopfloorModule(world, { events }),
         ...outsourcingModule(world, { events, production }),
         ...traceModule(world, { lots, packages, trace }),
         ...costingModule(world, { costing, orderCost, production }),
+        ...qualityModule(world, { leavings, lots, papers, quality }),
+        ...equipmentModule(world, { equipment }),
         ...staffModule(world),
         ...shellModule(world, {
           sources: world.registry.sources,
@@ -127,6 +142,7 @@ const createMfgDataHost = ({
       world.outputs.install();
       installPlaces(world);
       papers.installSeries();
+      equipment.install();
       return operations;
     },
   });

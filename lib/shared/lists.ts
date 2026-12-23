@@ -221,6 +221,16 @@ const ACTION_STATUSES = values(ACTION_STATUS_OPTIONS);
 
 const EQUIPMENT_KIND_OPTIONS = options({ machine: "Makine", mould: "Kalıp" });
 const EQUIPMENT_KINDS = values(EQUIPMENT_KIND_OPTIONS);
+/** What a machine or a mould shows: a fault before a service that is due, both before the rest. */
+const EQUIPMENT_STATE_OPTIONS = options({
+  faulty: "Arızalı",
+  due: "Bakım zamanı geldi",
+  upcoming: "Bakım yaklaşıyor",
+  working: "Çalışıyor",
+  shelf: "Rafta",
+  retired: "Kullanım dışı",
+});
+const PLAN_INTERVAL_OPTIONS = options({ day: "Gün", month: "Ay" });
 
 /** A value's word; the value itself when the list has none. */
 const labelOf = (list: readonly Option[], value: string): string =>
@@ -234,12 +244,20 @@ type OperationStatus = (typeof OPERATION_STATUSES)[number];
 type OperationEvent = (typeof OPERATION_EVENTS)[number];
 type DisposalReason = (typeof DISPOSAL_REASONS)[number];
 type ReturnReason = (typeof RETURN_REASONS)[number];
+type ControlStage = (typeof CONTROL_STAGES)[number];
+type EquipmentState = (typeof EQUIPMENT_STATE_OPTIONS)[number]["value"];
+type NonconformityDecision = (typeof NONCONFORMITY_DECISIONS)[number];
+type NonconformityOrigin = (typeof NONCONFORMITY_ORIGINS)[number];
 type LotState = (typeof LOT_STATES)[number];
 type OutsourceStatus = (typeof OUTSOURCE_STATUSES)[number];
 
 export type {
+  ControlStage,
   DisposalReason,
+  EquipmentState,
   LotState,
+  NonconformityDecision,
+  NonconformityOrigin,
   OperationEvent,
   OperationStatus,
   Option,
@@ -262,6 +280,7 @@ export {
   DISPOSAL_REASONS,
   EQUIPMENT_KIND_OPTIONS,
   EQUIPMENT_KINDS,
+  EQUIPMENT_STATE_OPTIONS,
   EVENT_SOURCE_OPTIONS,
   EVENT_SOURCES,
   INSPECTION_RESULT_OPTIONS,
@@ -286,6 +305,7 @@ export {
   PACKAGE_KINDS,
   PACKAGE_STATUS_OPTIONS,
   PACKAGE_STATUSES,
+  PLAN_INTERVAL_OPTIONS,
   POSTING_KIND_OPTIONS,
   POSTING_KINDS,
   PRODUCT_TYPE_OPTIONS,

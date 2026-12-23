@@ -22,7 +22,12 @@ type LotUse = {
 
 type LotSource = { readonly type: string; readonly id: string };
 
+/** What a lot waits for before it may be freed. */
+type LotWait = "inspection" | "nonconformity";
+
 type LotRules = {
+  /** What still holds a lot: a control to do, a nonconformity that is not closed. */
+  readonly waitsFor: (lot: Pick<Lot, "id">) => LotWait | null;
   /** Refuses to free a lot by hand that a control or a decision still waits on (3.4/10 and 15). */
   readonly mayRelease: (lot: Lot) => void;
   /** A product's lot by the number on its label; null when it has none of that number. */
@@ -39,6 +44,13 @@ type LotRules = {
   }) => void;
 };
 
+const WAIT_WORDS: Readonly<Record<LotWait, string>> = {
+  inspection:
+    "kontrol bekliyor: kontrolü tamamlanınca kendiliğinden serbest kalır.",
+  nonconformity:
+    "için kapanmamış uygunsuzluk var. Önce kararını yazın ya da yeniden işleneni denetleyin.",
+};
+
 /** What every movement of a lot asks first, and the ledger of its states. */
 const createLotRules = ({
   clock,
@@ -51,27 +63,25 @@ const createLotRules = ({
     stock.lots.find(productId as never, lotNo);
   const need: LotRules["require"] = (id) =>
     stock.lots.get(id as LotId) ?? refuse("NOT_FOUND", "Lot bulunamadı.");
+  const waitsFor: LotRules["waitsFor"] = ({ id }) =>
+    read.one<{ reason: LotWait }>(
+      `SELECT 'inspection' AS reason FROM mfg_inspection
+          WHERE lot_id = ?1 AND result = 'pending' AND deleted_at IS NULL
+        UNION ALL SELECT 'nonconformity' FROM mfg_nonconformity
+          WHERE lot_id = ?1 AND status <> 'closed' AND deleted_at IS NULL LIMIT 1`,
+      id
+    )?.reason ?? null;
   return {
     find,
     require: need,
-    mayRelease: ({ id, lotNo }) => {
-      const waits = (reason: string, message: string, sql: string): void => {
-        if (read.one(sql, id) !== undefined)
-          refuse("BLOCKED", `${lotNo} lotu ${message}`, {
-            field: "state",
-            details: { lot: id, lotNo, reason },
-          });
-      };
-      waits(
-        "inspection",
-        "kontrol bekliyor: kontrolü tamamlanınca kendiliğinden serbest kalır.",
-        `SELECT 1 FROM mfg_inspection WHERE lot_id = ? AND result = 'pending' AND deleted_at IS NULL LIMIT 1`
-      );
-      waits(
-        "nonconformity",
-        "için karar verilmemiş uygunsuzluk var. Önce kararını yazın.",
-        `SELECT 1 FROM mfg_nonconformity WHERE lot_id = ? AND status = 'open' AND deleted_at IS NULL LIMIT 1`
-      );
+    waitsFor,
+    mayRelease: (lot) => {
+      const reason = waitsFor(lot);
+      if (reason !== null)
+        refuse("BLOCKED", `${lot.lotNo} lotu ${WAIT_WORDS[reason]}`, {
+          field: "state",
+          details: { lot: lot.id, lotNo: lot.lotNo, reason },
+        });
     },
     check: ({ head, lot: id, reason = "" }) => {
       const lot = need(id);

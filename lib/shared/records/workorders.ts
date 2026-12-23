@@ -108,6 +108,12 @@ const WORK_ORDER = defineRecord({
         kind: "ref",
       },
       {
+        id: "due",
+        label: "Termin",
+        field: "due_on",
+        kind: "date-range",
+      },
+      {
         id: "late",
         label: "Termini geçen",
         field: "is_late",

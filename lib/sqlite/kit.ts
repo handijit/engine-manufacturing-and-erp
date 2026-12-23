@@ -8,7 +8,12 @@ import { z } from "zod";
 
 /** The refusals of the engine's own rules (engine document section 5). */
 type MfgRefusal =
-  "INVALID" | "NOT_FOUND" | "CONFLICT" | "WRONG_STATUS" | "BLOCKED";
+  | "INVALID"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "WRONG_STATUS"
+  | "BLOCKED"
+  | "DOCUMENT_FINAL";
 
 /** Throws a refusal; `field` is the one to correct, `details` the facts a page reads. */
 const refuse = (

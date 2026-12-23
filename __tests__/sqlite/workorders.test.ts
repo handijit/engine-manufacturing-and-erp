@@ -46,6 +46,25 @@ describe("a work order", () => {
     ).toMatch(/yürürlükte reçetesi yok/u);
   });
 
+  it("comes from a list that names its product by code or by name", () => {
+    const { shop, table } = tableShop();
+    const code = shop.get("catalog.product", table.id)["code"] as string;
+    const sheet = (product: string) => ({
+      fileName: "emirler.xlsx",
+      rows: [[product, "3"]],
+      mapping: { product: 0, planned_qty: 1 },
+    });
+    shop.call(`${ORDER}:import-commit`, sheet(code));
+    shop.call(`${ORDER}:import-commit`, sheet("masa"));
+    expect(shop.rows(ORDER).map(({ product }) => product)).toEqual([
+      table.id,
+      table.id,
+    ]);
+    expect(
+      JSON.stringify(shop.call(`${ORDER}:import-preview`, sheet("Sandalye")))
+    ).toContain("bulunamadı");
+  });
+
   it("is found by its state, its station, its product and what is wrong with it", () => {
     const { id, mount, order, shop, table } = released();
     const late = order(1, { due_on: "2026-12-01" });

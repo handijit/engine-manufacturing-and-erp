@@ -12,15 +12,22 @@ Deleted when the engine is ready for its first release. The contract is program-
 - Production: work orders, release and availability, issue and output, the stations' ledger and the
   workshop's cards, costs, orders and shipments, receipts, returns, disposal, counts, purchasing,
   subcontracting, boxes and pallets, the family tree and the recall (3.4/1-8, 14, 16).
+- Quality (plans, controls, nonconformities, corrective actions) and equipment (machines, moulds,
+  service, breakdowns), Bugün's list of what waits, Geri al, random worlds (3.4/9-13, 15; S14-S19).
 
 ## Next
 
-1. Quality and equipment (3.4/9-13, 15; S16-S19), the daily jobs, random worlds (S14).
-2. Outputs, reports, the sample.
-3. Screens, tours, G1-G12, qa, volume (S13).
+1. Outputs, reports, the sample.
+2. Screens, tours, G1-G12, qa, volume (S13).
 
 ## Decisions
 
+- What waits is read from the lists' own queries (`dashboard.today`); no job keeps tasks for it.
+- A completed control is final; a nonconformity's decision is taken back with `withdraw`, a service
+  with `equipment.maintenance.cancel`: both move ledgers, so they are not in Geri al.
+- Deciding on part of a nonconformity leaves the rest as an open one of its own.
+- An equipment's counter is its opening plus its wear; a reading is posted only when it moves.
+- That a station is faulty is asked with `equipment.station.status`; release and queue never refuse.
 - What an order took and made is a posting (`mfg_posting`) its stock movements name as their source;
   the family tree is read from it, no table links lots.
 - A step that writes a ledger (stock, a document's events, an operation's log) is not in Geri al: it

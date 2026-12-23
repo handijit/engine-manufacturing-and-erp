@@ -6,6 +6,7 @@ import {
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { z } from "zod";
 
+import { IN, refuse } from "../kit";
 import type { MfgWorld } from "../world";
 
 /** A message text of Ayarlar › Mesaj metinleri: never empty. */
@@ -32,6 +33,7 @@ const coreModule = ({
   outputs,
   program,
   settings,
+  undo,
 }: MfgWorld): OperationTable => ({
   ...settingsOps(operations, {
     settings,
@@ -39,6 +41,23 @@ const coreModule = ({
     terms: program.terms,
   }),
   ...operationTable(operations, "core", {
+    "core.undo.peek": operation({
+      input: IN.noInput,
+      run: () => {
+        const step = undo.peek();
+        return step === null ? null : { label: step.label };
+      },
+    }),
+    "core.undo": operation({
+      input: IN.noInput,
+      write: true,
+      run: () => {
+        const step = undo.undo();
+        return step === null
+          ? refuse("NOT_FOUND", "Geri alınacak bir işlem yok.")
+          : { label: step.label };
+      },
+    }),
     "outputs.render": operation({ input: outputItem, run: outputs.render }),
     "outputs.merge": operation({
       input: z.object({ items: z.array(outputItem).min(1) }),

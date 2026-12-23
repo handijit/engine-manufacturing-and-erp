@@ -373,6 +373,8 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       decision: optionalChoice(NONCONFORMITY_DECISIONS),
       decision_note: text,
       decided_at: optionalInstant,
+      // The paper the goods went back to their supplier with.
+      return_document_id: optionalRef("commercialdocument_document"),
       status: choice(NONCONFORMITY_STATUSES, "open"),
     },
     search: ["code", "description"],
@@ -384,6 +386,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       ["product_id"],
       ["account_id"],
       ["work_order_id"],
+      ["return_document_id"],
     ],
     checks: ["(status = 'open') = (decision IS NULL)"],
   },

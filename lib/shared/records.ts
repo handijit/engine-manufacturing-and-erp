@@ -1,7 +1,13 @@
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 
 import {
+  BREAKDOWN,
   CONTACT,
+  CONTROL_PLAN,
+  CORRECTIVE_ACTION,
+  EQUIPMENT,
+  INSPECTION,
+  NONCONFORMITY,
   CUSTOMER_ORDER,
   EMPLOYEE,
   LOT,
@@ -42,6 +48,12 @@ const SERVICE_RECORDS = Object.freeze([
   PACKAGE,
   RECALL,
   OUTSOURCE_JOB,
+  CONTROL_PLAN,
+  INSPECTION,
+  NONCONFORMITY,
+  CORRECTIVE_ACTION,
+  EQUIPMENT,
+  BREAKDOWN,
 ]) as unknown as readonly RecordDefinition[];
 
 /** Every record, in the order the export and the import list them. */

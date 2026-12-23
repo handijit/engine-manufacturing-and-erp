@@ -1,26 +1,22 @@
 import {
-  DISPOSAL_REASON_OPTIONS,
   DISPOSAL_REASONS,
   labelOf,
   LOT,
   LOT_STATES,
   MOVEMENT_KIND_OPTIONS,
   RECEIPT,
-  RETURN_REASON_OPTIONS,
   RETURN_REASONS,
   SETTING,
   SUPPLIER_RETURN_PAPER,
   WAREHOUSE,
 } from "@handijitcom/engine-manufacturing-and-erp";
-import type { Option } from "@handijitcom/engine-manufacturing-and-erp";
+import type {
+  DisposalReason,
+  ReturnReason,
+} from "@handijitcom/engine-manufacturing-and-erp";
 import { newId } from "@handijitcom/data";
 import type { Price4, Qty4 } from "@handijitcom/decimal";
-import type {
-  LotId,
-  ReasonId,
-  ReasonScope,
-  WarehouseId,
-} from "@handijitcom/domain-stock";
+import type { LotId, WarehouseId } from "@handijitcom/domain-stock";
 import { STOCK_TABLES } from "@handijitcom/domain-stock/sqlite";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
@@ -37,12 +33,13 @@ import {
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { z } from "zod";
 
-import type { Goods } from "../goods";
 import { IN, refuse, stepsOnly, wordsOf } from "../kit";
+import type { Leavings } from "../leaving";
 import type { LotRules } from "../lots";
 import { why } from "../order-form";
 import { PAPER_SOURCE, PAPER_SQL, paperView } from "../papers";
 import type { Papers, PaperType } from "../papers";
+import type { Quality } from "../quality";
 import type { MfgWorld } from "../world";
 
 const COUNT_SOURCE = "mfg.count";
@@ -59,15 +56,16 @@ const LOT_STATE = `CASE WHEN ${LOT_QUANTITY} = 0 THEN 'empty'
     WHEN t.status IN ('quarantine', 'blocked') THEN t.status ELSE 'released' END`;
 
 type StockParts = {
-  readonly goods: Goods;
+  readonly leavings: Leavings;
   readonly lots: LotRules;
   readonly papers: Papers;
+  readonly quality: Quality;
 };
 
 /** `stock`: the warehouses, the lots, what came, what went back and what a count put right. */
 const stockModule = (
   world: MfgWorld,
-  { goods, lots, papers }: StockParts
+  { leavings, lots, papers, quality }: StockParts
 ): OperationTable => {
   const { clock, data, documents, headOf, headsOf, homeOf, nextCode } = world;
   const { operations, product, read, record, settings, stock } = world;
@@ -181,19 +179,6 @@ const stockModule = (
       id
     );
   };
-  /** The reason's row of the stock ledger, made at its first use. */
-  const reasonOf = (
-    scope: ReasonScope,
-    options: readonly Option[],
-    value: string
-  ): ReasonId => {
-    const name = labelOf(options, value);
-    return (
-      stock.reasons.list(scope).find((reason) => reason.name === name)?.id ??
-      stock.reasons.save({ id: null, scope, name })
-    );
-  };
-
   return {
     ...record(WAREHOUSE as never, warehouses),
     ...record(
@@ -315,7 +300,15 @@ const stockModule = (
               );
           const isHeld = settings.read(SETTING.quarantineReceipts) === true;
           const opened = lines.flatMap(({ head, isNew, lotNo }) => {
-            if (lotNo === null) return [];
+            const wait = {
+              product: head.productId,
+              stage: "incoming",
+              source,
+            } as const;
+            if (lotNo === null) {
+              quality.expect(wait);
+              return [];
+            }
             const { id } = lots.find(head, lotNo) as { id: string };
             if (isHeld && isNew)
               lots.decide({
@@ -324,7 +317,8 @@ const stockModule = (
                 note: "Mal kabul",
                 source,
               });
-            return [{ lot: id, lotNo, product: head.productId }];
+            const inspection = quality.expect({ ...wait, lot: id });
+            return [{ lot: id, lotNo, product: head.productId, inspection }];
           });
           return { id: paper.id, number: paper.number, lots: opened };
         },
@@ -334,6 +328,7 @@ const stockModule = (
         write: true,
         run: ({ id, reason }) => {
           papers.cancel(papers.get(id, "purchase_dispatch"), reason);
+          quality.drop([id]);
           return receipts.get(id);
         },
       }),
@@ -361,50 +356,8 @@ const stockModule = (
             .max(500),
         }),
         write: true,
-        run: (input) => {
-          const heads = headsOf(input.lines.map((line) => line.product));
-          const lines = input.lines.map((line) => {
-            const head =
-              heads.get(line.product) ??
-              refuse("NOT_FOUND", "Ürün bulunamadı.");
-            return {
-              ...line,
-              head,
-              source: null,
-              unitPrice: head.purchasePrice,
-              lotNo: line.lot === null ? null : lots.require(line.lot).lotNo,
-            };
-          });
-          const said = labelOf(RETURN_REASON_OPTIONS, input.reason);
-          const paper = papers.approve(
-            papers.draft("supplier_return", {
-              contact: input.contact,
-              date: input.date,
-              note: input.note === "" ? said : `${said}. ${input.note}`,
-              lines: lines.map(papers.line),
-            })
-          );
-          const reason = reasonOf(
-            "return",
-            RETURN_REASON_OPTIONS,
-            input.reason
-          );
-          const { movements, warnings } = goods.leave(
-            lines.map((line, index) => ({
-              ...line,
-              kind: "purchase_return",
-              line: paper.lines[index]?.id as string,
-              reason,
-            }))
-          );
-          stock.post(
-            { type: PAPER_SOURCE, id: paper.id },
-            movements.map((each) => ({ ...each, date: input.date }))
-          );
-          if (input.dispatchNo !== "")
-            documents.recordDispatchNumber(paper.id, input.dispatchNo);
-          return { id: paper.id, number: paper.number, warnings };
-        },
+        run: ({ reason, ...input }) =>
+          leavings.giveBack({ ...input, reason: reason as ReturnReason }),
       }),
       "stock.return.setDispatchNo": operation({
         input: inPaper.extend({ dispatchNo }),
@@ -419,7 +372,17 @@ const stockModule = (
         input: inPaper.extend({ reason: why }),
         write: true,
         run: ({ id, reason }) => {
-          papers.cancel(papers.get(id, "supplier_return"), reason);
+          const paper = papers.get(id, "supplier_return");
+          const decided = read.one<{ code: string }>(
+            "SELECT code FROM mfg_nonconformity WHERE return_document_id = ? AND deleted_at IS NULL",
+            id
+          );
+          if (decided !== undefined)
+            refuse(
+              "WRONG_STATUS",
+              `Bu iade ${decided.code} uygunsuzluğunun kararı. Kararı uygunsuzluğun sayfasından geri alın.`
+            );
+          papers.cancel(paper, reason);
           return returns.get(id);
         },
       }),
@@ -433,21 +396,14 @@ const stockModule = (
           note: IN.note,
         }),
         write: true,
-        run: ({ lot, note, product: id, quantity, reason, warehouse }) => {
-          const { movements, warnings } = goods.leave([
-            {
-              head: headOf(id),
-              lot,
-              warehouse,
-              quantity,
-              kind: "scrap",
-              reason: reasonOf("scrap", DISPOSAL_REASON_OPTIONS, reason),
-              note,
-            },
-          ]);
-          stock.post({ type: DISPOSAL_SOURCE, id: newId() }, movements);
-          return { warnings };
-        },
+        run: ({ product: id, reason, ...line }) => ({
+          warnings: leavings.dispose({
+            ...line,
+            source: { type: DISPOSAL_SOURCE, id: newId() },
+            head: headOf(id),
+            reason: reason as DisposalReason,
+          }),
+        }),
       }),
 
       // --- Sayım --------------------------------------------------------------------------

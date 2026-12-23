@@ -2,7 +2,7 @@ import {
   REPORT_GROUPS,
   REPORTS,
 } from "@handijitcom/engine-manufacturing-and-erp";
-import { operationTable } from "@handijitcom/engine-kit/sqlite";
+import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { reportOutput } from "@handijitcom/report/print";
 import {
@@ -10,15 +10,62 @@ import {
   registerReportFunctions,
 } from "@handijitcom/report/sqlite";
 
+import { IN } from "../kit";
 import type { MfgWorld } from "../world";
 
-/** `dashboard`: Raporlar, each report as a page, a printout and an Excel file. */
+const DAY = 86_400_000;
+/** How many days ahead Bugün looks for a termin or an expiry date. */
+const DAYS_AHEAD = 7;
+/** How many of each list Bugün names. */
+const NAMED = 5;
+
+/** What waits, each as a list the program has and the filters that open it: the count is the list's. */
+const waitingOn = (today: string) => {
+  const to = new Date(Date.parse(today) + DAYS_AHEAD * DAY)
+    .toISOString()
+    .slice(0, 10);
+  return {
+    lateOrders: ["workorders.order", { late: true }],
+    dueOrders: [
+      "workorders.order",
+      {
+        due: { from: today, to },
+        status: ["draft", "released", "in_progress"],
+      },
+    ],
+    shortOrders: ["workorders.order", { short: true }],
+    inspections: ["quality.inspection", { result: ["pending"] }],
+    nonconformities: ["quality.nonconformity", { status: ["open"] }],
+    lateActions: ["quality.action", { late: true }],
+    dueMaintenance: ["equipment.equipment", { state: ["due", "upcoming"] }],
+    faulty: ["equipment.equipment", { state: ["faulty"] }],
+    lateOutsourcing: ["outsourcing.job", { late: true }],
+    quarantined: ["stock.lot", { state: ["quarantine"] }],
+    expired: ["stock.lot", { expired: true }],
+    expiring: [
+      "stock.lot",
+      {
+        expires: { from: today, to },
+        state: ["released", "quarantine", "blocked"],
+      },
+    ],
+  } as const;
+};
+
+type ListAnswer = {
+  readonly rows: readonly Readonly<Record<string, unknown>>[];
+  readonly total: number;
+};
+
+/** `dashboard`: Bugün, and Raporlar: each report as a page, a printout and an Excel file. */
 const dashboardModule = ({
   clock,
   db,
   operations,
+  ops,
   outputs,
   program,
+  read,
 }: MfgWorld): OperationTable => {
   registerReportFunctions(db.raw);
   const reports = createReportOperations({
@@ -30,7 +77,45 @@ const dashboardModule = ({
     now: clock.now,
   });
   outputs.register(reportOutput(reports));
-  return operationTable(operations, "dashboard", reports.operations);
+  return operationTable(operations, "dashboard", {
+    ...reports.operations,
+    "dashboard.today": operation({
+      input: IN.noInput,
+      run: () => {
+        const today = clock.today();
+        const from = Date.parse(`${today}T00:00:00+03:00`);
+        return {
+          /** What came off the last operations today, taken back lines left out. */
+          produced: read.all(
+            `SELECT p.id AS product, p.name, u.symbol AS unit, SUM(g.qty) AS quantity
+              FROM mfg_operation_log g JOIN mfg_wo_operation o ON o.id = g.operation_id
+              JOIN mfg_work_order t ON t.id = o.work_order_id JOIN product_product p ON p.id = t.product_id
+              JOIN product_unit u ON u.id = p.base_unit_id
+              WHERE g.event = 'good' AND g.at >= ? AND g.at < ? AND g.reverses_id IS NULL
+                AND NOT EXISTS (SELECT 1 FROM mfg_operation_log r WHERE r.reverses_id = g.id)
+                AND NOT EXISTS (SELECT 1 FROM mfg_wo_operation n
+                  WHERE n.work_order_id = t.id AND n.seq > o.seq AND n.deleted_at IS NULL)
+              GROUP BY p.id ORDER BY quantity DESC, p.name_sort`,
+            new Date(from).toISOString(),
+            new Date(from + DAY).toISOString()
+          ),
+          waiting: Object.entries(waitingOn(today)).flatMap(
+            ([kind, [channel, filters]]) => {
+              if (!program.isModuleOn(channel.split(".")[0] as string))
+                return [];
+              const { rows, total } = ops[`${channel}:list`]?.({
+                filters,
+                limit: NAMED,
+              }) as ListAnswer;
+              return total === 0
+                ? []
+                : [{ kind, channel, filters, total, rows }];
+            }
+          ),
+        };
+      },
+    }),
+  });
 };
 
 export { dashboardModule };

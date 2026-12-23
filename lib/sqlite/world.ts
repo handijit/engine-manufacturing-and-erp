@@ -1,3 +1,4 @@
+import { uniqueKey } from "@handijitcom/data";
 import { createSequences, createStore } from "@handijitcom/data/sqlite";
 import type { DataContext, Sequences, Store } from "@handijitcom/data/sqlite";
 import type { Outputs } from "@handijitcom/doc-template/sqlite";
@@ -114,6 +115,8 @@ type Registry = {
   readonly productListeners: ((event: ProductEvent) => void)[];
   /** What Ctrl+K finds. */
   readonly sources: SearchSource[];
+  /** The record services other records name (a reference in an export and an import). */
+  readonly services: Map<string, RecordService>;
 };
 
 /** One open file's services (`createWorld`). */
@@ -206,6 +209,7 @@ const createWorld = (
   const registry: Registry = {
     productListeners: [],
     sources: [],
+    services: new Map(),
   };
   // A movement's moment is a business fact: it is the company's day, a sample's past one too.
   const facts = { ...data, now: clock.now };
@@ -277,6 +281,23 @@ const createWorld = (
           { ...row, isLotTracked: row.isLotTracked === 1 },
         ])
     );
+  /** What a reference names: a sheet writes a product by its code as often as by its name. */
+  const referenceOf = (name: string) => {
+    const service = registry.services.get(name);
+    return service === undefined || name !== "product"
+      ? service
+      : {
+          get: service.get,
+          list: service.list,
+          find: (_field: string, value: string) => {
+            const byCode = read.one<{ id: string }>(
+              "SELECT id FROM product_product WHERE code_key = ? AND deleted_at IS NULL",
+              uniqueKey(value)
+            );
+            return byCode === undefined ? undefined : [byCode.id];
+          },
+        };
+  };
   return {
     ...engine,
     program,
@@ -307,14 +328,17 @@ const createWorld = (
     }),
     store: <R extends StoredRow = StoredRow>(table: MfgTableName) =>
       createStore<R>(data, MFG_TABLE[table]),
-    record: (definition, service) =>
-      serviceRecordOps(definition, service, {
+    record: (definition, service) => {
+      registry.services.set(definition.id, service);
+      return serviceRecordOps(definition, service, {
         track: undo.track,
         transaction,
         batches: serviceImports,
         isModuleOn: program.isModuleOn,
         text: program.text,
-      }),
+        refs: referenceOf,
+      });
+    },
     place,
     typeGroup,
     homeOf: ({ type, warehouse }) =>

@@ -6,7 +6,10 @@ import type {
 import { today } from "@handijitcom/date";
 
 import { said } from "../goods";
+import type { Equipment } from "../equipment";
 import { refuse } from "../kit";
+import { OPERATION_SOURCE } from "../quality";
+import type { Quality } from "../quality";
 import type { MfgWorld, StoredRow } from "../world";
 import type { OperationRow, Production } from "./orders";
 
@@ -52,6 +55,12 @@ type OperationEvents = {
   };
 };
 
+type EventParts = {
+  readonly equipment: Equipment;
+  readonly production: Production;
+  readonly quality: Quality;
+};
+
 const COUNTED: ReadonlySet<string> = new Set(["good", "scrap"]);
 /** The kind of reason each event asks for. */
 const REASON_OF: Readonly<Partial<Record<OperationEvent, string>>> = {
@@ -74,7 +83,7 @@ const STANDS = `g.reverses_id IS NULL
 /** The ledger of what happens at the stations: lines are added, never changed. */
 const createOperationEvents = (
   world: MfgWorld,
-  { production }: { readonly production: Production }
+  { equipment, production, quality }: EventParts
 ): OperationEvents => {
   const { clock, headOf, read, store } = world;
   const log = store<LogRow>("operation_log");
@@ -179,7 +188,24 @@ const createOperationEvents = (
         outsource_id: outsource,
       });
       refreshJob(outsource);
+      const before = production.totalsOf(id).runMinutes;
       production.refresh(order.id);
+      // What a firm did wore none of the workshop's machines.
+      if (source !== "outsource")
+        equipment.used({
+          line,
+          operation: id,
+          station: operation.workcenter_id,
+          minutes: production.totalsOf(id).runMinutes - before,
+          quantity: isCounted ? (quantity as number) : 0,
+        });
+      if (event === "start")
+        quality.expect({
+          product: order.product_id,
+          stage: "in_process",
+          operation: operation.name,
+          source: { type: OPERATION_SOURCE, id },
+        });
       return line;
     },
     reverse: (id, why) => {
@@ -207,7 +233,23 @@ const createOperationEvents = (
         reverses_id: line.id,
       });
       refreshJob(line.outsource_id);
+      const before = production.totalsOf(operation.id).runMinutes;
       production.refresh(order.id);
+      equipment.givenBack({
+        line: line.id,
+        by: back,
+        operation: operation.id,
+        station: operation.workcenter_id,
+        minutes: production.totalsOf(operation.id).runMinutes - before,
+      });
+      if (
+        line.event === "start" &&
+        read.one(
+          `SELECT 1 FROM mfg_operation_log g WHERE g.operation_id = ? AND g.event = 'start' AND ${STANDS}`,
+          operation.id
+        ) === undefined
+      )
+        quality.drop([operation.id]);
       const received = production.receivedOf(order.id);
       if (received > production.goodOf(order.id))
         refuse(

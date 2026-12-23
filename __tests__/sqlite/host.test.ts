@@ -98,7 +98,7 @@ describe("the data process", () => {
         value: "başka",
         version: 2,
       })
-    ).toBe("PERIOD_LOCKED");
+    ).toBe("DOCUMENT_FINAL");
     expect(world.call("core.settings.get", { keys: ["sample.note"] })).toEqual({
       "sample.note": { value: "kapandı", version: 2 },
     });
@@ -247,5 +247,19 @@ describe("the data process", () => {
     expect(() =>
       world.call("core.settings.save", { key: "a", value: 1, version: 9 })
     ).toThrow(/core\.settings\.save/);
+  });
+});
+
+describe("Geri al", () => {
+  it("names the last step and takes it back, until there is none", () => {
+    const world = open();
+    expect(world.call("core.undo.peek")).toBeNull();
+    expect(world.refusal("core.undo")).toBe("NOT_FOUND");
+    world.call("shopfloor.reason:save", { kind: "scrap", name: "Çizik" });
+    const step = world.call<{ label: string }>("core.undo.peek");
+    expect(world.call("core.undo")).toEqual(step);
+    expect(
+      world.call<{ total: number }>("shopfloor.reason:list", {}).total
+    ).toBe(0);
   });
 });
