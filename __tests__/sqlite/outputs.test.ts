@@ -122,6 +122,11 @@ describe("the papers goods move with", () => {
     expect(slip.title).toBe("Mal kabul fişi MKB2026000000001");
     expect(slip.words).toContain("Orman A.Ş.");
     expect(slip.words).toContain("T-1");
+    // The workshop's own record: who brought it, on which paper, and no notice for the road.
+    expect(slip.words).toContain("Tedarikçi Orman A.Ş.");
+    expect(slip.words).toContain("IRS-1");
+    for (const absent of ["Sayın", "yerine geçmez", "Teslim tarihi"])
+      expect(slip.words).not.toContain(absent);
 
     const lot = shop.stockIn(table, 10, { lot: "M-1" });
     const pallet = shop.save("trace.package", { kind: "pallet" });
@@ -147,6 +152,10 @@ describe("the papers goods move with", () => {
     const first = note().words;
     expect(first).toContain("yerine geçmez");
     expect(first).toContain("41 AB 123");
+    // Two boxes of one lot are one row of goods; the packing list tells the boxes apart.
+    expect(first).toMatch(/Lot: M-1 4 adet.*ÇEKİ LİSTESİ/u);
+    for (const absent of ["Fiili sevk", "Teslim tarihi"])
+      expect(first).not.toContain(absent);
     expect(first).toMatch(/ÇEKİ LİSTESİ.*KL-0002 Koli KL-0001 Masa · M-1/u);
     shop.save("catalog.product", { name: "Yemek masası" }, table);
     shop.call("orders.shipment.setDispatchNo", {

@@ -25,6 +25,7 @@ import {
   NONE,
   ONE,
   price,
+  unitCost,
   quantity,
   statusOf,
   useRun,
@@ -500,11 +501,11 @@ const CostTab = ({ product }: { readonly product: Row }): ReactElement => {
         empty={
           data === null
             ? ""
-            : `Yürürlükte reçetesi yok; maliyet hesabında fiyatı ${price(data.price)} alınır.`
+            : `Yürürlükte reçetesi yok; maliyet hesabında fiyatı ${unitCost(data.price)} alınır.`
         }
         columns={[
           col("label", "Kalem", ({ label }) => label, FIXED),
-          col("standard", "Tutar", ({ id }) => price(data?.standard?.[id]), {
+          col("standard", "Tutar", ({ id }) => unitCost(data?.standard?.[id]), {
             ...MONEY,
             ...FIXED,
           }),
@@ -547,7 +548,7 @@ const CostTab = ({ product }: { readonly product: Row }): ReactElement => {
           footer={
             last.unit === null
               ? "Sağlam ürün çıkmadı."
-              : `${quantity(last.good, product["unit"])} sağlam, birim maliyet ${price(last.unit)}`
+              : `${quantity(last.good, product["unit"])} sağlam, birim maliyet ${unitCost(last.unit)}`
           }
         />
       )}

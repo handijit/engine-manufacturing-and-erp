@@ -1,3 +1,4 @@
+import { formatScaled } from "@handijitcom/app-kit";
 import {
   sayError,
   useEngine,
@@ -147,6 +148,11 @@ const price = (value: number | null | undefined): string =>
   value === null || value === undefined
     ? NONE
     : formatMoney(Math.round(value / 100));
+/** What one of a product costs, a `Price4` with all four decimals: a small part's kuruş shows. */
+const unitCost = (value: number | null | undefined): string =>
+  value === null || value === undefined
+    ? NONE
+    : `${formatScaled(value, 4, { minDecimals: 4 })} TL`;
 /** A day, an instant or a word as the page shows it; "–" for none. */
 const day = (value: unknown): string =>
   typeof value === "string" && value !== "" ? formatDate(value) : NONE;
@@ -494,6 +500,7 @@ export {
   NONE,
   ONE,
   price,
+  unitCost,
   quantity,
   RecordBox,
   RecordPicker,

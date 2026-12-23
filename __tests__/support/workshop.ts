@@ -23,6 +23,7 @@ const workshop = () => {
   }>("stock.receipt.post", {
     contact: wood.id,
     date: TODAY,
+    dispatchNo: "IRS-1",
     lines: ["T-1", "T-2"].map((lotNo) => ({
       product: top.id,
       quantity: 20 * ONE,

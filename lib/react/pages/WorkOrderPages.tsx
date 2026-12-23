@@ -27,6 +27,7 @@ import {
   loadingRecord,
   NONE,
   price,
+  unitCost,
   quantity,
   statusOf,
 } from "../kit";
@@ -237,7 +238,7 @@ const CostTable = ({ cost }: { readonly cost: OrderCost }): ReactElement => {
       footer={
         cost.unit === null
           ? "Standart ve birim maliyet, sağlam ürün çıkınca görünür."
-          : `Birim maliyet ${price(cost.unit)} (KDV hariç)`
+          : `Birim maliyet ${unitCost(cost.unit)} (KDV hariç)`
       }
     />
   );
