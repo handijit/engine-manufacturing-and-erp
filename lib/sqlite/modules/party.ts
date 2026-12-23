@@ -3,9 +3,12 @@ import {
   CONTACT_KINDS,
   labelOf,
 } from "@handijitcom/engine-manufacturing-and-erp";
+import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
+import type { Contact } from "@handijitcom/domain-party";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
+import { z } from "zod";
 
-import { refuse } from "../kit";
+import { IN, refuse } from "../kit";
 import { hit } from "../world";
 import type { MfgWorld } from "../world";
 
@@ -28,9 +31,15 @@ const PAPERS = [
   },
 ] as const;
 
+/** Whether a kind of firm buys or sells. */
+const sideOf = (kind: unknown): string | undefined =>
+  CONTACT_KINDS.find(({ value }) => value === kind)?.side;
+
 /** `party`: customers, suppliers and subcontractors. */
 const partyModule = ({
   contacts,
+  operations,
+  party,
   read,
   record,
   registry,
@@ -55,20 +64,50 @@ const partyModule = ({
           )
         ),
   });
-  return record(CONTACT as never, {
-    ...contacts,
-    remove: (row, previous) => {
-      const used = PAPERS.find(
-        ({ sql }) => read.one(`${sql} LIMIT 1`, row.id) !== undefined
-      );
-      if (used !== undefined)
-        refuse(
-          "WRONG_STATUS",
-          `Bu firma silinemez: ${used.name} içinde geçiyor.`
+  return {
+    ...record(CONTACT as never, {
+      ...contacts,
+      remove: (row, previous) => {
+        const used = PAPERS.find(
+          ({ sql }) => read.one(`${sql} LIMIT 1`, row.id) !== undefined
         );
-      contacts.remove(row, previous);
-    },
-  });
+        if (used !== undefined)
+          refuse(
+            "WRONG_STATUS",
+            `Bu firma silinemez: ${used.name} içinde geçiyor.`
+          );
+        contacts.remove(row, previous);
+      },
+    }),
+    ...operationTable(operations, "party", {
+      // The same firm written twice becomes one: every paper of the one that goes names the other.
+      "party.contact.merge": operation({
+        input: z.object({ keep: IN.id, merge: IN.id }),
+        write: true,
+        run: ({ keep, merge }) => {
+          const [stays, goes] = [keep, merge].map(
+            (id) =>
+              party.contacts.get(id as never) ??
+              refuse("NOT_FOUND", "Firma bulunamadı; silinmiş olabilir.")
+          ) as [Contact, Contact];
+          if (keep === merge || sideOf(stays.kind) !== sideOf(goes.kind))
+            refuse(
+              "INVALID",
+              keep === merge
+                ? "Başka bir firma seçin."
+                : "Müşteri ile tedarikçi birleştirilmez.",
+              { field: "merge" }
+            );
+          party.contacts.merge({
+            keepId: stays.id,
+            mergeId: goes.id,
+            mergeVersion: goes.version,
+          });
+          return contacts.get(keep);
+        },
+      }),
+    }),
+  };
 };
 
 export { partyModule };

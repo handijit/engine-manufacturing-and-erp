@@ -2,10 +2,11 @@ import { useEngine } from "@handijitcom/app-kit/program-react";
 import { RecordPage, useNavigation } from "@handijitcom/app-kit/react";
 import type { FC, ReactElement } from "react";
 
-import { Facts, loadingRecord } from "../kit";
+import { CUSTOMERS, Facts, loadingRecord, SUPPLIERS } from "../kit";
 import { RecordList } from "../list";
 import type { Frame } from "../list";
 import { act, Related } from "../parts";
+import { firmOf } from "../refs";
 import type { Route } from "../routes";
 import { useRecord, useSteps } from "../steps";
 
@@ -106,6 +107,32 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
           ),
         ]}
         actions={[
+          act("merge", "Başka kartla birleştir", () =>
+            steps.form({
+              channel: "party.contact.merge",
+              title: "Kartları birleştir",
+              description: `Aynı firma iki kez yazılmışsa: seçilen kartın bütün kayıtları ${name} kartına geçer, o kart kapanır. Geri alınmaz.`,
+              submitLabel: "Birleştir",
+              done: "İki kart birleştirildi.",
+              fields: {
+                merge: {
+                  kind: "ref",
+                  label: "Kapanacak kart",
+                  record: "contact",
+                  display: "name",
+                  table: "party_contact",
+                  required: true,
+                },
+              },
+              renderField: {
+                merge: firmOf(
+                  "Kapanacak kart",
+                  isCustomer ? CUSTOMERS : SUPPLIERS
+                ),
+              },
+              input: (values) => ({ ...values, keep: id }),
+            })
+          ),
           act(
             "remove",
             "Sil",

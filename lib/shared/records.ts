@@ -13,6 +13,7 @@ import {
   LOT,
   OUTSOURCE_JOB,
   PACKAGE,
+  PAPER_SERIES,
   PRODUCT,
   PURCHASE_ORDER,
   REASON,
@@ -54,6 +55,7 @@ const SERVICE_RECORDS = Object.freeze([
   CORRECTIVE_ACTION,
   EQUIPMENT,
   BREAKDOWN,
+  PAPER_SERIES,
 ]) as unknown as readonly RecordDefinition[];
 
 /** Every record, in the order the export and the import list them. */

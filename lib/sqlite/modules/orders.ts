@@ -1,7 +1,10 @@
+import { seriesRecordService } from "@handijitcom/domain-commercial-document/sqlite";
 import {
   CUSTOMER_ORDER,
   CUSTOMER_ORDER_STATUS_OPTIONS,
   labelOf,
+  NUMBERED_PAPERS,
+  PAPER_SERIES,
   SHIPMENT,
 } from "@handijitcom/engine-manufacturing-and-erp";
 import type { RecordService } from "@handijitcom/engine-kit";
@@ -170,6 +173,12 @@ const ordersModule = (
   });
 
   return {
+    ...world.record(
+      PAPER_SERIES as never,
+      seriesRecordService(documents, {
+        types: NUMBERED_PAPERS.map(({ value }) => value),
+      }) as never
+    ),
     ...world.record(CUSTOMER_ORDER as never, service),
     ...world.record(
       SHIPMENT as never,

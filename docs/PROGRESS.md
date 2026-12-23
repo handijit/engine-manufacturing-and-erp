@@ -17,9 +17,12 @@ Deleted when the engine is ready for its first release. The contract is program-
 - The 19 reports, the 12 papers, the labels of lots and packages.
 - The workshop's sample, what goes with it and what stays; the reasons a new file has.
 
+- The screens, the tours and the help; G1-G12 within their clicks, the cards of a burst, a page left
+  while it writes, the read-only program.
+
 ## Next
 
-1. Screens, tours, G1-G12, qa, volume (S13).
+1. qa's gates in the heavy lane, volume (S13), the program `uretim`.
 
 ## Decisions
 
@@ -63,4 +66,8 @@ Deleted when the engine is ready for its first release. The contract is program-
 - The critical level is of the whole stock and is kept at the raw materials' warehouse.
 - The product's own warehouse is in its card's `custom_json`; without one its type's is used.
 - A draft order does not freeze its recipe; every later state does.
+- "Geri al" in a message names its write (`core.undo` with `step`): after another change it is refused.
+- Whoever leaves a page while it writes is not pulled back: `useSteps` asks before it opens a page.
+- Two cards are merged only within one side: a customer never becomes a supplier.
+- Ayarlar has no Cihazlar: a reader needs no setting, a label's printer is chosen as it prints.
 - The dispatch prints as "Sevk fişi" and names the irsaliye's number (domain-commercial-document 2.18).

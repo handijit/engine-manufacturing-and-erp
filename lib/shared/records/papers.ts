@@ -1,3 +1,4 @@
+import { seriesFields } from "@handijitcom/domain-commercial-document";
 import { defineRecord } from "@handijitcom/engine-kit";
 
 import {
@@ -419,8 +420,42 @@ const SUPPLIER_RETURN_PAPER = defineRecord({
   },
 });
 
+/** The papers the program numbers, and what each is called. */
+const NUMBERED_PAPERS = Object.freeze([
+  { value: "sales_order", label: "Müşteri siparişi" },
+  { value: "purchase_order", label: "Alış siparişi" },
+  { value: "sales_dispatch", label: "Sevk" },
+  { value: "purchase_dispatch", label: "Mal kabul" },
+  { value: "supplier_return", label: "Tedarikçiye iade" },
+] as const);
+
+/** Belge serileri (`orders.series`): the letters each kind of paper is numbered under. */
+const PAPER_SERIES = defineRecord({
+  id: "series",
+  module: "orders",
+  class: "main",
+  channel: "orders.series",
+  terms: { one: "series", many: "series.plural" },
+  fields: seriesFields({ types: NUMBERED_PAPERS }),
+  title: "name",
+  list: {
+    columns: [
+      { field: "prefix" },
+      { field: "name" },
+      { field: "document_type", sortable: false },
+      { field: "is_default", sortable: false },
+    ],
+    defaultSort: { field: "prefix", direction: "asc" },
+  },
+  import: false,
+  export: false,
+  print: false,
+});
+
 export {
   CUSTOMER_ORDER,
+  NUMBERED_PAPERS,
+  PAPER_SERIES,
   PURCHASE_ORDER,
   RECEIPT,
   SHIPMENT,

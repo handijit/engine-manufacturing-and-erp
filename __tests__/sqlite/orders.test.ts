@@ -150,6 +150,33 @@ describe("a customer's order", () => {
     expect(search()).toContain("Sipariş taslağı · Yıldız Mobilya");
   });
 
+  it("is numbered under the letters chosen in Ayarlar", () => {
+    const { now, shop, step } = ordered();
+    const series = () => shop.rows("orders.series");
+    expect(series().map(({ prefix }) => prefix)).toEqual([
+      "IAD",
+      "MKB",
+      "SAS",
+      "SIP",
+      "SVK",
+    ]);
+    shop.save("orders.series", {
+      prefix: "YLD",
+      name: "Yıldız siparişleri",
+      document_type: "sales_order",
+      is_default: true,
+      is_active: true,
+    });
+    step("confirm");
+    expect(now()["number"]).toMatch(/^YLD2026/);
+    expect(
+      series().filter(
+        (row) =>
+          row["document_type"] === "sales_order" && row["is_default"] === true
+      )
+    ).toHaveLength(1);
+  });
+
   it("is closed and opened again, or cancelled while nothing was sent", () => {
     const { now, refusedStep, step } = ordered();
     step("confirm");

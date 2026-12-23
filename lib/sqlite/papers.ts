@@ -8,6 +8,7 @@ import type {
 } from "@handijitcom/domain-commercial-document";
 import { COMMERCIAL_DOCUMENT_TABLES } from "@handijitcom/domain-commercial-document/sqlite";
 import { unitCodeOf } from "@handijitcom/domain-product";
+import { NUMBERED_PAPERS } from "@handijitcom/engine-manufacturing-and-erp";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
   flagClause,
@@ -40,17 +41,13 @@ type PaperType =
   | "sales_order"
   | "supplier_return";
 
-const SERIES: readonly {
-  readonly prefix: string;
-  readonly name: string;
-  readonly documentType: PaperType;
-}[] = [
-  { prefix: "SIP", name: "Müşteri siparişi", documentType: "sales_order" },
-  { prefix: "SAS", name: "Alış siparişi", documentType: "purchase_order" },
-  { prefix: "SVK", name: "Sevk", documentType: "sales_dispatch" },
-  { prefix: "MKB", name: "Mal kabul", documentType: "purchase_dispatch" },
-  { prefix: "IAD", name: "Tedarikçiye iade", documentType: "supplier_return" },
-];
+const SERIES = {
+  sales_order: "SIP",
+  purchase_order: "SAS",
+  sales_dispatch: "SVK",
+  purchase_dispatch: "MKB",
+  supplier_return: "IAD",
+} as const satisfies Readonly<Record<PaperType, string>>;
 
 /** A line as an operation is given it. */
 type AskedLine = {
@@ -164,12 +161,14 @@ const createPapers = ({
     );
   return {
     installSeries: () => {
-      for (const series of SERIES)
-        if (
-          documents.series.list({ documentType: series.documentType })
-            .length === 0
-        )
-          documents.series.create({ ...series, isDefault: true });
+      for (const { label, value } of NUMBERED_PAPERS)
+        if (documents.series.list({ documentType: value }).length === 0)
+          documents.series.create({
+            prefix: SERIES[value],
+            name: label,
+            documentType: value,
+            isDefault: true,
+          });
     },
     get,
     linesOf,

@@ -7,6 +7,8 @@ import type { MfgWorld } from "@handijitcom/engine-manufacturing-and-erp/sqlite"
 import { createTestWorld } from "@handijitcom/engine-manufacturing-and-erp/testing";
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { ONE, openShop } from "../support/shop";
+
 import {
   createCardMove,
   moveReferences,
@@ -73,6 +75,31 @@ describe("a merge of two cards", () => {
     for (const id of [gone.id, gone.account])
       expect(findPartyReferences(data.db, id)).toEqual([]);
   }, 60_000); // grows with the engine: one merge for every column of every package
+
+  it("is asked for on a firm's page: its papers go to the card that stays", () => {
+    const shop = openShop();
+    const keep = shop.firm("Yıldız Mobilya");
+    const gone = shop.firm("Yıldız Mob.");
+    const supplier = shop.firm("Levha", "supplier");
+    const order = shop.save("orders.order", {
+      contact: gone.id,
+      date: "2026-12-22",
+      due_on: "2027-01-15",
+      lines: [{ product: shop.product().id, quantity: ONE }],
+    });
+    const refused = (merge: string) =>
+      shop.refused("party.contact.merge", { keep: keep.id, merge });
+    expect(refused(keep.id).fields[0]?.field).toBe("merge");
+    expect(refused(supplier.id).message).toMatch(/birleştirilmez/);
+    expect(refused(order.id).code).toBe("NOT_FOUND");
+    expect(
+      shop.call("party.contact.merge", { keep: keep.id, merge: gone.id })
+    ).toMatchObject({ id: keep.id, name: "Yıldız Mobilya" });
+    expect(shop.get("orders.order", order.id)["contact"]).toBe(keep.id);
+    expect(
+      shop.rows("party.contact", { filters: { kind: ["customer"] } })
+    ).toHaveLength(1);
+  });
 
   it("calls the ledgers for an account, and every package for both", () => {
     const calls: string[] = [];

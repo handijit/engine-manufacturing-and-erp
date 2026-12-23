@@ -15,6 +15,7 @@ const section = (name: string) => ({
 /** Ayarlar is a closed list. */
 const SETTINGS = [
   "Firma",
+  "Belge serileri",
   "İçe ve dışa aktarma",
   "Yedekleme",
   "Örnek veri",
@@ -327,4 +328,12 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     { name: "Raporlar", open: { menu: "Raporlar" } },
     ...SETTINGS.map(section),
+    {
+      name: "Yeni belge serisi",
+      open: steps((page) => settings(page, "Belge serileri")),
+      dialogs: [
+        dialog("Yeni belge serisi"),
+        { name: "Belge serisi", open: steps(row()) },
+      ],
+    },
   ].map((route) => (hasDialogs ? route : { ...route, dialogs: [] }));

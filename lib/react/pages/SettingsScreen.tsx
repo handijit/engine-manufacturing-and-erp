@@ -5,8 +5,10 @@ import {
   ImportSettings,
   LICENSE_SECTION,
   LicenseSettingsSection,
+  RecordListSettings,
   SampleSettings,
   useCompanySettings,
+  useEngine,
   useMessageTextSettings,
 } from "@handijitcom/app-kit/program-react";
 import { SettingsPage, useNavigation } from "@handijitcom/app-kit/react";
@@ -14,10 +16,13 @@ import type { SettingsSectionId } from "@handijitcom/app-kit/react";
 import {
   ALL_RECORDS,
   isImported,
+  labelOf,
   MESSAGE_TEXTS,
+  NUMBERED_PAPERS,
 } from "@handijitcom/engine-manufacturing-and-erp";
-import type { FC } from "react";
+import type { FC, ReactElement } from "react";
 
+import type { Row } from "../kit";
 import type { Route } from "../routes";
 
 type SettingsScreenProps = {
@@ -26,6 +31,41 @@ type SettingsScreenProps = {
 };
 
 const HAS_IMPORT = ALL_RECORDS.some(isImported);
+
+/** Belge serileri: the letters the number of an order, a dispatch or a return starts with. */
+const SeriesList = (): ReactElement => (
+  <RecordListSettings<Row>
+    record="series"
+    label="Belge serileri"
+    addLabel="Yeni belge serisi"
+    emptyMessage="Henüz belge serisi yok."
+    columns={[
+      {
+        key: "prefix",
+        label: "Seri",
+        isAlwaysVisible: true,
+        render: ({ prefix }) => prefix as string,
+      },
+      { key: "name", label: "Ad", render: ({ name }) => name as string },
+      {
+        key: "type",
+        label: "Belge türü",
+        render: (row) =>
+          labelOf(NUMBERED_PAPERS, row["document_type"] as string),
+      },
+      {
+        key: "use",
+        label: "Kullanımı",
+        render: (row) =>
+          row["is_active"] !== true
+            ? "Kullanımda değil"
+            : row["is_default"] === true
+              ? "Kendiliğinden seçilir"
+              : "–",
+      },
+    ]}
+  />
+);
 
 /**
  * Ayarlar: the program itself, a closed list of sections (TASARIM section 2). A record of the engine
@@ -37,6 +77,7 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
   section = "company",
 }) => {
   const navigation = useNavigation<Route>();
+  const { has } = useEngine();
   const company = useCompanySettings();
   const messages = useMessageTextSettings({ texts: MESSAGE_TEXTS });
   return (
@@ -51,6 +92,9 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
                 ...messages,
               },
             ]),
+        ...(has("orders")
+          ? [{ id: "series" as const, content: <SeriesList /> }]
+          : []),
         {
           id: "transfer",
           content: (

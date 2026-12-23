@@ -20,4 +20,4 @@ const firmOf =
 const customerOnly = { contact: firmOf("Müşteri", CUSTOMERS) } as const;
 const supplierOnly = { contact: firmOf("Tedarikçi", SUPPLIERS) } as const;
 
-export { customerOnly, supplierOnly };
+export { customerOnly, firmOf, supplierOnly };
