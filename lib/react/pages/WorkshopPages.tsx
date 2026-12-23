@@ -564,6 +564,11 @@ const OutsourcePage: FC<{ readonly id: string }> = ({ id }) => {
                   "note",
                 ]}
                 links={{
+                  vendor_name: () =>
+                    navigation.navigate({
+                      view: "contact",
+                      id: row["vendor"] as string,
+                    }),
                   order_code: () =>
                     navigation.navigate({ view: "work-order", id: order }),
                 }}

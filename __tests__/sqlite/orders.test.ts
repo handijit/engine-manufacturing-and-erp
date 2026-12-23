@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PAPER_SERIES } from "../../lib/shared/records/papers";
 import { ONE, tableShop } from "../support/shop";
 import type { Row } from "../support/shop";
 
@@ -153,6 +154,7 @@ describe("a customer's order", () => {
   it("is numbered under the letters chosen in Ayarlar", () => {
     const { now, shop, step } = ordered();
     const series = () => shop.rows("orders.series");
+    expect(Object.keys(PAPER_SERIES.fields)).not.toContain("is_e_invoice");
     expect(series().map(({ prefix }) => prefix)).toEqual([
       "IAD",
       "MKB",

@@ -44,7 +44,7 @@ const outsourcingModule = (
   const view = tableView(data, {
     table: MFG_TABLE.outsource,
     select:
-      () => `t.code, c.name AS vendor_name, w.code AS order_code, o.name AS operation_name,
+      () => `t.code, a.contact_id AS vendor, c.name AS vendor_name, w.code AS order_code, o.name AS operation_name,
       p.name AS product_name, u.symbol AS unit, w.id AS "order", t.sent_qty, ${cameBack("good")} AS good_qty, ${cameBack("scrap")} AS scrap_qty,
       t.sent_on, t.expected_on, t.returned_on, t.unit_price, NULLIF(t.dispatch_no, '') AS dispatch_no,
       NULLIF(t.note, '') AS note, t.status, ${isLate()} AS is_late`,

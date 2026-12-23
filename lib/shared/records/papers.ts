@@ -429,6 +429,11 @@ const NUMBERED_PAPERS = Object.freeze([
   { value: "supplier_return", label: "Tedarikçiye iade" },
 ] as const);
 
+/** No invoice is written here, so the package's mark for registered e-Fatura users is left out. */
+const { prefix, name, document_type, is_default, is_active } = seriesFields({
+  types: NUMBERED_PAPERS,
+});
+
 /** Belge serileri (`orders.series`): the letters each kind of paper is numbered under. */
 const PAPER_SERIES = defineRecord({
   id: "series",
@@ -436,7 +441,7 @@ const PAPER_SERIES = defineRecord({
   class: "main",
   channel: "orders.series",
   terms: { one: "series", many: "series.plural" },
-  fields: seriesFields({ types: NUMBERED_PAPERS }),
+  fields: { prefix, name, document_type, is_default, is_active },
   title: "name",
   list: {
     columns: [

@@ -45,7 +45,7 @@ const away = () => {
 
 describe("an operation at a firm", () => {
   it("comes back in parts, and its operation is done with the last (S09)", () => {
-    const { back, id, mounting, refusedBack, send, shop } = away();
+    const { back, id, mounting, refusedBack, send, shop, vendor } = away();
     const job = send(50, {
       expectedOn: "2026-12-21",
       unitPrice: 1_500,
@@ -54,6 +54,7 @@ describe("an operation at a firm", () => {
     });
     expect(job).toMatchObject({
       code: "FS-0001",
+      vendor: vendor.id,
       vendor_name: "Montaj Ltd.",
       order_code: "UE-0001",
       operation_name: "Montaj",
