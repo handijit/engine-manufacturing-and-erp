@@ -24,6 +24,7 @@ import { said } from "../goods";
 import { IN, refuse } from "../kit";
 import type { LotRules } from "../lots";
 import type { OrderCost } from "../production/costs";
+import { STANDS } from "../production/events";
 import type { OrderFlow } from "../production/flow";
 import { POSTING_SOURCE } from "../production/orders";
 import type {
@@ -54,6 +55,11 @@ const LAST_GOOD = `(SELECT IFNULL(x.good_qty, 0) FROM mfg_wo_operation o
 const RECEIVED = `(SELECT IFNULL(SUM(m.quantity), 0) FROM mfg_posting g
     JOIN stock_movement m ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = g.id
     WHERE g.work_order_id = t.id AND g.kind = 'output' AND g.reversed_at IS NULL)`;
+
+/** Whether an operation (`o`) stands still now: the last thing its clock was told. */
+const IS_DOWN = `(SELECT g.event FROM mfg_operation_log g WHERE g.operation_id = o.id
+    AND g.event NOT IN ('good', 'scrap') AND ${STANDS}
+    ORDER BY g.at DESC, g.id DESC LIMIT 1) IS 'down_start'`;
 
 type WorkOrderParts = {
   readonly costing: Costing;
@@ -96,7 +102,7 @@ const workordersModule = (
   const table = tableRecord(data, {
     table: MFG_TABLE.work_order,
     select:
-      () => `t.code, t.product_id AS product, p.name AS product_name, t.planned_qty, t.due_on,
+      () => `t.code, t.product_id AS product, p.name AS product_name, u.symbol AS unit, t.planned_qty, t.due_on,
       t.priority, t.output_warehouse_id AS warehouse, NULLIF(t.note, '') AS note, t.status,
       IFNULL(${LAST_GOOD}, ${RECEIVED}) AS good_qty,
       (SELECT IFNULL(SUM(x.scrap_qty), 0) FROM mfg_wo_operation o
@@ -108,7 +114,7 @@ const workordersModule = (
       NULLIF(t.release_note, '') AS release_note, t.released_at, t.closed_at, ${isLate()} AS is_late,
       t.bom_revision_id AS recipe`,
     joins: `JOIN product_product p ON p.id = t.product_id
-      JOIN manufacturing_recipe r ON r.id = t.bom_revision_id
+      JOIN product_unit u ON u.id = p.base_unit_id JOIN manufacturing_recipe r ON r.id = t.bom_revision_id
       LEFT JOIN commercialdocument_document d ON d.id = t.order_document_id
       LEFT JOIN stock_lot l ON l.id = t.output_lot_id`,
     booleans: ["is_late"],
@@ -298,6 +304,20 @@ const workordersModule = (
       lines: lines.filter(({ posting }) => posting === row.id),
     }));
   };
+  /** What was written at the stations, the newest first; a line taken back stays, marked. */
+  const logOf = (order: string) =>
+    read
+      .all<{ readonly isReversed: number }>(
+        `SELECT g.id, o.name AS operation, g.event, g.qty AS quantity, g.at, g.source, n.name AS reason,
+            g.justification, c.name AS employee, r.justification AS reverseReason, r.id IS NOT NULL AS isReversed
+          FROM mfg_operation_log g JOIN mfg_wo_operation o ON o.id = g.operation_id
+          LEFT JOIN mfg_reason n ON n.id = g.reason_id LEFT JOIN employee_staff e ON e.id = g.employee_id
+          LEFT JOIN party_contact c ON c.id = e.contact_id
+          LEFT JOIN mfg_operation_log r ON r.reverses_id = g.id
+          WHERE o.work_order_id = ? AND g.reverses_id IS NULL ORDER BY g.at DESC, g.id DESC`,
+        order
+      )
+      .map((line) => ({ ...line, isReversed: line.isReversed === 1 }));
   const hasWork = (order: string): boolean =>
     read.one(
       `SELECT 1 FROM mfg_posting WHERE work_order_id = ?1 AND reversed_at IS NULL
@@ -331,6 +351,15 @@ const workordersModule = (
               )
               .map((row) => [row.id, row.name])
           );
+          const down = new Set(
+            read
+              .all<{ id: string }>(
+                `SELECT o.id FROM mfg_wo_operation o
+                  WHERE o.work_order_id = ? AND o.deleted_at IS NULL AND ${IS_DOWN}`,
+                id
+              )
+              .map((row) => row.id)
+          );
           return {
             materials: needsOf(order).map(needRow),
             operations: production.operationsOf(id).map((row) => ({
@@ -341,11 +370,13 @@ const workordersModule = (
               workcenterName: stations.get(row.workcenter_id),
               isOutsource: row.is_outsource === 1,
               status: row.status,
+              isDown: down.has(row.id),
               setupMinutes: row.setup_min,
               unitSeconds: row.unit_sec,
               handed: production.handedTo(row),
               ...production.totalsOf(row.id),
             })),
+            log: logOf(id),
             postings: postingRows(id),
             received: production.receivedOf(id),
             history: flow
@@ -688,7 +719,8 @@ const workordersModule = (
           read.all(
             `SELECT o.id, o.seq, o.name, o.workcenter_id AS workcenter, o.status, t.id AS "order", t.code,
                 p.name AS product, u.symbol AS unit, t.planned_qty AS planned, t.due_on AS dueOn,
-                IFNULL(x.good_qty, 0) AS good, IFNULL(x.scrap_qty, 0) AS scrap, ${isLate()} AS isLate
+                IFNULL(x.good_qty, 0) AS good, IFNULL(x.scrap_qty, 0) AS scrap, ${isLate()} AS isLate,
+                o.is_outsource AS isOutsource, ${IS_DOWN} AS isDown
               FROM mfg_wo_operation o JOIN mfg_work_order t ON t.id = o.work_order_id
               JOIN product_product p ON p.id = t.product_id JOIN product_unit u ON u.id = p.base_unit_id
               LEFT JOIN mfg_operation_total x ON x.operation_id = o.id

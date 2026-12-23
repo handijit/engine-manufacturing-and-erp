@@ -45,12 +45,12 @@ const outsourcingModule = (
     table: MFG_TABLE.outsource,
     select:
       () => `t.code, c.name AS vendor_name, w.code AS order_code, o.name AS operation_name,
-      p.name AS product_name, t.sent_qty, ${cameBack("good")} AS good_qty, ${cameBack("scrap")} AS scrap_qty,
+      p.name AS product_name, u.symbol AS unit, w.id AS "order", t.sent_qty, ${cameBack("good")} AS good_qty, ${cameBack("scrap")} AS scrap_qty,
       t.sent_on, t.expected_on, t.returned_on, t.unit_price, NULLIF(t.dispatch_no, '') AS dispatch_no,
       NULLIF(t.note, '') AS note, t.status, ${isLate()} AS is_late`,
     joins: `JOIN party_account a ON a.id = t.vendor_id JOIN party_contact c ON c.id = a.contact_id
       JOIN mfg_wo_operation o ON o.id = t.operation_id JOIN mfg_work_order w ON w.id = o.work_order_id
-      JOIN product_product p ON p.id = w.product_id`,
+      JOIN product_product p ON p.id = w.product_id JOIN product_unit u ON u.id = p.base_unit_id`,
     booleans: ["is_late"],
     search: "(t.search || ' ' || c.search || ' ' || w.search)",
     name: "t.code",

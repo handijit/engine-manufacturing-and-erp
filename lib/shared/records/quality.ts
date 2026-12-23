@@ -22,6 +22,26 @@ const PRODUCT_NAME = {
   label: "Ürün adı",
   readOnly: true,
 } as const;
+const OF_ORDER = {
+  kind: "ref",
+  label: "Üretim emri",
+  record: "work_order",
+  display: "code",
+  table: "mfg_work_order",
+  readOnly: true,
+} as const;
+const LOT_FILTER = {
+  id: "lot",
+  label: "Lot",
+  field: "lot",
+  kind: "ref",
+} as const;
+const ORDER_FILTER = {
+  id: "order",
+  label: "Üretim emri",
+  field: "order",
+  kind: "ref",
+} as const;
 const LOT_NO = { kind: "text", label: "Lot", readOnly: true } as const;
 
 /** Kontrol planı (`quality.plan`): what is looked at on a product, when, and what is let through. */
@@ -161,6 +181,7 @@ const INSPECTION = defineRecord({
       readOnly: true,
     },
     paper: { kind: "text", label: "Kaynak", readOnly: true },
+    order: OF_ORDER,
     opened_at: { kind: "instant", label: "Açıldı", readOnly: true },
     completed_at: { kind: "instant", label: "Tamamlandı", readOnly: true },
     inspector_name: { kind: "text", label: "Kontrol eden", readOnly: true },
@@ -187,6 +208,8 @@ const INSPECTION = defineRecord({
       { id: "result", label: "Sonuç", field: "result", kind: "choice" },
       { id: "stage", label: "Aşama", field: "stage", kind: "choice" },
       { id: "product", label: "Ürün", field: "product", kind: "ref" },
+      LOT_FILTER,
+      ORDER_FILTER,
     ],
   },
   export: {
@@ -255,6 +278,7 @@ const NONCONFORMITY = defineRecord({
       maxLength: 1_000,
     },
     work_order: { kind: "text", label: "Üretim emri", readOnly: true },
+    order: OF_ORDER,
     inspection: { kind: "text", label: "Kontrol", readOnly: true },
     decision: {
       kind: "choice",
@@ -290,6 +314,8 @@ const NONCONFORMITY = defineRecord({
       { id: "status", label: "Durum", field: "status", kind: "choice" },
       { id: "origin", label: "Kaynak", field: "origin", kind: "choice" },
       { id: "product", label: "Ürün", field: "product", kind: "ref" },
+      LOT_FILTER,
+      ORDER_FILTER,
     ],
   },
   export: {
@@ -333,6 +359,7 @@ const CORRECTIVE_ACTION = defineRecord({
       display: "code",
       table: "mfg_nonconformity",
     },
+    nonconformity_code: { kind: "text", label: "Uygunsuzluk", readOnly: true },
     cause: { kind: "text", label: "Neden", multiline: true, maxLength: 2_000 },
     action: {
       kind: "text",

@@ -70,7 +70,7 @@ type OrderFlow = {
  * taken back; its history starts with its release.
  */
 const createOrderFlow = (world: MfgWorld): OrderFlow => {
-  const { data, read, store } = world;
+  const { clock, data, read, store } = world;
   const orders = store<StoredRow & { readonly status: WorkOrderStatus }>(
     "work_order"
   );
@@ -80,28 +80,31 @@ const createOrderFlow = (world: MfgWorld): OrderFlow => {
       SUBJECT,
       id
     ) !== undefined;
-  const flow = createWorkflowService(data, {
-    workflows: [WORK_ORDER_FLOW],
-    // Nobody signs in: whoever sits at the program may take every step.
-    permissions: { has: Boolean },
-    permissionRegistry: WORKFLOW_PERMISSIONS,
-    subjects: {
-      [SUBJECT]: {
-        read: (id) => {
-          const { status, version } = orders.require(id);
-          return {
-            id,
-            version,
-            state: isStarted(id) ? status : null,
-            values: {},
-          };
-        },
-        write: ({ id, state, version }) => {
-          orders.update(id, version, { status: state });
+  const flow = createWorkflowService(
+    { ...data, now: clock.now },
+    {
+      workflows: [WORK_ORDER_FLOW],
+      // Nobody signs in: whoever sits at the program may take every step.
+      permissions: { has: Boolean },
+      permissionRegistry: WORKFLOW_PERMISSIONS,
+      subjects: {
+        [SUBJECT]: {
+          read: (id) => {
+            const { status, version } = orders.require(id);
+            return {
+              id,
+              version,
+              state: isStarted(id) ? status : null,
+              values: {},
+            };
+          },
+          write: ({ id, state, version }) => {
+            orders.update(id, version, { status: state });
+          },
         },
       },
-    },
-  });
+    }
+  );
   return {
     move: (id, step, reason) => {
       const { from, label } = STEPS[step];

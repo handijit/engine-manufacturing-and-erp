@@ -1,0 +1,1056 @@
+import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
+import { RecordPage, useNavigation, Wizard } from "@handijitcom/app-kit/react";
+import {
+  labelOf,
+  OPERATION_EVENT_OPTIONS,
+  OPERATION_STATUS_OPTIONS,
+  OUTPUT,
+  POSTING_KIND_OPTIONS,
+  WORK_ORDER_STATUS_OPTIONS,
+} from "@handijitcom/engine-manufacturing-and-erp";
+import {
+  Alert,
+  Checkbox,
+  Field,
+  formatNumber,
+  Textarea,
+  toast,
+} from "@handijitcom/ui";
+import type { FC, ReactElement } from "react";
+import { useState } from "react";
+
+import {
+  Badge,
+  Badges,
+  Facts,
+  instant,
+  loadingRecord,
+  NONE,
+  price,
+  quantity,
+  statusOf,
+} from "../kit";
+import type { Row } from "../kit";
+import { RecordList } from "../list";
+import { OperationButtons, operationState } from "../operations";
+import type { Operation } from "../operations";
+import { useDrawings } from "../papers";
+import {
+  act,
+  actions,
+  col,
+  FIXED,
+  Lines,
+  Link,
+  MONEY,
+  NUMERIC,
+  Related,
+  RowButton,
+  useListTabs,
+  useTab,
+} from "../parts";
+import type { Route } from "../routes";
+import { useRecord, useSteps } from "../steps";
+import type { Steps } from "../steps";
+import { IssueDialog } from "./IssueDialog";
+import type { Material } from "./IssueDialog";
+
+type Filters = Readonly<Record<string, unknown>>;
+
+const COLUMNS = [
+  "code",
+  "product_name",
+  "planned_qty",
+  "good_qty",
+  "scrap_qty",
+  "due_on",
+  "status",
+  "order_number",
+] as const;
+
+/** Opens the form of a new work order; its page is where it is released from. */
+const newWorkOrder = (
+  steps: Pick<Steps, "record">,
+  onSaved: (id: string) => void,
+  initial: Filters = {}
+): void =>
+  steps.record({
+    record: "work_order",
+    title: "Yeni üretim emri",
+    size: "standard",
+    initial,
+    onSaved: ({ id }) => onSaved(id),
+  });
+
+/** Üretim emirleri: what is being made, by where it stands. */
+const WorkOrdersPage: FC<{
+  readonly tab?: string;
+  readonly filters?: Filters;
+}> = ({ filters, tab }) => {
+  const navigation = useNavigation<Route>();
+  const steps = useSteps(() => undefined);
+  const state = (id: string, label: string, status: string) => ({
+    id,
+    label,
+    record: "workorders.order",
+    filters: { status: [status] },
+  });
+  const {
+    current,
+    filters: fixed,
+    frame,
+  } = useListTabs({
+    view: "work-orders",
+    title: "Üretim emirleri",
+    tab: tab ?? (filters === undefined ? undefined : "all"),
+    items: [
+      state("draft", "Taslak", "draft"),
+      state("released", "Serbest", "released"),
+      state("in-progress", "Üretimde", "in_progress"),
+      state("completed", "Tamamlandı", "completed"),
+      { id: "all", label: "Tümü", record: "workorders.order" },
+    ],
+  });
+  const open = (id: string): void =>
+    navigation.navigate({ view: "work-order", id });
+  return (
+    <RecordList
+      key={current}
+      frame={frame}
+      record="work_order"
+      label="Üretim emirleri"
+      fixed={fixed}
+      filters={filters}
+      columns={COLUMNS}
+      placeholder="Emir no ya da ürün"
+      empty={{
+        title: "Üretim emri yok.",
+        description: "Emri siparişten ya da buradan açın.",
+      }}
+      add={{
+        label: "Yeni üretim emri",
+        isWrite: true,
+        onClick: () => newWorkOrder(steps, open),
+      }}
+      onOpen={({ id }) => open(id)}
+    >
+      {() => steps.dialog}
+    </RecordList>
+  );
+};
+
+type Step = Operation & {
+  readonly seq: number;
+  readonly workcenter: string;
+  readonly workcenterName: string;
+  readonly setupMinutes: number;
+  readonly unitSeconds: number;
+  readonly handed: number;
+  readonly good: number;
+  readonly scrap: number;
+  readonly runMinutes: number;
+};
+type Posting = {
+  readonly id: string;
+  readonly kind: "issue" | "output";
+  readonly at: string;
+  readonly note: string;
+  readonly isReversed: boolean;
+  readonly reverseReason: string;
+  readonly lines: readonly {
+    readonly name: string;
+    readonly unit: string;
+    readonly quantity: number;
+    readonly lot: string | null;
+    readonly lotNo: string | null;
+  }[];
+};
+type Cost = {
+  readonly material: number;
+  readonly conversion: number;
+  readonly overhead: number;
+  readonly total: number;
+};
+type OrderCost = {
+  readonly actual: Cost;
+  readonly standard: Cost;
+  readonly difference: Cost;
+  readonly unit: number | null;
+  readonly good: number;
+};
+type LogLine = {
+  readonly id: string;
+  readonly operation: string;
+  readonly event: string;
+  readonly quantity: number | null;
+  readonly at: string;
+  readonly reason: string | null;
+  readonly justification: string;
+  readonly employee: string | null;
+  readonly reverseReason: string | null;
+  readonly isReversed: boolean;
+};
+type Detail = {
+  readonly materials: readonly Material[];
+  readonly operations: readonly Step[];
+  readonly log: readonly LogLine[];
+  readonly postings: readonly Posting[];
+  readonly received: number;
+  readonly history: readonly {
+    readonly at: string;
+    readonly status: string;
+    readonly reason: string;
+  }[];
+  readonly cost: OrderCost | null;
+};
+
+/** What a cost is made of, against what the recipe says. */
+const CostTable = ({ cost }: { readonly cost: OrderCost }): ReactElement => {
+  // What the recipe says is counted for sound goods: before the first there is nothing to compare.
+  const against = (amount: number): string =>
+    cost.good === 0 ? NONE : price(amount);
+  return (
+    <Lines<{ readonly id: keyof Cost; readonly label: string }>
+      title="Maliyet"
+      rows={[
+        { id: "material", label: "Malzeme" },
+        { id: "conversion", label: "İşçilik ve makine" },
+        { id: "overhead", label: "Genel gider" },
+        { id: "total", label: "Toplam" },
+      ]}
+      keyOf={({ id }) => id}
+      empty=""
+      columns={[
+        col("label", "Kalem", ({ label }) => label, FIXED),
+        col(
+          "standard",
+          "Standart",
+          ({ id }) => against(cost.standard[id]),
+          MONEY
+        ),
+        col("actual", "Gerçekleşen", ({ id }) => price(cost.actual[id]), MONEY),
+        col("difference", "Fark", ({ id }) => against(cost.difference[id]), {
+          ...MONEY,
+          ...FIXED,
+        }),
+      ]}
+      footer={
+        cost.unit === null
+          ? "Standart ve birim maliyet, sağlam ürün çıkınca görünür."
+          : `Birim maliyet ${price(cost.unit)} (KDV hariç)`
+      }
+    />
+  );
+};
+
+const MaterialsTable = ({
+  materials,
+}: {
+  readonly materials: readonly Material[];
+}): ReactElement => (
+  <Lines<Material>
+    title="Malzemeler"
+    rows={materials}
+    keyOf={({ material, operation, product }) =>
+      material ?? `${product}|${String(operation)}`
+    }
+    empty="Reçetede bileşen yok."
+    columns={[
+      col(
+        "name",
+        "Malzeme",
+        ({ name, product }) => <Link view="product" id={product} text={name} />,
+        FIXED
+      ),
+      col(
+        "operation",
+        "Operasyon",
+        ({ operation }) => operation ?? NONE,
+        NUMERIC
+      ),
+      col("required", "Gereken", (m) => quantity(m.required, m.unit), NUMERIC),
+      col("issued", "Çekilen", (m) => quantity(m.issued, m.unit), NUMERIC),
+      col("free", "Kullanılabilir", (m) => quantity(m.free, m.unit), NUMERIC),
+      col(
+        "missing",
+        "Durum",
+        ({ missing, unit }) => (
+          <Badge
+            {...(missing > 0
+              ? { label: `Eksik ${quantity(missing, unit)}`, tone: "warning" }
+              : { label: "Yeterli", tone: "success" })}
+          />
+        ),
+        FIXED
+      ),
+    ]}
+  />
+);
+
+type Fault = {
+  readonly equipment: string;
+  readonly name: string;
+  readonly state: "due" | "faulty";
+};
+
+/** Serbest bırak: is the material there, do the machines work, then the föy. */
+const ReleaseWizard = ({
+  detail: { materials },
+  onClose,
+  onReleased,
+  row,
+}: {
+  readonly row: Row;
+  readonly detail: Detail;
+  readonly onClose: () => void;
+  readonly onReleased: (isToPrint: boolean) => void;
+}): ReactElement => {
+  const { call, has } = useEngine();
+  const [reason, setReason] = useState("");
+  const [isToPrint, setToPrint] = useState(true);
+  const short = materials.filter(({ missing }) => missing > 0);
+  const stations = useLoad(async () => {
+    const recipe = await call<{
+      readonly operations: readonly { readonly workcenter: string }[] | null;
+    }>("bom.bom:get", row["recipe"]);
+    const workcenters = [
+      ...new Set((recipe.operations ?? []).map(({ workcenter }) => workcenter)),
+    ];
+    return !has("equipment") || workcenters.length === 0
+      ? []
+      : call<readonly Fault[]>("equipment.station.status", { workcenters });
+  }, [row.id]);
+  const release = async (): Promise<void> => {
+    await call("workorders.release", { order: row.id, reason });
+    toast.success(`${row["code"] as string} serbest bırakıldı.`);
+    onReleased(isToPrint);
+  };
+  return (
+    <Wizard
+      title={`Serbest bırak · ${row["code"] as string}`}
+      testId="release"
+      finishLabel="Serbest bırak"
+      isDirty={reason !== ""}
+      onCancel={onClose}
+      onFinish={release}
+      steps={[
+        {
+          id: "materials",
+          label: "Malzeme ve makineler",
+          validate: () =>
+            short.length > 0 && reason.trim() === ""
+              ? "Eksik malzemeyle bırakmak için gerekçe yazın."
+              : null,
+          render: () => (
+            <div className="mfg-cards">
+              {(stations.data ?? []).map(({ equipment, name, state }) => (
+                <Alert key={equipment} tone="warning">
+                  {state === "faulty"
+                    ? `${name} arızalı. Emri yine de serbest bırakabilirsiniz.`
+                    : `${name} için bakım zamanı geldi.`}
+                </Alert>
+              ))}
+              <MaterialsTable materials={materials} />
+              {short.length === 0 ? null : (
+                <Field label="Eksikle bırakma gerekçesi" isRequired>
+                  {(props) => (
+                    <Textarea
+                      {...props}
+                      value={reason}
+                      maxLength={1_000}
+                      onChange={(event) => setReason(event.target.value)}
+                    />
+                  )}
+                </Field>
+              )}
+            </div>
+          ),
+        },
+        {
+          id: "traveler",
+          label: "Üretim föyü",
+          render: () => (
+            <div className="mfg-cards">
+              <p>
+                Malzeme emre ayrılır, reçete ve operasyonlar bugünkü hâliyle
+                emre kopyalanır. Atölyede föydeki barkodlar okutulur.
+              </p>
+              <Checkbox
+                label="Serbest bırakınca föyü yazdır"
+                checked={isToPrint}
+                onChange={(event) => setToPrint(event.target.checked)}
+              />
+            </div>
+          ),
+        },
+      ]}
+    />
+  );
+};
+
+/** A work order: what it takes, where it runs, what it gave and what it cost. */
+const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
+  id,
+  tab,
+}) => {
+  const navigation = useNavigation<Route>();
+  const { call, has, print } = useEngine();
+  const drawingsOf = useDrawings();
+  const [isReleasing, setReleasing] = useState(false);
+  const load = useRecord("work_order", id, () =>
+    call<Detail>("workorders.detail", { order: id })
+  );
+  const steps = useSteps(load.reload);
+  const tabs = useTab(tab);
+  const back = {
+    label: "Üretim emirleri",
+    onClick: () => navigation.navigate({ view: "work-orders" }),
+  };
+  if (load.data === null)
+    return (
+      <RecordPage {...loadingRecord({ title: "Üretim emri", back, load })} />
+    );
+  const { detail, row } = load.data;
+  const { cost, history, log, materials, operations, postings, received } =
+    detail;
+  const code = row["code"] as string;
+  const status = row["status"] as string;
+  const unit = row["unit"];
+  const isOpen = ["completed", "in_progress", "released"].includes(status);
+  const order = { order: id };
+  const last = operations.at(-1);
+  const toReceive =
+    (last === undefined ? (row["planned_qty"] as number) : last.good) -
+    received;
+  const isToIssue = materials.some(({ issued, required }) => required > issued);
+  const isToMake = materials.some(
+    ({ isMade, missing }) => isMade && missing > 0
+  );
+
+  const printTraveler = async (): Promise<void> => {
+    const images = await drawingsOf(row["product"] as string);
+    await print({ output: OUTPUT.traveler, record: id, params: { images } });
+  };
+  const issue = (): void =>
+    steps.show(
+      <IssueDialog
+        order={id}
+        materials={materials}
+        onClose={steps.close}
+        onDone={() => {
+          steps.close();
+          load.reload();
+        }}
+      />
+    );
+  const receive = (): void =>
+    void call<Row>("catalog.product:get", row["product"]).then((product) =>
+      steps.form({
+        channel: "workorders.receiveOutput",
+        title: "Mamul gir",
+        submitLabel: "Mamulü gir",
+        done: "Mamul depoya girdi.",
+        fields: {
+          quantity: {
+            kind: "number",
+            label: `Miktar (${unit as string})`,
+            scale: "qty4",
+            required: true,
+            min: 1,
+          },
+          ...(product["lot_tracked"] === true && row["lot_no"] === null
+            ? {
+                lotNo: {
+                  kind: "text",
+                  label: "Lot no",
+                  maxLength: 60,
+                  help: "Boş bırakılırsa program verir.",
+                } as const,
+                ...(product["expiry_kind"] === "none"
+                  ? {}
+                  : {
+                      expiresOn: {
+                        kind: "date",
+                        label:
+                          product["expiry_kind"] === "use_by"
+                            ? "Son tüketim tarihi"
+                            : "Tavsiye edilen tüketim tarihi",
+                        required: true,
+                      } as const,
+                    }),
+              }
+            : {}),
+          warehouse: {
+            kind: "ref",
+            label: "Depo",
+            record: "warehouse",
+            display: "name",
+            table: "stock_warehouse",
+            help: "Boş bırakılırsa ürünün deposu kullanılır.",
+          },
+          note: { kind: "text", label: "Not", maxLength: 1_000 },
+        },
+        initial: {
+          quantity: toReceive > 0 ? toReceive : null,
+          warehouse: row["warehouse"],
+        },
+        input: ({ lotNo, note, ...values }) => ({
+          ...order,
+          ...values,
+          lotNo: lotNo ?? "",
+          note: note ?? "",
+        }),
+        then: ({ lotNo }: { readonly lotNo: string | null }) => {
+          if (lotNo !== null) toast.info(`Lot: ${lotNo}`);
+          load.reload();
+        },
+      })
+    );
+  const close = (): void =>
+    void steps.go({
+      channel: "workorders.close",
+      input: order,
+      done: `${code} kapatıldı.`,
+    });
+  const nextStep =
+    status === "draft"
+      ? { label: "Serbest bırak", onClick: () => setReleasing(true) }
+      : !isOpen
+        ? undefined
+        : toReceive > 0 && last !== undefined
+          ? { label: "Mamul gir", onClick: receive }
+          : isToIssue
+            ? { label: "Malzeme çek", onClick: issue }
+            : received > 0 && toReceive <= 0
+              ? { label: "Kapat", onClick: close }
+              : last === undefined
+                ? { label: "Mamul gir", onClick: receive }
+                : undefined;
+
+  if (isReleasing)
+    return (
+      <ReleaseWizard
+        row={row}
+        detail={detail}
+        onClose={() => setReleasing(false)}
+        onReleased={(isToPrint) => {
+          setReleasing(false);
+          load.reload();
+          if (isToPrint) void printTraveler();
+        }}
+      />
+    );
+  return (
+    <>
+      <RecordPage
+        testId="work-order"
+        title={`${code} · ${row["product_name"] as string}`}
+        reference={code}
+        status={statusOf("work_order", WORK_ORDER_STATUS_OPTIONS, status)}
+        meta={[
+          quantity(row["planned_qty"] as number, unit),
+          `Sağlam ${quantity(row["good_qty"] as number, unit)}`,
+          ...(row["is_late"] === true ? ["Termini geçti"] : []),
+          ...(row["is_short"] === true ? ["Eksik malzeme"] : []),
+        ].join(" · ")}
+        back={back}
+        {...(nextStep === undefined
+          ? {}
+          : { nextStep: { ...nextStep, isWrite: true } })}
+        actions={[
+          ...(status === "draft"
+            ? []
+            : [
+                act("traveler", "Föyü yazdır", () => void printTraveler(), {
+                  isWrite: false,
+                }),
+                act(
+                  "pick-list",
+                  "Çekme listesini yazdır",
+                  () => void print({ output: OUTPUT.pickList, record: id }),
+                  { isWrite: false }
+                ),
+              ]),
+          ...(status === "closed" || status === "cancelled"
+            ? []
+            : [
+                act("edit", "Düzenle", () =>
+                  steps.record({
+                    record: "work_order",
+                    title: "Üretim emrini düzenle",
+                    size: "standard",
+                    row,
+                  })
+                ),
+              ]),
+          ...(isToMake
+            ? [
+                act(
+                  "missing",
+                  "Eksik yarı mamule emir aç",
+                  () =>
+                    void steps.go({
+                      channel: "workorders.createMissing",
+                      input: order,
+                      done: "Eksik yarı mamul emirleri açıldı.",
+                      canUndo: true,
+                    })
+                ),
+              ]
+            : []),
+          ...(isOpen
+            ? [
+                act("issue", "Malzeme çek", issue),
+                act("receive", "Mamul gir", receive),
+                act("close", "Kapat", close),
+              ]
+            : []),
+          ...(status === "released"
+            ? [
+                act(
+                  "withdraw",
+                  "Taslağa al",
+                  () =>
+                    void steps.go({
+                      channel: "workorders.withdraw",
+                      input: order,
+                      done: `${code} taslağa alındı.`,
+                    })
+                ),
+              ]
+            : []),
+          ...(status === "closed"
+            ? [
+                act("reopen", "Yeniden aç", () =>
+                  steps.because({
+                    channel: "workorders.reopen",
+                    title: "Emri yeniden aç",
+                    submitLabel: "Yeniden aç",
+                    done: `${code} yeniden açıldı.`,
+                    input: (reason) => ({ ...order, reason }),
+                  })
+                ),
+              ]
+            : []),
+          ...(status === "draft"
+            ? [
+                act(
+                  "remove",
+                  "Sil",
+                  () =>
+                    void steps.go({
+                      channel: "workorders.order:remove",
+                      input: { id, version: row.version },
+                      done: `${code} silindi.`,
+                      canUndo: true,
+                      then: back.onClick,
+                    }),
+                  { isDanger: true }
+                ),
+              ]
+            : []),
+          ...(isOpen
+            ? [
+                act(
+                  "cancel",
+                  "İptal et",
+                  () =>
+                    steps.because({
+                      channel: "workorders.cancel",
+                      title: "Emri iptal et",
+                      submitLabel: "İptal et",
+                      done: `${code} iptal edildi.`,
+                      input: (reason) => ({ ...order, reason }),
+                    }),
+                  { isDanger: true }
+                ),
+              ]
+            : []),
+        ]}
+        {...tabs}
+        tabs={[
+          {
+            id: "summary",
+            label: "Özet",
+            content: (
+              <Facts
+                record="work_order"
+                row={row}
+                fields={[
+                  "code",
+                  "product_name",
+                  "planned_qty",
+                  "good_qty",
+                  "scrap_qty",
+                  "due_on",
+                  "priority",
+                  "order_number",
+                  "revision",
+                  "lot_no",
+                  "release_note",
+                  "note",
+                ]}
+                links={{
+                  product_name: () =>
+                    navigation.navigate({
+                      view: "product",
+                      id: row["product"] as string,
+                    }),
+                  order_number: () =>
+                    navigation.navigate({
+                      view: "order",
+                      id: row["customer_order"] as string,
+                    }),
+                  lot_no: () =>
+                    navigation.navigate({
+                      view: "lot",
+                      id: row["lot"] as string,
+                    }),
+                }}
+              />
+            ),
+          },
+          {
+            id: "materials",
+            label: "Malzemeler",
+            count: materials.length,
+            frame: "cards",
+            content: (
+              <>
+                <MaterialsTable materials={materials} />
+                {postings.length === 0 ? null : (
+                  <Lines<Posting>
+                    title="Malzeme ve mamul kayıtları"
+                    rows={postings}
+                    keyOf={(posting) => posting.id}
+                    empty=""
+                    columns={[
+                      col("at", "Zaman", ({ at }) => instant(at), FIXED),
+                      col("kind", "Kayıt", ({ isReversed, kind }) => (
+                        <Badges
+                          of={[
+                            {
+                              label: labelOf(POSTING_KIND_OPTIONS, kind),
+                              tone: kind === "issue" ? "info" : "success",
+                            },
+                            isReversed && {
+                              label: "Geri alındı",
+                              tone: "neutral",
+                            },
+                          ]}
+                        />
+                      )),
+                      col("lines", "Ürünler", ({ lines }) =>
+                        lines
+                          .map((line) =>
+                            [
+                              line.name,
+                              line.lotNo,
+                              quantity(line.quantity, line.unit),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
+                          )
+                          .join(", ")
+                      ),
+                      col(
+                        "note",
+                        "Not",
+                        ({ note, reverseReason }) =>
+                          [note, reverseReason].filter(Boolean).join(" · ") ||
+                          NONE
+                      ),
+                      actions(({ id: posting, isReversed, kind }) =>
+                        isReversed || !isOpen ? null : (
+                          <RowButton
+                            onClick={() =>
+                              steps.because({
+                                channel: "workorders.posting.reverse",
+                                title: `${labelOf(POSTING_KIND_OPTIONS, kind)} kaydını geri al`,
+                                submitLabel: "Kaydı geri al",
+                                done: "Kayıt geri alındı.",
+                                input: (reason) => ({ posting, reason }),
+                              })
+                            }
+                          >
+                            Kaydı geri al
+                          </RowButton>
+                        )
+                      ),
+                    ]}
+                  />
+                )}
+              </>
+            ),
+          },
+          {
+            id: "operations",
+            label: "Operasyonlar",
+            count: operations.length,
+            frame: "cards",
+            content: (
+              <>
+                <Lines<Step>
+                  title="Operasyonlar"
+                  rows={operations}
+                  keyOf={(step) => step.id}
+                  empty={
+                    status === "draft"
+                      ? "Operasyonlar emir serbest bırakılınca reçeteden gelir."
+                      : "Reçetede operasyon yok; mamul doğrudan girilir."
+                  }
+                  columns={[
+                    col("seq", "Sıra", ({ seq }) => seq, NUMERIC),
+                    col("name", "Operasyon", ({ name }) => name, FIXED),
+                    col(
+                      "station",
+                      "İstasyon",
+                      ({ workcenterName }) => workcenterName
+                    ),
+                    col(
+                      "handed",
+                      "Gelen",
+                      ({ handed }) => quantity(handed, unit),
+                      NUMERIC
+                    ),
+                    col(
+                      "good",
+                      "Sağlam",
+                      ({ good }) => quantity(good, unit),
+                      NUMERIC
+                    ),
+                    col(
+                      "scrap",
+                      "Fire",
+                      ({ scrap }) => quantity(scrap, unit),
+                      NUMERIC
+                    ),
+                    col(
+                      "time",
+                      "Çalışma (dk)",
+                      ({ runMinutes }) => formatNumber(runMinutes),
+                      NUMERIC
+                    ),
+                    col("status", "Durum", (step) => (
+                      <Badge
+                        {...operationState(
+                          step,
+                          statusOf(
+                            "operation",
+                            OPERATION_STATUS_OPTIONS,
+                            step.status
+                          )
+                        )}
+                      />
+                    )),
+                    actions((step) =>
+                      isOpen ? (
+                        <OperationButtons
+                          operation={step}
+                          quantity={
+                            step.handed - step.good - step.scrap || null
+                          }
+                          steps={steps}
+                        />
+                      ) : null
+                    ),
+                  ]}
+                />
+                {log.length === 0 ? null : (
+                  <Lines<LogLine>
+                    title="Üretim kayıtları"
+                    rows={log}
+                    keyOf={(line) => line.id}
+                    empty=""
+                    columns={[
+                      col("at", "Zaman", ({ at }) => instant(at), FIXED),
+                      col(
+                        "operation",
+                        "Operasyon",
+                        ({ operation }) => operation
+                      ),
+                      col("event", "Kayıt", ({ event, isReversed }) =>
+                        isReversed ? (
+                          <Badge
+                            label={`${labelOf(OPERATION_EVENT_OPTIONS, event)} · geri alındı`}
+                            tone="neutral"
+                          />
+                        ) : (
+                          labelOf(OPERATION_EVENT_OPTIONS, event)
+                        )
+                      ),
+                      col(
+                        "quantity",
+                        "Adet",
+                        (line) =>
+                          line.quantity === null
+                            ? NONE
+                            : quantity(line.quantity, unit),
+                        NUMERIC
+                      ),
+                      col(
+                        "reason",
+                        "Neden",
+                        ({ justification, reason, reverseReason }) =>
+                          [reason, justification, reverseReason]
+                            .filter(Boolean)
+                            .join(" · ") || NONE
+                      ),
+                      col(
+                        "employee",
+                        "Çalışan",
+                        ({ employee }) => employee ?? NONE
+                      ),
+                      actions(({ id: event, isReversed }) =>
+                        isReversed || !isOpen ? null : (
+                          <RowButton
+                            onClick={() =>
+                              steps.because({
+                                channel: "shopfloor.event.reverse",
+                                title: "Üretim kaydını geri al",
+                                submitLabel: "Kaydı geri al",
+                                done: "Üretim kaydı geri alındı.",
+                                input: (reason) => ({ event, reason }),
+                              })
+                            }
+                          >
+                            Kaydı geri al
+                          </RowButton>
+                        )
+                      ),
+                    ]}
+                  />
+                )}
+              </>
+            ),
+          },
+          {
+            id: "lots",
+            label: "Lotlar",
+            frame: "cards",
+            content: (
+              <Lines<{
+                readonly key: string;
+                readonly side: string;
+                readonly lot: string;
+                readonly lotNo: string;
+                readonly name: string;
+                readonly quantity: string;
+              }>
+                title="Lotlar"
+                rows={postings
+                  .filter(({ isReversed }) => !isReversed)
+                  .flatMap(({ id: posting, kind, lines }) =>
+                    lines.flatMap(({ lot, lotNo, name, ...line }, index) =>
+                      lot === null
+                        ? []
+                        : [
+                            {
+                              key: `${posting}-${String(index)}`,
+                              side: labelOf(POSTING_KIND_OPTIONS, kind),
+                              lot,
+                              lotNo: lotNo as string,
+                              name,
+                              quantity: quantity(line.quantity, line.unit),
+                            },
+                          ]
+                    )
+                  )}
+                keyOf={({ key }) => key}
+                empty="Bu emirde henüz lot yok."
+                onOpen={({ lot }) =>
+                  navigation.navigate({ view: "lot", id: lot })
+                }
+                columns={[
+                  col("lot", "Lot", ({ lotNo }) => lotNo, FIXED),
+                  col("name", "Ürün", ({ name }) => name),
+                  col("side", "Kayıt", ({ side }) => side),
+                  col("quantity", "Miktar", (line) => line.quantity, NUMERIC),
+                ]}
+              />
+            ),
+          },
+          ...(has("quality")
+            ? [
+                {
+                  id: "quality",
+                  label: "Kalite",
+                  frame: "cards" as const,
+                  content: (
+                    <>
+                      <Related
+                        record="inspection"
+                        title="Kontroller"
+                        filters={{ order: [id] }}
+                        columns={[
+                          "code",
+                          "plan_name",
+                          "stage",
+                          "lot_no",
+                          "opened_at",
+                          "result",
+                        ]}
+                        empty="Bu emirde kontrol yok."
+                      />
+                      <Related
+                        record="nonconformity"
+                        title="Uygunsuzluklar"
+                        filters={{ order: [id] }}
+                        columns={[
+                          "code",
+                          "opened_at",
+                          "quantity",
+                          "decision",
+                          "status",
+                        ]}
+                        empty="Bu emirde uygunsuzluk yok."
+                      />
+                    </>
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: "cost",
+            label: "Maliyet",
+            frame: "cards",
+            content:
+              cost === null ? (
+                <Alert tone="info">
+                  Maliyet, emir serbest bırakılınca hesaplanır.
+                </Alert>
+              ) : (
+                <CostTable cost={cost} />
+              ),
+          },
+          {
+            id: "history",
+            label: "Geçmiş",
+            frame: "cards",
+            content: (
+              <Lines<Detail["history"][number]>
+                title="Geçmiş"
+                rows={history}
+                keyOf={({ at, status: to }) => `${at}${to}`}
+                empty="Emir henüz taslak."
+                columns={[
+                  col("at", "Zaman", ({ at }) => instant(at), FIXED),
+                  col("status", "Durum", ({ status: to }) => (
+                    <Badge
+                      {...statusOf("work_order", WORK_ORDER_STATUS_OPTIONS, to)}
+                    />
+                  )),
+                  col("reason", "Neden", ({ reason }) => reason || NONE),
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
+      {steps.dialog}
+    </>
+  );
+};
+
+export type { Cost };
+export { CostTable, newWorkOrder, WorkOrderPage, WorkOrdersPage };

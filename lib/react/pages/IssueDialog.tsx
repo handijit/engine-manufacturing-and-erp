@@ -1,0 +1,214 @@
+import {
+  sayError,
+  useEngine,
+  useLoad,
+} from "@handijitcom/app-kit/program-react";
+import { PatternState, WriteFormDialog } from "@handijitcom/app-kit/react";
+import { Field, Input, toast } from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import { sayWarnings } from "../kit";
+import { ScanBox } from "../scan";
+import { shareOut } from "../share-out";
+import { standsOf, StandsTable } from "../shelves";
+import type { Stand } from "../shelves";
+
+/** A material of an order as `workorders.detail` answers it. */
+type Material = {
+  readonly material: string | null;
+  readonly product: string;
+  readonly code: string;
+  readonly name: string;
+  readonly unit: string;
+  readonly isLotTracked: boolean;
+  readonly isMade: boolean;
+  readonly operation: number | null;
+  readonly required: number;
+  readonly issued: number;
+  readonly free: number;
+  readonly missing: number;
+};
+type Found = Material & {
+  readonly lot: string | null;
+  readonly lotNo: string | null;
+  readonly expiresOn: string | null;
+  readonly lotQuantity: number | null;
+};
+
+/**
+ * Malzeme çek: what the order still takes, offered from the lots of the nearest date; a lot that is
+ * read takes the place of the offer.
+ */
+const IssueDialog = ({
+  materials,
+  onClose,
+  onDone,
+  order,
+}: {
+  readonly order: string;
+  readonly materials: readonly Material[];
+  readonly onClose: () => void;
+  readonly onDone: () => void;
+}): ReactElement => {
+  const { call } = useEngine();
+  const [typed, setTyped] = useState<Readonly<Record<string, number>>>({});
+  const [read, setRead] = useState<readonly Stand[]>([]);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, setSaving] = useState(false);
+  const waiting = materials.filter(({ issued, required }) => required > issued);
+  const load = useLoad(
+    () =>
+      standsOf(
+        call,
+        waiting.map(
+          ({ free, isLotTracked, issued, material, required, ...of }) => ({
+            ...of,
+            of: material as string,
+            there: free,
+            // Goods without a lot may go below what is recorded; the engine says so.
+            most: isLotTracked ? 0 : required - issued,
+          })
+        )
+      ),
+    [order]
+  );
+  const stands = [
+    ...(load.data ?? []),
+    ...read.filter(({ key }) => !load.data?.some((stand) => stand.key === key)),
+  ];
+  const shares = shareOut(stands, {
+    wanted: waiting.map(({ issued, material, required }) => ({
+      of: material as string,
+      quantity: required - issued,
+    })),
+    boxed: [],
+    typed,
+  });
+  const chosen = stands.filter(({ key }) => (shares[key] ?? 0) > 0);
+
+  const take = async (code: string): Promise<string> => {
+    const found = await call<Found>("workorders.issue.find", { order, code });
+    const of = found.material as string;
+    const key = found.lot === null ? of : `${of}|${found.lot}`;
+    const left = Math.max(0, found.required - found.issued);
+    const there = found.lotQuantity ?? found.free;
+    setRead((before) => [
+      ...before.filter((stand) => stand.key !== key),
+      {
+        key,
+        of,
+        most: there,
+        product: found.product,
+        lot: found.lot,
+        lotNo: found.lotNo,
+        name: found.name,
+        unit: found.unit,
+        there,
+        expiresOn: found.expiresOn,
+      },
+    ]);
+    // The lot in the hand is used, not the one the program offered.
+    setTyped((before) => {
+      const isBeside = (each: string): boolean =>
+        each !== key && (each === of || each.startsWith(`${of}|`));
+      const beside = Object.fromEntries([
+        ...(load.data ?? [])
+          .filter((stand) => isBeside(stand.key))
+          .map((stand) => [stand.key, 0] as const),
+        ...Object.entries(before).filter(([each]) => isBeside(each)),
+      ]) as Readonly<Record<string, number>>;
+      const already = Object.values(beside).reduce(
+        (sum, each) => sum + each,
+        0
+      );
+      const share = Math.max(0, left - already);
+      return {
+        ...before,
+        ...beside,
+        [key]: found.lot === null ? share : Math.min(there, share),
+      };
+    });
+    return `${found.lotNo ?? found.code} · ${found.name} eklendi.`;
+  };
+  const submit = async (): Promise<void> => {
+    setError(null);
+    if (chosen.length === 0) {
+      setError("Çekilecek malzemeyi seçin.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { warnings } = await call<{ readonly warnings: readonly string[] }>(
+        "workorders.issue",
+        {
+          order,
+          reason,
+          lines: chosen.map(({ key, lot, of }) => ({
+            material: of,
+            lot,
+            quantity: shares[key],
+          })),
+        }
+      );
+      toast.success("Malzeme çekildi.");
+      sayWarnings(warnings);
+      onDone();
+    } catch (failure) {
+      setError(sayError(failure));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <WriteFormDialog
+      isOpen
+      title="Malzeme çek"
+      submitLabel="Malzemeyi çek"
+      size="document"
+      isSubmitting={isSaving}
+      error={error}
+      isDirty={Object.keys(typed).length > 0}
+      onClose={onClose}
+      onSubmit={submit}
+      testId="issue"
+    >
+      <div className="mfg-cards">
+        <ScanBox label="Lot ya da malzeme okutun" onCode={take} />
+        <PatternState
+          isLoading={load.isLoading && load.data === null}
+          error={load.error}
+          onRetry={load.reload}
+        >
+          <StandsTable
+            title="Çekilecek malzeme"
+            label="Çekilecek"
+            stands={stands}
+            shares={shares}
+            empty="Emrin beklediği malzemenin serbest stoğu yok."
+            onType={(key, value) =>
+              setTyped((before) => ({ ...before, [key]: value }))
+            }
+          />
+        </PatternState>
+        <Field
+          label="Tarihi geçen lotun gerekçesi"
+          hint="Yalnız tavsiye edilen tüketim tarihi geçmiş lot çekilirken gerekir."
+        >
+          {(props) => (
+            <Input
+              {...props}
+              value={reason}
+              maxLength={300}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          )}
+        </Field>
+      </div>
+    </WriteFormDialog>
+  );
+};
+
+export type { Material };
+export { IssueDialog };

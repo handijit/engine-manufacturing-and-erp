@@ -182,7 +182,7 @@ const qualityModule = (
   const inspections = tableView(data, {
     table: MFG_TABLE.inspection,
     select: `t.code, k.name AS plan_name, k.product_id AS product, p.name AS product_name, t.lot_id AS lot,
-      l.lot_no, k.stage, COALESCE(d.number, w.code, ow.code || ' · ' || o.name, n.code) AS paper,
+      l.lot_no, k.stage, COALESCE(d.number, w.code, ow.code || ' · ' || o.name, n.code) AS paper, COALESCE(w.id, ow.id) AS "order",
       t.opened_at, t.completed_at, t.result, NULLIF(t.note, '') AS note,
       (SELECT c.name FROM employee_staff e JOIN party_contact c ON c.id = e.contact_id
         WHERE e.id = t.inspector_id) AS inspector_name`,
@@ -200,7 +200,13 @@ const qualityModule = (
       product_name: "p.name_sort",
       opened_at: "t.opened_at",
     },
-    filters: { result: "t.result", stage: "k.stage", product: "k.product_id" },
+    filters: {
+      result: "t.result",
+      stage: "k.stage",
+      product: "k.product_id",
+      lot: "t.lot_id",
+      order: "COALESCE(w.id, ow.id)",
+    },
   });
 
   // --- Uygunsuzluk ------------------------------------------------------------------------
@@ -212,7 +218,7 @@ const qualityModule = (
     table: MFG_TABLE.nonconformity,
     select: `t.code, t.origin, t.product_id AS product, p.name AS product_name, t.lot_id AS lot, l.lot_no,
       t.qty AS quantity, u.symbol AS unit, a.contact_id AS contact, c.name AS contact_name, t.description,
-      w.code AS work_order, i.code AS inspection, t.opened_at, t.decision, NULLIF(t.decision_note, '') AS decision_note,
+      w.code AS work_order, t.work_order_id AS "order", i.code AS inspection, t.opened_at, t.decision, NULLIF(t.decision_note, '') AS decision_note,
       t.decided_at, d.number AS paper, t.status`,
     joins: `JOIN product_product p ON p.id = t.product_id JOIN product_unit u ON u.id = p.base_unit_id
       LEFT JOIN stock_lot l ON l.id = t.lot_id LEFT JOIN mfg_work_order w ON w.id = t.work_order_id
@@ -231,6 +237,8 @@ const qualityModule = (
       status: "t.status",
       origin: "t.origin",
       product: "t.product_id",
+      lot: "t.lot_id",
+      order: "t.work_order_id",
     },
     write: ({ previous, value }) => {
       if (previous !== null && previous["status"] !== "open")
@@ -375,8 +383,8 @@ const qualityModule = (
     `(t.status = 'open' AND t.due_on < '${clock.today()}')`;
   const actions = tableRecord(data, {
     table: MFG_TABLE.corrective_action,
-    select:
-      () => `t.code, t.subject, t.nonconformity_id AS nonconformity, NULLIF(t.cause, '') AS cause,
+    select: () => `t.code, t.subject, t.nonconformity_id AS nonconformity,
+      (SELECT n.code FROM mfg_nonconformity n WHERE n.id = t.nonconformity_id) AS nonconformity_code, NULLIF(t.cause, '') AS cause,
       NULLIF(t.action, '') AS action, t.owner_id AS owner, c.name AS owner_name, t.due_on, t.done_on,
       t.checked_on, NULLIF(t.check_note, '') AS check_note, t.status, ${isLate()} AS is_late`,
     joins:

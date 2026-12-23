@@ -3,6 +3,7 @@ import {
   LABEL_SIZES,
   labelOf,
   LOT,
+  LOT_LIST_STATE_OPTIONS,
   LOT_STATES,
   MOVEMENT_KIND_OPTIONS,
   RECEIPT,
@@ -42,6 +43,7 @@ import { why } from "../order-form";
 import { PAPER_SOURCE, PAPER_SQL, paperView } from "../papers";
 import type { Papers, PaperType } from "../papers";
 import type { Quality } from "../quality";
+import { hit } from "../world";
 import type { MfgWorld } from "../world";
 
 const COUNT_SOURCE = "mfg.count";
@@ -71,7 +73,8 @@ const stockModule = (
   { labels, leavings, lots, papers, quality }: StockParts
 ): OperationTable => {
   const { clock, data, documents, headOf, headsOf, homeOf, nextCode } = world;
-  const { operations, product, read, record, settings, stock } = world;
+  const { operations, product, read, record, registry, settings, stock } =
+    world;
 
   // --- Depo -------------------------------------------------------------------------------
   const rowOf = (
@@ -127,15 +130,21 @@ const stockModule = (
   // --- Lot --------------------------------------------------------------------------------
   const isExpired = (): string =>
     `(t.expires_on < '${clock.today()}' AND ${LOT_QUANTITY} <> 0)`;
+  /** Who brought a lot, or which work order made it: one of theirs. */
+  const bringer = (
+    what: string
+  ): string => `(SELECT ${what} FROM stock_movement m JOIN commercialdocument_document d ON d.id = m.source_id
+        JOIN party_account a ON a.id = d.account_id JOIN party_contact c ON c.id = a.contact_id
+        WHERE m.lot_id = t.id AND m.kind = 'receipt' LIMIT 1)`;
+  const maker = (what: string): string =>
+    `(SELECT ${what} FROM mfg_work_order o WHERE o.output_lot_id = t.id LIMIT 1)`;
   const lotView = tableView(data, {
     table: STOCK_TABLES.lot,
     select:
       () => `t.lot_no, t.product_id AS product, p.name AS product_name, ${LOT_QUANTITY} AS quantity,
       u.symbol AS unit, ${LOT_STATE} AS state, substr(t.first_in, 1, 10) AS came_on, t.produced_on, t.expires_on,
-      (SELECT c.name FROM stock_movement m JOIN commercialdocument_document d ON d.id = m.source_id
-        JOIN party_account a ON a.id = d.account_id JOIN party_contact c ON c.id = a.contact_id
-        WHERE m.lot_id = t.id AND m.kind = 'receipt' LIMIT 1) AS supplier_name,
-      (SELECT o.code FROM mfg_work_order o WHERE o.output_lot_id = t.id LIMIT 1) AS work_order,
+      ${bringer("c.id")} AS supplier, ${bringer("c.name")} AS supplier_name,
+      ${maker("o.id")} AS "order", ${maker("o.code")} AS work_order,
       ${isExpired()} AS is_expired`,
     joins:
       "JOIN product_product p ON p.id = t.product_id JOIN product_unit u ON u.id = p.base_unit_id",
@@ -157,11 +166,33 @@ const stockModule = (
     },
   });
 
+  registry.sources.push({
+    module: "stock",
+    find: (search, limit) =>
+      lotView
+        .list({
+          search,
+          filters: {},
+          sort: { field: "came_on", direction: "desc" },
+          offset: 0,
+          limit,
+        })
+        .rows.map(({ id, lot_no: number, product_name: name, state }) =>
+          hit(
+            "lot",
+            id,
+            number as string,
+            `${name as string} · ${labelOf(LOT_LIST_STATE_OPTIONS, state as string)}`
+          )
+        ),
+  });
+
   // --- Mal kabul ve iade ------------------------------------------------------------------
   const statusSql = `CASE WHEN ${PAPER_SQL.isCancelled} THEN 'cancelled' ELSE 'posted' END`;
   const receipts = paperView(world, {
     type: "purchase_dispatch",
-    select: `t.external_ref AS dispatch_no, ${PAPER_SQL.orderNumber} AS order_number`,
+    select: "t.external_ref AS dispatch_no",
+    isOfOrder: true,
     status: statusSql,
   });
   const returns = paperView(world, {

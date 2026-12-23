@@ -7,6 +7,11 @@ import type { ChannelAccess } from "@handijitcom/engine-kit";
 
 import { RECORDS, SERVICE_RECORDS } from "./records";
 
+/** The channel of the drawings and papers (`domain-attachment`'s extension in main). */
+const ATTACHMENTS_CHANNEL = "attachments:call";
+/** Their records: main's attachment service asks for them, never a page. */
+const ATTACHMENT_RECORDS_CHANNEL = "attachment-records";
+
 /** The outputs main asks the data process for, never a page. */
 const MFG_OUTPUT_CHANNELS = Object.freeze([
   "outputs.render",
@@ -19,6 +24,7 @@ const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
   "bom.bom.newRevision": "write",
   "bom.bom.activate": "write",
   "bom.explode": "read",
+  "shell.scan.route": "read",
   "core.undo.peek": "read",
   "core.undo": "write",
   "workorders.detail": "read",
@@ -114,7 +120,17 @@ const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
 const MFG_CHANNELS = engineChannels({
   records: [...RECORDS, ...SERVICE_RECORDS],
   operations: { ...ENGINE_KIT_OPERATIONS, ...MFG_OPERATIONS },
-  internal: [...ENGINE_KIT_INTERNAL_CHANNELS, ...MFG_OUTPUT_CHANNELS],
+  internal: [
+    ...ENGINE_KIT_INTERNAL_CHANNELS,
+    ...MFG_OUTPUT_CHANNELS,
+    ATTACHMENT_RECORDS_CHANNEL,
+  ],
 });
 
-export { MFG_CHANNELS, MFG_OPERATIONS, MFG_OUTPUT_CHANNELS };
+export {
+  ATTACHMENT_RECORDS_CHANNEL,
+  ATTACHMENTS_CHANNEL,
+  MFG_CHANNELS,
+  MFG_OPERATIONS,
+  MFG_OUTPUT_CHANNELS,
+};

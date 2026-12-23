@@ -19,10 +19,18 @@ const firm = (label: string) =>
     },
     contact_name: { kind: "text", label: `${label} adı`, readOnly: true },
   }) as const;
-const PAPER_FIELDS = {
-  number: { kind: "code", label: "No", readOnly: true, search: true },
-  date: { kind: "date", label: "Tarih", required: true },
-  note: { kind: "text", label: "Not", multiline: true, maxLength: 1_000 },
+const NUMBER = {
+  kind: "code",
+  label: "No",
+  readOnly: true,
+  search: true,
+} as const;
+const DATE = { kind: "date", label: "Tarih", required: true } as const;
+const NOTE = {
+  kind: "text",
+  label: "Not",
+  multiline: true,
+  maxLength: 1_000,
 } as const;
 const PRODUCT_COLUMN = {
   kind: "ref",
@@ -62,8 +70,9 @@ const CUSTOMER_ORDER = defineRecord({
   channel: "orders.order",
   terms: { one: "customerOrder", many: "customerOrder.plural" },
   fields: {
-    ...PAPER_FIELDS,
+    number: NUMBER,
     ...firm("Müşteri"),
+    date: DATE,
     due_on: { kind: "date", label: "Termin", required: true },
     customer_ref: {
       kind: "text",
@@ -89,6 +98,7 @@ const CUSTOMER_ORDER = defineRecord({
         },
       },
     },
+    note: NOTE,
     line_count: LINE_COUNT,
     total: {
       kind: "number",
@@ -160,8 +170,9 @@ const PURCHASE_ORDER = defineRecord({
   channel: "purchasing.order",
   terms: { one: "purchaseOrder", many: "purchaseOrder.plural" },
   fields: {
-    ...PAPER_FIELDS,
+    number: NUMBER,
     ...firm("Tedarikçi"),
+    date: DATE,
     due_on: { kind: "date", label: "Beklenen tarih" },
     lines: {
       kind: "rows",
@@ -174,6 +185,7 @@ const PURCHASE_ORDER = defineRecord({
         unit_price: PRICE_COLUMN,
       },
     },
+    note: NOTE,
     line_count: LINE_COUNT,
     total: {
       kind: "number",
@@ -225,9 +237,18 @@ const SHIPMENT = defineRecord({
   channel: "orders.shipment",
   terms: { one: "shipment", many: "shipment.plural" },
   fields: {
-    ...PAPER_FIELDS,
+    number: NUMBER,
     ...firm("Müşteri"),
+    date: DATE,
     order_number: { kind: "text", label: "Sipariş", readOnly: true },
+    order: {
+      kind: "ref",
+      label: "Sipariş",
+      record: "customer_order",
+      display: "number",
+      table: "commercialdocument_document",
+      readOnly: true,
+    },
     dispatch_no: {
       kind: "text",
       label: "İrsaliye no",
@@ -236,6 +257,7 @@ const SHIPMENT = defineRecord({
     },
     plate: { kind: "text", label: "Araç plakası", readOnly: true },
     driver: { kind: "text", label: "Şoför", readOnly: true },
+    note: NOTE,
     line_count: LINE_COUNT,
     package_count: { kind: "integer", label: "Koli", readOnly: true },
     status: {
@@ -260,6 +282,7 @@ const SHIPMENT = defineRecord({
     filters: [
       { id: "status", label: "Durum", field: "status", kind: "choice" },
       { id: "contact", label: "Müşteri", field: "contact", kind: "ref" },
+      { id: "order", label: "Sipariş", field: "order", kind: "ref" },
       { id: "date", label: "Tarih", field: "date", kind: "date-range" },
     ],
   },
@@ -283,15 +306,25 @@ const RECEIPT = defineRecord({
   channel: "stock.receipt",
   terms: { one: "receipt", many: "receipt.plural" },
   fields: {
-    ...PAPER_FIELDS,
+    number: NUMBER,
     ...firm("Tedarikçi"),
+    date: DATE,
     order_number: { kind: "text", label: "Alış siparişi", readOnly: true },
+    order: {
+      kind: "ref",
+      label: "Alış siparişi",
+      record: "purchase_order",
+      display: "number",
+      table: "commercialdocument_document",
+      readOnly: true,
+    },
     dispatch_no: {
       kind: "text",
       label: "Tedarikçinin irsaliye no'su",
       readOnly: true,
       search: true,
     },
+    note: NOTE,
     line_count: LINE_COUNT,
     status: {
       kind: "choice",
@@ -315,6 +348,7 @@ const RECEIPT = defineRecord({
     filters: [
       { id: "status", label: "Durum", field: "status", kind: "choice" },
       { id: "contact", label: "Tedarikçi", field: "contact", kind: "ref" },
+      { id: "order", label: "Alış siparişi", field: "order", kind: "ref" },
       { id: "date", label: "Tarih", field: "date", kind: "date-range" },
     ],
   },
@@ -338,14 +372,16 @@ const SUPPLIER_RETURN_PAPER = defineRecord({
   channel: "stock.return",
   terms: { one: "supplierReturn", many: "supplierReturn.plural" },
   fields: {
-    ...PAPER_FIELDS,
+    number: NUMBER,
     ...firm("Tedarikçi"),
+    date: DATE,
     dispatch_no: {
       kind: "text",
       label: "İrsaliye no",
       readOnly: true,
       search: true,
     },
+    note: NOTE,
     line_count: LINE_COUNT,
     status: {
       kind: "choice",

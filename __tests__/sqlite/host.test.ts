@@ -3,6 +3,7 @@ import {
   migrateModules,
 } from "@handijitcom/engine-kit/sqlite";
 import {
+  ATTACHMENT_RECORDS_CHANNEL,
   FIRST_REASONS,
   MODULE_LIST,
   defineMfgProgram,
@@ -159,10 +160,15 @@ describe("the data process", () => {
         id: "az",
         name: "Az",
         glyph: "program-frame",
-        modules: MODULE_LIST.filter((module) => module !== "dashboard"),
+        modules: MODULE_LIST.filter(
+          (module) => !["attachments", "dashboard"].includes(module)
+        ),
       }),
     });
     expect(world.refusal("dashboard.report.list")).toBe("ENGINE_MODULE_OFF");
+    expect(() => world.call(ATTACHMENT_RECORDS_CHANNEL, {})).toThrow(
+      "Unknown channel"
+    );
   });
 
   it("takes a sector's tables and operations", () => {

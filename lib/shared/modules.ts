@@ -4,6 +4,7 @@
  */
 const MODULE_LIST = [
   "core",
+  "attachments",
   "party",
   "catalog",
   "bom",
@@ -28,6 +29,7 @@ type MfgModule = (typeof MODULE_LIST)[number];
 
 /** The module a module needs: a program that has the first must have the second. */
 const MODULE_NEEDS: Readonly<Record<string, string>> = Object.freeze({
+  attachments: "core",
   party: "core",
   catalog: "core",
   bom: "catalog",

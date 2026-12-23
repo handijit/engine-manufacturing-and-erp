@@ -164,8 +164,8 @@ const ordersModule = (
     type: "sales_dispatch",
     select: `${PAPER_SQL.dispatchNo} AS dispatch_no, json_extract(t.shipment_json, '$.plate') AS plate,
       json_extract(t.shipment_json, '$.driverName') AS driver,
-      (SELECT COUNT(*) FROM mfg_package k WHERE k.shipment_document_id = t.id AND k.deleted_at IS NULL) AS package_count,
-      ${PAPER_SQL.orderNumber} AS order_number`,
+      (SELECT COUNT(*) FROM mfg_package k WHERE k.shipment_document_id = t.id AND k.deleted_at IS NULL) AS package_count`,
+    isOfOrder: true,
     status: `CASE WHEN ${PAPER_SQL.isCancelled} THEN 'cancelled' ELSE 'posted' END`,
   });
 

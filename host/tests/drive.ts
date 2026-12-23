@@ -1,5 +1,6 @@
 // What every host test does: go to a menu item or a settings section, answer the file dialogs.
-import type { ElectronApplication, Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 
 /** Answers the system's file dialogs, which no test can click. */
 export const answerDialogs = (
@@ -22,4 +23,103 @@ export const settings = async (page: Page, section: string): Promise<void> => {
     .getByRole("navigation", { name: "Ayar bölümleri" })
     .getByRole("button", { name: section, exact: true })
     .click();
+};
+
+/** Opens the record of the row with `text`, by its first cell: a link in another opens its own. */
+export const openRow = (page: Page, text: RegExp): Promise<void> =>
+  page
+    .getByRole("row", { name: text })
+    .first()
+    .getByRole("cell")
+    .first()
+    .click();
+
+/**
+ * Reads a code as a scanner does: the keys arrive as one burst from the computer, then Enter.
+ * Playwright's own keyboard waits for the page after every key, which no scanner does.
+ */
+export const scan = (app: ElectronApplication, code: string): Promise<void> =>
+  app.evaluate(
+    ({ BrowserWindow }, keys) => {
+      // The reader types where the keyboard is: the program, never the customer's monitor.
+      const { webContents } = BrowserWindow.getAllWindows().find((window) =>
+        window.isFocusable()
+      ) as Electron.BrowserWindow;
+      for (const key of keys) {
+        // The group separator of a karekod has no key of its own: readers type it as Ctrl+].
+        const isSeparator = key === "\u001D";
+        const press = {
+          keyCode: isSeparator ? "]" : key,
+          modifiers: isSeparator
+            ? (["control"] as const)
+            : /^[A-Z]$/.test(key)
+              ? (["shift"] as const)
+              : [],
+        };
+        const send = (type: "keyDown" | "char" | "keyUp"): void =>
+          webContents.sendInputEvent({
+            type,
+            keyCode: press.keyCode,
+            modifiers: [...press.modifiers],
+          });
+        send("keyDown");
+        if (key !== "Enter" && !isSeparator) send("char");
+        send("keyUp");
+      }
+    },
+    [...code, "Enter"]
+  );
+
+/** The field has the focus, also while another window of the computer is in front. */
+export const isFocused = (field: Locator): Promise<void> =>
+  expect
+    .poll(() => field.evaluate((node) => node === document.activeElement))
+    .toBe(true);
+
+export const button = (page: Page | Locator, name: string | RegExp) =>
+  page.getByRole("button", { name, exact: typeof name === "string" }).first();
+export const dialog = (page: Page) => page.getByRole("dialog").last();
+export const field = (box: Page | Locator, name: string | RegExp) =>
+  box.getByRole("textbox", { name }).first();
+export const tab = (page: Page, name: RegExp) =>
+  page.getByRole("tab", { name }).click();
+export const said = (page: Page, text: string | RegExp) =>
+  expect(page.getByText(text).first()).toBeVisible();
+/** Finds a record by typing, as the keyboard does it: the list opens, Enter takes the first. */
+export const find = async (box: Locator, text: string): Promise<void> => {
+  const page = box.page();
+  await box.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(text);
+  await page
+    .getByRole("option", { name: new RegExp(text) })
+    .first()
+    .waitFor();
+  await page.keyboard.press("Enter");
+  await expect(box).toContainText(text);
+};
+/** Takes an option of a short list with the keyboard. */
+export const choose = async (box: Locator, text: string): Promise<void> => {
+  const page = box.page();
+  const option = page.getByRole("option", { name: text }).first();
+  // The options may still be on their way when the box is drawn: it opens once it has them.
+  await expect(async () => {
+    await box.focus();
+    if ((await box.getAttribute("aria-expanded")) !== "true")
+      await page.keyboard.press("Enter");
+    await expect(option).toBeVisible({ timeout: 300 });
+  }).toPass();
+  // Down to it: letters typed at once would be a scanner's.
+  for (let at = 0; at < 30; at += 1) {
+    const isOn = await option.evaluate(
+      (node, box) =>
+        node.id !== "" &&
+        box?.getAttribute("aria-activedescendant") === node.id,
+      await box.elementHandle()
+    );
+    if (isOn) break;
+    await page.keyboard.press("ArrowDown");
+  }
+  await page.keyboard.press("Enter");
+  await expect(box).toContainText(text);
 };

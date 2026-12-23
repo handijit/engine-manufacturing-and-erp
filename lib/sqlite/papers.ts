@@ -290,6 +290,8 @@ const PAPER_SQL = {
   /** The order a shipment or a receipt fulfils. */
   orderNumber: `(SELECT o.number FROM commercialdocument_line x JOIN commercialdocument_line s ON s.id = x.source_line_id
     JOIN commercialdocument_document o ON o.id = s.document_id WHERE x.document_id = t.id LIMIT 1)`,
+  orderId: `(SELECT s.document_id FROM commercialdocument_line x JOIN commercialdocument_line s ON s.id = x.source_line_id
+    WHERE x.document_id = t.id LIMIT 1)`,
   /** The number of the irsaliye the goods left with, an e-İrsaliye's or a printed form's. */
   dispatchNo: "COALESCE(t.edocument_number, t.form_number)",
 } as const;
@@ -306,12 +308,14 @@ type PaperView = {
   readonly late?: () => string;
   readonly read?: Parameters<typeof tableView>[1]["read"];
   readonly sorts?: Readonly<Record<string, string>>;
+  /** Goods that move for an order: the list is asked for one order's. */
+  readonly isOfOrder?: boolean;
 };
 
 /** A paper's list and card over the document tables. */
 const paperView = (
   { data }: Pick<MfgWorld, "data">,
-  { late, read, select, sorts = {}, status, type }: PaperView
+  { isOfOrder = false, late, read, select, sorts = {}, status, type }: PaperView
 ): Required<Pick<RecordService, "find" | "get" | "list">> => {
   const said = (part: string | (() => string)): string =>
     typeof part === "string" ? part : part();
@@ -320,7 +324,8 @@ const paperView = (
     select:
       () => `t.number, t.date, t.note, a.contact_id AS contact, c.name AS contact_name,
       (SELECT COUNT(*) FROM commercialdocument_line x WHERE x.document_id = t.id AND x.deleted_at IS NULL) AS line_count,
-      (${said(status)}) AS status, ${late === undefined ? "" : `(${late()}) AS is_late,`} ${said(select)}`,
+      (${said(status)}) AS status, ${late === undefined ? "" : `(${late()}) AS is_late,`} ${isOfOrder ? `${PAPER_SQL.orderNumber} AS order_number, ${PAPER_SQL.orderId} AS "order",` : ""}
+      ${said(select)}`,
     joins: `JOIN party_account a ON a.id = t.account_id JOIN party_contact c ON c.id = a.contact_id`,
     where: `t.type = '${type}'`,
     booleans: late === undefined ? [] : ["is_late"],
@@ -336,6 +341,9 @@ const paperView = (
       status: (value) => inClause(`(${said(status)})`, value),
       contact: "a.contact_id",
       date: (value) => rangeClause("t.date", value),
+      ...(isOfOrder
+        ? { order: (value) => inClause(PAPER_SQL.orderId, value) }
+        : {}),
       ...(late === undefined
         ? {}
         : { late: (value) => flagClause(`(${late()})`, value) }),

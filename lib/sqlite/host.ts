@@ -15,6 +15,7 @@ import { createGoods } from "./goods";
 import { createLabels } from "./labels";
 import { createLeavings } from "./leaving";
 import { createLotRules } from "./lots";
+import { attachmentsModule } from "./modules/attachments";
 import { bomModule } from "./modules/bom";
 import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
@@ -112,6 +113,7 @@ const createMfgDataHost = ({
       });
       const operations = {
         ...coreModule(world),
+        ...attachmentsModule(world),
         ...partyModule(world),
         ...catalogModule(world),
         ...bomModule(world),

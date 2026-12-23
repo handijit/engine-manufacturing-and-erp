@@ -5,3 +5,54 @@
 @import "@handijitcom/app-kit/program.css";
 @import "@handijitcom/ui/calendar.css";
 @import "@handijitcom/report/styles.css";
+@import "@handijitcom/domain-attachment/styles.css";
+
+/* A state and what is wrong with it, beside each other. */
+.mfg-badges,
+.mfg-chosen,
+.mfg-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-2);
+  align-items: center;
+}
+
+.mfg-row__actions {
+  flex-wrap: nowrap;
+  gap: var(--hd-space-1);
+  justify-content: flex-end;
+}
+
+/* The filters that are on and what is chosen, over the table in its card. */
+.mfg-chosen {
+  padding: var(--hd-space-3) var(--hd-space-4) 0;
+}
+
+.mfg-chosen:has(+ :not(.mfg-chosen)) {
+  padding-block-end: var(--hd-space-3);
+}
+
+/* The filters of Süz, and cards of a page, one under the other. */
+.mfg-filters,
+.mfg-cards {
+  display: grid;
+  gap: var(--hd-space-4);
+}
+
+/* The scan box and what the last code was, under each other. */
+.mfg-scan {
+  display: grid;
+  gap: var(--hd-space-2);
+  max-width: 560px;
+}
+
+/* A line of a tree, moved in by how deep it stands. */
+.mfg-tree {
+  display: inline-block;
+  padding-inline-start: calc(var(--mfg-level, 0) * var(--hd-space-5));
+}
+
+/* A reading outside its limits. */
+.mfg-out {
+  color: var(--hd-danger-fg);
+}

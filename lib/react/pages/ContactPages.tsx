@@ -1,0 +1,239 @@
+import { useEngine } from "@handijitcom/app-kit/program-react";
+import { RecordPage, useNavigation } from "@handijitcom/app-kit/react";
+import type { FC, ReactElement } from "react";
+
+import { Facts, loadingRecord } from "../kit";
+import { RecordList } from "../list";
+import type { Frame } from "../list";
+import { act, Related } from "../parts";
+import type { Route } from "../routes";
+import { useRecord, useSteps } from "../steps";
+
+const FIELDS = [
+  "name",
+  "kind",
+  "phone",
+  "email",
+  "tax_number",
+  "tax_office",
+  "address",
+  "district",
+  "city",
+  "notes",
+] as const;
+
+/** Müşteriler and Tedarikçiler: the same card, each on the page of its side of the trade. */
+const ContactList = ({
+  frame,
+  side,
+}: {
+  readonly frame: Frame;
+  readonly side: "customer" | "supplier";
+}): ReactElement => {
+  const navigation = useNavigation<Route>();
+  const steps = useSteps(() => undefined);
+  const isCustomer = side === "customer";
+  const word = isCustomer ? "müşteri" : "tedarikçi";
+  return (
+    <RecordList
+      frame={frame}
+      record="contact"
+      label={isCustomer ? "Müşteriler" : "Tedarikçiler"}
+      fixed={{
+        kind: isCustomer ? ["customer"] : ["supplier", "subcontractor"],
+      }}
+      columns={[
+        "name",
+        ...(isCustomer ? [] : ["kind"]),
+        "phone",
+        "tax_number",
+        "city",
+      ]}
+      placeholder="Ad, telefon ya da vergi no"
+      empty={{ title: `Henüz ${word} yok.` }}
+      add={{
+        label: `Yeni ${word}`,
+        isWrite: true,
+        onClick: () =>
+          steps.record({
+            record: "contact",
+            title: `Yeni ${word}`,
+            size: "standard",
+            initial: { kind: side },
+            onSaved: ({ id }) => navigation.navigate({ view: "contact", id }),
+          }),
+      }}
+      onOpen={({ id }) => navigation.navigate({ view: "contact", id })}
+    >
+      {() => steps.dialog}
+    </RecordList>
+  );
+};
+
+/** A firm: who it is and the papers with it. */
+const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
+  const navigation = useNavigation<Route>();
+  const { has } = useEngine();
+  const load = useRecord("contact", id);
+  const steps = useSteps(load.reload);
+  const isCustomer = load.data?.row["kind"] === "customer";
+  const list: Route = isCustomer
+    ? { view: "orders", tab: "customers" }
+    : { view: "purchasing", tab: "suppliers" };
+  const back = {
+    label: isCustomer ? "Müşteriler" : "Tedarikçiler",
+    onClick: () => navigation.navigate(list),
+  };
+  if (load.data === null)
+    return <RecordPage {...loadingRecord({ title: "Firma", back, load })} />;
+  const { row } = load.data;
+  const filters = { contact: [id] };
+  const name = row["name"] as string;
+  return (
+    <>
+      <RecordPage
+        testId="contact"
+        title={name}
+        back={back}
+        secondaryActions={[
+          act("edit", "Düzenle", () =>
+            steps.record({
+              record: "contact",
+              title: "Firmayı düzenle",
+              size: "standard",
+              row,
+            })
+          ),
+        ]}
+        actions={[
+          act(
+            "remove",
+            "Sil",
+            () =>
+              void steps.go({
+                channel: "party.contact:remove",
+                input: { id, version: row.version },
+                done: `${name} silindi.`,
+                canUndo: true,
+                then: () => navigation.navigate(list),
+              }),
+            { isDanger: true }
+          ),
+        ]}
+        tabs={[
+          {
+            id: "summary",
+            label: "Özet",
+            content: <Facts record="contact" row={row} fields={FIELDS} />,
+          },
+          ...(isCustomer
+            ? [
+                {
+                  id: "orders",
+                  label: "Siparişler",
+                  frame: "cards" as const,
+                  content: (
+                    <Related
+                      record="customer_order"
+                      title="Siparişler"
+                      filters={filters}
+                      columns={["number", "date", "due_on", "total", "status"]}
+                      empty="Bu müşterinin siparişi yok."
+                    />
+                  ),
+                },
+                {
+                  id: "shipments",
+                  label: "Sevkler",
+                  frame: "cards" as const,
+                  content: (
+                    <Related
+                      record="shipment"
+                      title="Sevkler"
+                      filters={filters}
+                      columns={[
+                        "number",
+                        "date",
+                        "order_number",
+                        "dispatch_no",
+                        "status",
+                      ]}
+                      empty="Bu müşteriye sevk yok."
+                    />
+                  ),
+                },
+              ]
+            : [
+                ...(has("purchasing")
+                  ? [
+                      {
+                        id: "orders",
+                        label: "Alış siparişleri",
+                        frame: "cards" as const,
+                        content: (
+                          <Related
+                            record="purchase_order"
+                            title="Alış siparişleri"
+                            filters={filters}
+                            columns={[
+                              "number",
+                              "date",
+                              "due_on",
+                              "total",
+                              "status",
+                            ]}
+                            empty="Bu tedarikçiye verilen sipariş yok."
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
+                {
+                  id: "receipts",
+                  label: "Mal kabuller",
+                  frame: "cards" as const,
+                  content: (
+                    <Related
+                      record="receipt"
+                      title="Mal kabuller"
+                      filters={filters}
+                      columns={[
+                        "number",
+                        "date",
+                        "order_number",
+                        "dispatch_no",
+                        "status",
+                      ]}
+                      empty="Bu tedarikçiden mal kabul yok."
+                    />
+                  ),
+                },
+                {
+                  id: "returns",
+                  label: "İadeler",
+                  frame: "cards" as const,
+                  content: (
+                    <Related
+                      record="supplier_return"
+                      title="İadeler"
+                      filters={filters}
+                      columns={[
+                        "number",
+                        "date",
+                        "note",
+                        "dispatch_no",
+                        "status",
+                      ]}
+                      empty="Bu tedarikçiye iade yok."
+                    />
+                  ),
+                },
+              ]),
+        ]}
+      />
+      {steps.dialog}
+    </>
+  );
+};
+
+export { ContactList, ContactPage };

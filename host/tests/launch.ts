@@ -1,10 +1,8 @@
 // Starts the built host as every end-to-end test does: Turkish and Istanbul's time on every
 // computer (qa 3.9), a data folder of its own, the system's keychain left alone.
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { QA_LAUNCH_ARGS, qaLaunchEnv } from "@handijitcom/qa";
+import { QA_LAUNCH_ARGS, qaFolder, qaLaunchEnv } from "@handijitcom/qa";
 import { _electron } from "@playwright/test";
 import type { ElectronApplication, Page } from "@playwright/test";
 
@@ -12,7 +10,7 @@ const HOST = join(import.meta.dirname, "..");
 
 /** Starts it on a new data folder, or again on `folder` with other switches. */
 export const launchHost = async ({
-  folder = mkdtempSync(join(tmpdir(), "qa-")),
+  folder = qaFolder(),
   switches = [],
 }: {
   readonly folder?: string;
@@ -66,7 +64,9 @@ export const passFirstStart = async (
     .getByText(isSample ? "Örnek veriyle başla" : "Boş başla", { exact: true })
     .click();
   await page.getByRole("button", { name: /Bitir|Başla/ }).click();
-  // The general tour is offered once (TASARIM section 11); the QA gates run every tour.
+  // The general tour is offered once.
   await page.getByRole("button", { name: "Sonra", exact: true }).click();
+  // No code is read while a window is still closing.
+  await page.locator("dialog[open]").waitFor({ state: "detached" });
   await page.getByRole("heading", { name: "Bugün" }).first().waitFor();
 };
