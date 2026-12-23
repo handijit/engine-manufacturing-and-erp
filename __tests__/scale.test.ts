@@ -1,0 +1,237 @@
+// S13: how fast a workshop with 20.000 orders, half a million events and 100.000 lots drawn
+// answers. It takes minutes and gigabytes, so it runs only when asked for:
+// `SCALE=20000 npx vitest run __tests__/scale.test.ts --silent=false --coverage.enabled=false`.
+import { operationCode } from "@handijitcom/engine-manufacturing-and-erp";
+import { initialValues } from "@handijitcom/report";
+import type { ReportDefinition } from "@handijitcom/report";
+import { describe, expect, it } from "vitest";
+
+import { minute, ONE, openShop } from "./support/shop";
+import type { OrderDetail, Row } from "./support/shop";
+import { multiply } from "./support/volume";
+
+const ORDERS = Number(process.env["SCALE"] ?? 0);
+const TODAY = "2026-12-22";
+/** Orders of one job, each making what the next is made of; and the operations of each. */
+const LEVELS = 4;
+const OPERATIONS = 5;
+const RAWS = 5;
+
+describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
+  it("answers in time (S13)", { timeout: 60 * 60_000 }, () => {
+    const shop = openShop();
+    const stations = Array.from({ length: OPERATIONS }, () => shop.station());
+    const tracked = { lot_tracked: true, expiry_kind: "none" };
+    const raws = Array.from({ length: RAWS }, () => shop.product(tracked));
+    const goods = Array.from({ length: LEVELS }, (_, level) =>
+      shop.product({
+        ...tracked,
+        name: `Mamul ${String(level + 1)}`,
+        type: level === LEVELS - 1 ? "finished" : "semi",
+      })
+    );
+    const last = goods[LEVELS - 1] as Row;
+    for (const [level, { id }] of goods.entries())
+      shop.recipe({
+        product: id,
+        components: [
+          ...(level === 0 ? raws : [goods[level - 1] as Row, ...raws.slice(1)]),
+        ].map((from) => ({ product: from.id, quantity: ONE, operation: 1 })),
+        operations: stations.map(({ id: workcenter }, at) => ({
+          name: `Operasyon ${String(at + 1)}`,
+          workcenter,
+          unit_seconds: 30,
+        })),
+      });
+    const customer = shop.firm("Yıldız Mobilya");
+    const staff = shop.save("staff.employee", { name: "Ali Usta" });
+    const flaw = shop.save("shopfloor.reason", {
+      kind: "scrap",
+      name: "Çizik",
+    });
+    const detail = (order: string): OrderDetail =>
+      shop.call<OrderDetail>("workorders.detail", { order });
+    let made = 0;
+    /** One job: raw lots in, an order for each level, its events, what it made sent. */
+    const job = (): void => {
+      made += 1;
+      const lots = new Map<string, string>(
+        raws.map((raw, at) => [
+          raw["name"] as string,
+          shop.stockIn(raw, 100, {
+            lot: `H${String(made)}-${String(at)}`,
+          }) as string,
+        ])
+      );
+      for (const good of goods) {
+        const { id } = shop.save("workorders.order", {
+          product: good.id,
+          planned_qty: 10 * ONE,
+          due_on: TODAY,
+        });
+        // One of the level below was spoiled: nine go on.
+        shop.call("workorders.release", { order: id, reason: "Bir eksik" });
+        shop.call("workorders.issue", {
+          order: id,
+          lines: detail(id).materials.map(({ material, name }) => ({
+            material,
+            lot: lots.get(name),
+            quantity: 9 * ONE,
+          })),
+        });
+        for (const [at, { id: operation }] of detail(id).operations.entries())
+          for (const [turn, [event, quantity]] of (
+            [
+              ["start", null],
+              ["good", 3],
+              // Only the first station spoils one: the rest pass on what they were handed.
+              [at === 0 ? "scrap" : "good", at === 0 ? 1 : 3],
+              ["good", at === 0 ? 6 : 3],
+              ["finish", null],
+            ] as const
+          ).entries())
+            shop.call("shopfloor.event", {
+              operation,
+              event,
+              employee: staff.id,
+              at: minute(-170 + at * 30 + turn * 5),
+              ...(quantity === null ? {} : { quantity: quantity * ONE }),
+              ...(event === "scrap" ? { reason: flaw.id } : {}),
+            });
+        const output = shop.call<{ lot: string }>("workorders.receiveOutput", {
+          order: id,
+          quantity: 9 * ONE,
+        });
+        lots.set(good["name"] as string, output.lot);
+        shop.call("workorders.close", { order: id });
+      }
+      shop.call("orders.shipment.post", {
+        contact: customer.id,
+        date: TODAY,
+        lines: [
+          {
+            product: last.id,
+            lot: lots.get(last["name"] as string),
+            quantity: 5 * ONE,
+          },
+        ],
+      });
+    };
+    // The first one opens the rows every job only adds to.
+    job();
+    const rows = multiply(shop.directory, ORDERS / LEVELS, job);
+    expect(
+      shop.call<{ total: number }>("workorders.order:list", {}).total
+    ).toBe(ORDERS + 2 * LEVELS);
+    const waiting = shop.save("workorders.order", {
+      product: last.id,
+      planned_qty: 1_000 * ONE,
+    });
+    shop.call("workorders.release", { order: waiting.id, reason: "Hacim" });
+    const code = operationCode(
+      shop.get("workorders.order", waiting.id)["code"] as string,
+      1
+    );
+
+    const taken: Record<string, number> = {};
+    const over: string[] = [];
+    /**
+     * The middle one of ten answers, in ms of the processor's own time: the engine answers on one
+     * thread, and what other programs of the computer take is not its slowness.
+     */
+    const time = (
+      name: string,
+      limit: number,
+      ask: (turn: number) => unknown
+    ): void => {
+      const times = Array.from({ length: 10 }, (_, turn) => {
+        const start = process.threadCpuUsage();
+        ask(turn);
+        const { system, user } = process.threadCpuUsage(start);
+        return (system + user) / 1_000;
+      });
+      const middle = times.toSorted((a, b) => a - b)[5] as number;
+      taken[name] = Math.round(middle * 10) / 10;
+      if (taken[name] > limit) over.push(`${name}: ${String(taken[name])} ms`);
+    };
+    let state: unknown;
+    const card = (read: string): void => {
+      ({ state } = shop.call<{ state: unknown }>("shopfloor.scan", {
+        code: read,
+        ...(state === undefined ? {} : { state }),
+      }));
+    };
+    time("a card that asks", 100, () => card(code));
+    card("CMD-BASLAT");
+    time("the cards of good goods", 100, () => {
+      for (const read of ["CMD-SAGLAM", "NUM-5", "NUM-ONAY"]) card(read);
+    });
+    time("a code read", 100, (turn) =>
+      shop.call("shell.scan.route", { code: `UE-0005X${String(turn * 37)}` })
+    );
+    const some = shop.rows("stock.lot", {
+      filters: { product: [last.id] },
+      limit: 10,
+    });
+    const raw = shop.rows("stock.lot", {
+      filters: { product: [(raws[1] as Row).id] },
+      limit: 10,
+    });
+    // Every copy has a tree of its own: four levels made, and what they were made of.
+    expect(
+      shop.call<{ nodes: unknown[] }>("trace.genealogy", {
+        lot: (some[9] as Row).id,
+        direction: "back",
+      }).nodes.length
+    ).toBeGreaterThan(LEVELS * (RAWS - 1));
+    time("a family tree back", 500, (turn) =>
+      shop.call("trace.genealogy", {
+        lot: (some[turn] as Row).id,
+        direction: "back",
+      })
+    );
+    time("a family tree forward", 500, (turn) =>
+      shop.call("trace.genealogy", {
+        lot: (raw[turn] as Row).id,
+        direction: "forward",
+      })
+    );
+    time("Bugün", 1_000, () => shop.call("dashboard.today"));
+    time("search box", 150, (turn) =>
+      shop.call("shell.search", { text: `ue-0005x${String(turn)}` })
+    );
+    for (const list of [
+      "workorders.order",
+      "stock.lot",
+      "catalog.product",
+      "orders.shipment",
+      "bom.workcenter",
+    ]) {
+      time(`list ${list}`, 1_000, () => shop.rows(list));
+      time(`list ${list}, searched`, 1_000, (turn) =>
+        shop.rows(list, { search: `X${String(turn)}` })
+      );
+    }
+    time("an order's page", 300, () => detail(waiting.id));
+    time("a queue", 1_000, () => shop.call("workorders.queue", {}));
+    time("the needs", 1_000, () => shop.call("purchasing.needs", {}));
+    const reports = shop
+      .call<{ reports: { id: string }[] }[]>("dashboard.report.list")
+      .flatMap((group) => group.reports);
+    for (const { id } of reports) {
+      const { definition } = shop.call<{ definition: ReportDefinition }>(
+        "dashboard.report.get",
+        { id }
+      );
+      const filters = initialValues(definition, TODAY);
+      time(`report ${definition.title}`, 1_000, () =>
+        shop.call("dashboard.report.page", {
+          id,
+          request: { filters, limit: 50, grouping: null },
+        })
+      );
+    }
+    process.stdout.write(`${JSON.stringify({ rows, ...taken }, null, 2)}\n`);
+    expect(over).toEqual([]);
+  });
+});
