@@ -104,7 +104,7 @@ describe("the papers of the workshop", () => {
   it("print a card for every command, number, reason and person", () => {
     const { shop } = workshop();
     const { title, words } = print(shop, OUTPUT.commandCards, "all");
-    expect(title.trim()).toBe("Atölye kartları");
+    expect(title).toBe("Atölye kartları");
     for (const code of ["CMD-BASLAT", "NUM-0", "NUM-ONAY", "RSN-", "PER-"])
       expect(words).toContain(code);
     expect(words).toContain("Ali Usta");

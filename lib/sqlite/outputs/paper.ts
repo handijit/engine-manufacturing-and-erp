@@ -96,7 +96,8 @@ const paperOutput = (
 ): OutputProvider => ({
   code,
   layouts: { [template.paper as string]: template },
-  title: (record) => `${OUTPUT_NAMES[code] as string} ${number(record)}`,
+  title: (record) =>
+    [OUTPUT_NAMES[code], number(record)].filter(Boolean).join(" "),
   data: (record, company, params) => ({
     company,
     document: headOf(code, number(record)),
