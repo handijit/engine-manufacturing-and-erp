@@ -67,6 +67,9 @@ type AskedLine = {
   /** `Price4` without VAT; default the order's, else the card's. */
   readonly unitPrice?: number | null;
   readonly vatRate?: number | null;
+  /** Why the line has no VAT (GİB's code), where its rate is given. */
+  readonly exemptionCode?: string | null;
+  readonly withholding?: LineInput["withholding"];
   readonly lotNo?: string | null;
 };
 type Chained<L extends AskedLine> = L & { readonly source: string | null };
@@ -241,7 +244,16 @@ const createPapers = ({
       return final;
     },
     issue,
-    line: ({ head, lotNo = null, quantity, source, unitPrice, vatRate }) => ({
+    line: ({
+      exemptionCode,
+      head,
+      lotNo = null,
+      quantity,
+      source,
+      unitPrice,
+      vatRate,
+      withholding = null,
+    }) => ({
       item: { type: VARIANT, id: head.variantId },
       itemCode: head.code,
       description: head.name,
@@ -249,6 +261,11 @@ const createPapers = ({
       unitCode: unitCodeOf(head.unit),
       unitPrice: (unitPrice ?? 0) as Price4,
       vatRate: (vatRate ?? head.vatRate) as Pct2,
+      exemptionCode:
+        (vatRate ?? head.vatRate) === 0
+          ? (exemptionCode ?? head.exemptionCode)
+          : null,
+      withholding,
       tracksStock: true,
       lotCode: lotNo,
       sourceLineId: source,
@@ -275,6 +292,7 @@ const createPapers = ({
             quantity: part,
             unitPrice: line.unitPrice ?? wanted.unitPrice,
             vatRate: wanted.vatRate,
+            exemptionCode: wanted.exemptionCode,
             source: wanted.id,
           });
         }

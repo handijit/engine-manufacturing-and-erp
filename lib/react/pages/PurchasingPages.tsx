@@ -27,6 +27,7 @@ import {
 import type { Row } from "../kit";
 import { RecordList } from "../list";
 import type { Frame } from "../list";
+import { OrderVat } from "../order-vat";
 import {
   act,
   col,
@@ -553,6 +554,14 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       MONEY
                     ),
                   ]}
+                />
+                <OrderVat
+                  channel="purchasing.order"
+                  order={id}
+                  version={row.version}
+                  isDraft={isDraft}
+                  isSupplier
+                  onSaved={load.reload}
                 />
               </>
             ),

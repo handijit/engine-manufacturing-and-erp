@@ -420,7 +420,6 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
             product: of(product),
             quantity: quantity * UNIT,
             unit_price: (FINISHED[product] as number) * UNIT,
-            vat_rate: 2_000,
           })),
         })
       );

@@ -6,6 +6,7 @@
 @import "@handijitcom/ui/calendar.css";
 @import "@handijitcom/report/styles.css";
 @import "@handijitcom/domain-attachment/styles.css";
+@import "@handijitcom/domain-commercial-document/styles.css";
 
 /* A state and what is wrong with it, beside each other. */
 .mfg-badges,

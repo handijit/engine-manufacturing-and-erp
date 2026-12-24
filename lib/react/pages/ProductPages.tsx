@@ -1,5 +1,9 @@
 import { today } from "@handijitcom/date";
-import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
+import {
+  useEngine,
+  useLoad,
+  useVatRateHint,
+} from "@handijitcom/app-kit/program-react";
 import {
   ContentCard,
   ListPage,
@@ -7,6 +11,8 @@ import {
   RecordPage,
   useNavigation,
 } from "@handijitcom/app-kit/react";
+import { vatText } from "@handijitcom/domain-product";
+import type { ProductVat } from "@handijitcom/domain-product";
 import {
   labelOf,
   PRODUCT_TYPE_OPTIONS,
@@ -20,6 +26,7 @@ import { dispose, giveBack } from "../goods";
 import {
   Badge,
   day,
+  Fact,
   Facts,
   loadingRecord,
   NONE,
@@ -61,6 +68,21 @@ const ofType = (id: string, label: string, type: string) => ({
   filters: { type: [type], active: true },
 });
 
+/** The rate a product is sold with now, and whose it is. */
+const vatOf = (row: Row | undefined): ProductVat | undefined =>
+  (row?.["vat"] as { readonly sale: ProductVat } | undefined)?.sale;
+
+/** A product's form: its VAT rate is seldom asked, and an empty one says what it takes. */
+const useProductForm = (vat?: ProductVat) => {
+  const hint = useVatRateHint(vat);
+  return {
+    record: "product",
+    size: "standard",
+    more: ["vat_rate"],
+    ...(hint === undefined ? {} : { hints: { vat_rate: hint } }),
+  } as const;
+};
+
 /** Ürünler ve reçeteler: what is made, what it is made of, and the rules its cost follows. */
 const ProductsPage: FC<{
   readonly tab?: string;
@@ -69,6 +91,7 @@ const ProductsPage: FC<{
   const navigation = useNavigation<Route>();
   const steps = useSteps(() => undefined);
   const run = useRun();
+  const form = useProductForm();
   const [round, setRound] = useState(0);
   const {
     current,
@@ -146,9 +169,8 @@ const ProductsPage: FC<{
         isWrite: true,
         onClick: () =>
           steps.record({
-            record: "product",
+            ...form,
             title: "Yeni ürün",
-            size: "standard",
             initial: current === "all" ? {} : { type: current },
             onSaved: ({ id }) => navigation.navigate({ view: "product", id }),
           }),
@@ -573,6 +595,7 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
     return rows;
   });
   const steps = useSteps(load.reload);
+  const form = useProductForm(vatOf(load.data?.row));
   const back = {
     label: "Ürünler",
     onClick: () => navigation.navigate({ view: "products" }),
@@ -678,9 +701,8 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         actions={[
           act("edit", "Düzenle", () =>
             steps.record({
-              record: "product",
+              ...form,
               title: `${code} düzenle`,
-              size: "standard",
               row,
             })
           ),
@@ -734,7 +756,6 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       "critical",
                       "purchase_price",
                       "sale_price",
-                      "vat_rate",
                       "standard_cost",
                       "lot_tracked",
                       ...(isTracked ? ["expiry_kind"] : []),
@@ -742,7 +763,12 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                         ? []
                         : ["second_unit", "second_factor"]),
                     ]}
-                  />
+                  >
+                    <Fact
+                      label="KDV oranı"
+                      value={vatText(vatOf(row) as ProductVat)}
+                    />
+                  </Facts>
                 </ContentCard>
                 {has("attachments") ? (
                   <PapersCard

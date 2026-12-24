@@ -33,6 +33,11 @@ type MfgProgramSpec = {
   readonly menu?: readonly MenuItemId[];
   /** The program's modules; default every module of the engine. */
   readonly modules?: readonly string[];
+  /**
+   * Ayarlar › Firma › "KDV oranı" until the user writes another (`Pct2`): what a product whose card
+   * says no rate is ordered with; default the general rate, %20.
+   */
+  readonly vatRate?: number;
   /** The sector's words over the engine's. */
   readonly terms?: TermWords;
 };
@@ -55,6 +60,7 @@ const defineMfgProgram = ({
   glyph,
   menu = MENU_ITEMS,
   modules = MODULE_LIST,
+  vatRate = 2_000,
   terms = {},
 }: MfgProgramSpec): MfgProgramDefinition => {
   checkProfile(
@@ -73,6 +79,7 @@ const defineMfgProgram = ({
     glyph,
     menu,
     modules,
+    vatRate,
     terms: ENGINE_TERMS.all(terms),
     isModuleOn: (module: string) => modules.includes(module),
     term,

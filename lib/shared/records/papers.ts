@@ -90,13 +90,6 @@ const CUSTOMER_ORDER = defineRecord({
         product: PRODUCT_COLUMN,
         quantity: QUANTITY_COLUMN,
         unit_price: PRICE_COLUMN,
-        vat_rate: {
-          kind: "number",
-          label: "KDV (%)",
-          scale: "pct2",
-          min: 0,
-          max: 10_000,
-        },
       },
     },
     note: NOTE,

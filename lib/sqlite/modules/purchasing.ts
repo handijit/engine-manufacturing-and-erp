@@ -141,6 +141,8 @@ const purchasingModule = (
       "purchasing.order.cancel": steps.cancel,
       "purchasing.order.close": steps.close,
       "purchasing.order.reopen": steps.reopen,
+      "purchasing.order.totals": steps.totals,
+      "purchasing.order.vat": steps.vat,
       "purchasing.order.detail": operation({
         input: inOrder,
         run: ({ order }) => {

@@ -1,7 +1,10 @@
 import type { RecordService, RecordServiceRow } from "@handijitcom/engine-kit";
 import { fieldOf, operation } from "@handijitcom/engine-kit/sqlite";
 import type { AnyOperationSpec } from "@handijitcom/engine-kit/sqlite";
-import type { CommercialDocument } from "@handijitcom/domain-commercial-document";
+import type {
+  CommercialDocument,
+  LineInput,
+} from "@handijitcom/domain-commercial-document";
 import { z } from "zod";
 
 import { IN, refuse } from "./kit";
@@ -12,7 +15,6 @@ type LineValue = {
   readonly product: string;
   readonly quantity: number;
   readonly unit_price?: number | null;
-  readonly vat_rate?: number | null;
 };
 
 /** The form of an order, a customer's or a supplier's: a draft is free to change, no other is. */
@@ -42,6 +44,14 @@ const orderForm = (
         "Onaylanan sipariş değişmez. Terminini Termini değiştir ile yazın; gerisi için iptal edip yenisini açın."
       );
     const rows = value("lines") as readonly LineValue[];
+    // The VAT chosen at the end of a draft stays with its products while the rest of it changes.
+    const chosen = new Map(
+      id === null
+        ? []
+        : papers
+            .linesOf(papers.get(id, type))
+            .map(({ head, line }) => [head.productId, line])
+    );
     const heads = headsOf(rows.map(({ product }) => product));
     return papers.draft(
       type,
@@ -54,19 +64,19 @@ const orderForm = (
             ? null
             : ((value(reference) ?? null) as string | null),
         note: (value("note") ?? null) as string | null,
-        lines: rows.map(
-          ({ product, quantity, unit_price: unitPrice, vat_rate: vatRate }) => {
-            const head =
-              heads.get(product) ?? refuse("NOT_FOUND", "Ürün bulunamadı.");
-            return papers.line({
-              head,
-              quantity,
-              unitPrice: unitPrice ?? priceOf(head),
-              vatRate: vatRate ?? null,
-              source: null,
-            });
-          }
-        ),
+        lines: rows.map(({ product, quantity, unit_price: unitPrice }) => {
+          const head =
+            heads.get(product) ?? refuse("NOT_FOUND", "Ürün bulunamadı.");
+          return papers.line({
+            head,
+            quantity,
+            unitPrice: unitPrice ?? priceOf(head),
+            vatRate: chosen.get(product)?.vatRate ?? null,
+            exemptionCode: chosen.get(product)?.exemptionCode ?? null,
+            withholding: chosen.get(product)?.withholding ?? null,
+            source: null,
+          });
+        }),
       },
       id === null ? null : { id, version: version as number }
     ).id;
@@ -86,6 +96,38 @@ const orderForm = (
 });
 
 const inOrder = z.object({ order: IN.id });
+const percent = z.number().int().min(0).max(10_000);
+/** The VAT at the end of an order as its section says it: a rate for each line. */
+const vatInput = inOrder.extend({
+  lines: z
+    .array(
+      z.object({
+        line: IN.id,
+        vatRate: percent,
+        exemptionCode: z.string().max(10).nullable().default(null),
+        withholding: z
+          .object({
+            code: z.string().max(10),
+            numerator: z.number().int().optional(),
+            denominator: z.number().int().optional(),
+          })
+          .nullable()
+          .default(null),
+      })
+    )
+    .max(500),
+  /** Where the other side's VAT is not the one worked out, a rate each. */
+  vatCorrections: z
+    .array(
+      z.object({
+        rate: percent,
+        difference: z.number().int(),
+        base: z.number().int(),
+      })
+    )
+    .max(20)
+    .default([]),
+});
 const why = z.string().trim().min(1, "Nedenini yazın.").max(300);
 
 /** An order something is still to be done for; one that ended is refused. */
@@ -125,7 +167,7 @@ const orderSteps = (
   }
 ): Readonly<
   Record<
-    "cancel" | "close" | "confirm" | "reopen" | "setDueDate",
+    "cancel" | "close" | "confirm" | "reopen" | "setDueDate" | "totals" | "vat",
     AnyOperationSpec
   >
 > => {
@@ -141,6 +183,52 @@ const orderSteps = (
       run: ({ order }) => {
         const { number } = papers.approve(openOrder(papers, type, order));
         return { id: order, number };
+      },
+    }),
+    /** The order as its VAT section reads it, with the rate each product's card gives. */
+    totals: operation({
+      input: inOrder,
+      run: ({ order }) => {
+        const paper = papers.get(order, type);
+        const { otherTaxes, totals, vatCorrections } = paper;
+        return {
+          draft: { date: paper.date, lines: paper.lines, vatCorrections },
+          cardRates: Object.fromEntries(
+            papers
+              .linesOf(paper)
+              .map(({ head }) => [head.variantId, head.vatRate])
+          ),
+          subtotal: totals.subtotal,
+          vat: totals.vatTotal,
+          withholding: totals.withholdingTotal,
+          payable: totals.payable,
+          otherTaxes,
+        };
+      },
+    }),
+    vat: operation({
+      input: vatInput,
+      undo: "Siparişin KDV'si",
+      run: ({ lines, order, vatCorrections }) => {
+        const paper = openOrder(papers, type, order);
+        if (paper.storedStatus === "final")
+          refuse("WRONG_STATUS", "Onaylanan siparişin KDV'si değişmez.");
+        const chosen = new Map(lines.map((line) => [line.line, line]));
+        documents.updateDraft(order, paper.version, {
+          lines: paper.lines.map((line) => {
+            const said = chosen.get(line.id);
+            return said === undefined
+              ? line
+              : {
+                  ...line,
+                  vatRate: said.vatRate,
+                  exemptionCode: said.vatRate === 0 ? said.exemptionCode : null,
+                  withholding: said.withholding,
+                };
+          }) as unknown as readonly LineInput[],
+          vatCorrections: vatCorrections as never,
+        });
+        return get(order);
       },
     }),
     setDueDate: operation({

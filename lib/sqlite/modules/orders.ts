@@ -90,7 +90,6 @@ const ordersModule = (
           product: head.productId,
           quantity: line.quantity,
           unit_price: line.unitPrice,
-          vat_rate: line.vatRate,
         })),
     }),
     sorts: { due_on: PAPER_SQL.dueOn },
@@ -193,6 +192,8 @@ const ordersModule = (
       "orders.order.cancel": steps.cancel,
       "orders.order.close": steps.close,
       "orders.order.reopen": steps.reopen,
+      "orders.order.totals": steps.totals,
+      "orders.order.vat": steps.vat,
       "orders.order.createWorkOrders": operation({
         input: inOrder.extend({
           /** The order's lines to be made; default all of them. */

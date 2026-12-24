@@ -23,6 +23,7 @@ import {
   useDefinition,
 } from "../kit";
 import { RecordList } from "../list";
+import { OrderVat } from "../order-vat";
 import {
   act,
   col,
@@ -418,55 +419,64 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             count: lines.length,
             frame: "cards",
             content: (
-              <Lines<Progress>
-                title="Satırlar"
-                rows={lines}
-                keyOf={({ line }) => line}
-                empty="Satır yok."
-                columns={[
-                  col(
-                    "name",
-                    "Ürün",
-                    ({ name, product }) => (
-                      <Link view="product" id={product} text={name} />
+              <>
+                <Lines<Progress>
+                  title="Satırlar"
+                  rows={lines}
+                  keyOf={({ line }) => line}
+                  empty="Satır yok."
+                  columns={[
+                    col(
+                      "name",
+                      "Ürün",
+                      ({ name, product }) => (
+                        <Link view="product" id={product} text={name} />
+                      ),
+                      FIXED
                     ),
-                    FIXED
-                  ),
-                  col(
-                    "ordered",
-                    "Sipariş",
-                    ({ ordered, unit }) => quantity(ordered, unit),
-                    NUMERIC
-                  ),
-                  col(
-                    "made",
-                    "Üretilen",
-                    ({ made, madeRate, unit }) =>
-                      madeRate === null
-                        ? NONE
-                        : `${quantity(made, unit)} (${formatPercent(madeRate / 100)})`,
-                    NUMERIC
-                  ),
-                  col(
-                    "shipped",
-                    "Sevk edilen",
-                    ({ shipped, unit }) => quantity(shipped, unit),
-                    NUMERIC
-                  ),
-                  col(
-                    "left",
-                    "Kalan",
-                    ({ left, unit }) => quantity(left, unit),
-                    NUMERIC
-                  ),
-                  col(
-                    "stock",
-                    "Kullanılabilir stok",
-                    ({ inStock, unit }) => quantity(inStock, unit),
-                    NUMERIC
-                  ),
-                ]}
-              />
+                    col(
+                      "ordered",
+                      "Sipariş",
+                      ({ ordered, unit }) => quantity(ordered, unit),
+                      NUMERIC
+                    ),
+                    col(
+                      "made",
+                      "Üretilen",
+                      ({ made, madeRate, unit }) =>
+                        madeRate === null
+                          ? NONE
+                          : `${quantity(made, unit)} (${formatPercent(madeRate / 100)})`,
+                      NUMERIC
+                    ),
+                    col(
+                      "shipped",
+                      "Sevk edilen",
+                      ({ shipped, unit }) => quantity(shipped, unit),
+                      NUMERIC
+                    ),
+                    col(
+                      "left",
+                      "Kalan",
+                      ({ left, unit }) => quantity(left, unit),
+                      NUMERIC
+                    ),
+                    col(
+                      "stock",
+                      "Kullanılabilir stok",
+                      ({ inStock, unit }) => quantity(inStock, unit),
+                      NUMERIC
+                    ),
+                  ]}
+                />
+                <OrderVat
+                  channel="orders.order"
+                  order={id}
+                  version={row.version}
+                  isDraft={isDraft}
+                  onSaved={load.reload}
+                />
+              </>
             ),
           },
           {

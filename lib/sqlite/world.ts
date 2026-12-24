@@ -25,7 +25,14 @@ import type {
   ContactRecordService,
   PartyStore,
 } from "@handijitcom/domain-party/sqlite";
-import type { ProductEvent, VariantId } from "@handijitcom/domain-product";
+import { companyVatRate, VAT_RATE_SETTING } from "@handijitcom/app-kit";
+import type { Pct2 } from "@handijitcom/decimal";
+import type {
+  GroupId,
+  ProductEvent,
+  ProductId,
+  VariantId,
+} from "@handijitcom/domain-product";
 import { createProductService } from "@handijitcom/domain-product/sqlite";
 import type { ProductService } from "@handijitcom/domain-product/sqlite";
 import { createFollowupService } from "@handijitcom/domain-reminder/sqlite";
@@ -102,7 +109,10 @@ type ProductHead = {
   readonly decimals: number;
   readonly isLotTracked: boolean;
   readonly expiryKind: "none" | "use_by" | "best_before";
+  /** What a line of it takes now: its card's VAT rate, else the company's. */
   readonly vatRate: number;
+  /** Why it has no VAT (GİB's code); null with VAT, and where the card does not say. */
+  readonly exemptionCode: string | null;
   /** `Price4`, without VAT. */
   readonly purchasePrice: number | null;
   readonly salePrice: number | null;
@@ -174,7 +184,7 @@ type MfgWorld = EngineWorld & {
 
 const HEAD_SQL = `SELECT p.id AS productId, v.id AS variantId, p.code AS code, p.name AS name,
     g.code AS type, u.symbol AS unit, u.decimals AS decimals, p.tracking = 'lot' AS isLotTracked,
-    p.expiry_kind AS expiryKind, p.vat_rate AS vatRate, v.purchase_price AS purchasePrice,
+    p.expiry_kind AS expiryKind, p.group_id AS groupId, p.vat_rate AS ownVat, p.exemption_code AS exemptionCode, v.purchase_price AS purchasePrice,
     v.sale_price AS salePrice, w.id AS warehouse
   FROM product_product p JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
   JOIN product_unit u ON u.id = p.base_unit_id JOIN product_group g ON g.id = p.group_id
@@ -207,7 +217,7 @@ const createWorld = (
   const read = createReader(context.db);
   const settings = createSettingStore(data, {
     table: SETTING_TABLE,
-    defaults: SETTING_DEFAULTS,
+    defaults: { ...SETTING_DEFAULTS, [VAT_RATE_SETTING]: program.vatRate },
   });
   const registry: Registry = {
     productListeners: [],
@@ -244,6 +254,7 @@ const createWorld = (
     movementKinds: PRODUCTION_KINDS,
   });
   const product = createProductService(data, {
+    companyRate: () => companyVatRate(settings) as Pct2 | null,
     onEvent: (event) => {
       stock.onProductEvent(event);
       for (const listener of registry.productListeners) listener(event);
@@ -277,12 +288,32 @@ const createWorld = (
     new Map(
       read
         .all<
-          Omit<ProductHead, "isLotTracked"> & { readonly isLotTracked: number }
+          Omit<ProductHead, "isLotTracked" | "vatRate"> & {
+            readonly isLotTracked: number;
+            readonly groupId: string;
+            readonly ownVat: number | null;
+          }
         >(HEAD_SQL, JSON.stringify(products))
-        .map((row) => [
-          row.productId,
-          { ...row, isLotTracked: row.isLotTracked === 1 },
-        ])
+        .map(({ groupId, ownVat, ...row }) => {
+          const { exemptionCode, rate } = product.vat.resolve(
+            {
+              id: row.productId as ProductId,
+              groupId: groupId as GroupId,
+              vatRate: ownVat as Pct2 | null,
+              exemptionCode: row.exemptionCode,
+            },
+            "sale"
+          );
+          return [
+            row.productId,
+            {
+              ...row,
+              vatRate: rate,
+              exemptionCode,
+              isLotTracked: row.isLotTracked === 1,
+            },
+          ];
+        })
     );
   /** What a reference names: a sheet writes a product by its code as often as by its name. */
   const referenceOf = (name: string) => {

@@ -78,7 +78,6 @@ describe("a customer's order", () => {
             product: table.id,
             quantity: 3 * ONE,
             unit_price: 250 * ONE,
-            vat_rate: 1_000,
           },
         ],
       },
@@ -87,7 +86,7 @@ describe("a customer's order", () => {
     expect(changed).toMatchObject({
       total: 75_000,
       customer_ref: "PO-7",
-      lines: [{ quantity: 3 * ONE, unit_price: 250 * ONE, vat_rate: 1_000 }],
+      lines: [{ quantity: 3 * ONE, unit_price: 250 * ONE }],
     });
     expect(
       shop.refused(`${ORDER}:save`, {
@@ -116,6 +115,33 @@ describe("a customer's order", () => {
     expect(
       shop.call<Row>(`${ORDER}:restore`, { id: order.id, version })
     ).toMatchObject({ status: "draft", total: 75_000 });
+  });
+
+  it("asks its VAT once at the end, from the card or the company, and keeps what was chosen", () => {
+    const { order, refusedStep, shop, step, table } = ordered(2, {});
+    type Totals = {
+      vat: number;
+      payable: number;
+      draft: { lines: { id: string; vatRate: number }[] };
+    };
+    const totals = () => step("totals") as unknown as Totals;
+    const lines = (quantity: number) => ({
+      lines: [
+        { product: table.id, quantity: quantity * ONE, unit_price: 100 * ONE },
+      ],
+    });
+    const priced = shop.save(ORDER, lines(2), order);
+    expect(totals()).toMatchObject({ vat: 4_000, payable: 24_000 });
+    const { id: line } = totals().draft.lines[0]!;
+    const said = { lines: [{ line, vatRate: 1_000 }] };
+    const changed = step("vat", said);
+    expect(totals()).toMatchObject({ vat: 2_000, payable: 22_000 });
+    // More of it is wanted: the rate chosen stays.
+    expect(changed.version).toBeGreaterThan(priced.version);
+    shop.save(ORDER, lines(4), changed);
+    expect(totals()).toMatchObject({ vat: 4_000, payable: 44_000 });
+    step("confirm");
+    expect(refusedStep("vat", said).code).toBe("WRONG_STATUS");
   });
 
   it("gets its number when approved; then only its termin changes", () => {

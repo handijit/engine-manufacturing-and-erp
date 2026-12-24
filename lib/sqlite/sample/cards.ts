@@ -237,7 +237,7 @@ const writeCards = (tools: SampleTools): Cards => {
   const of = (name: string): string => known.get(name) as string;
   const materials = { ...RAW, ...CONSUMABLES };
   const goods = (name: string, values: Values): void => {
-    keep(name, add("catalog.product", { name, vat_rate: 2_000, ...values }));
+    keep(name, add("catalog.product", { name, ...values }));
   };
   const material = (
     type: string,
