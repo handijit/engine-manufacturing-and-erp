@@ -71,7 +71,7 @@ describe("the papers of the workshop", () => {
         output: OUTPUT.traveler,
         record: draft.id,
       }).message
-    ).toMatch(/serbest bırakın/u);
+    ).toMatch(/Önce emri başlatın/u);
     expect(
       shop.refused("outputs.render", { output: OUTPUT.traveler, record: "yok" })
         .code

@@ -460,6 +460,14 @@ const ReadingsGrid = ({
   );
 };
 
+/** The page of what an inspection was opened for: goods received, a work order, a rework. */
+const paperOf = (row: Row): Route =>
+  row["receipt"] !== null
+    ? { view: "receipt", id: row["receipt"] as string }
+    : row["order"] !== null
+      ? { view: "work-order", id: row["order"] as string }
+      : { view: "nonconformity", id: row["nonconformity"] as string };
+
 /** Kontrol: its readings; the program says whether the goods pass. */
 const InspectionPage: FC<{ readonly id: string }> = ({ id }) => {
   const navigation = useNavigation<Route>();
@@ -606,6 +614,7 @@ const InspectionPage: FC<{ readonly id: string }> = ({ id }) => {
                           view: "lot",
                           id: row["lot"] as string,
                         }),
+                      paper: () => navigation.navigate(paperOf(row)),
                     }}
                   />
                   {isPending ? <FormGrid>{form.draw()}</FormGrid> : null}

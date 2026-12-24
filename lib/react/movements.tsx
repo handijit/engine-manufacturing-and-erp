@@ -1,5 +1,10 @@
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
-import { ListPage, PatternState, TableCard } from "@handijitcom/app-kit/react";
+import {
+  ContentCard,
+  ListPage,
+  PatternState,
+  TableCard,
+} from "@handijitcom/app-kit/react";
 import {
   Button,
   DataTable,
@@ -175,16 +180,18 @@ const MovementList = ({ frame }: { readonly frame: Frame }): ReactElement => {
       {...frame}
       panel={
         <div className="mfg-cards">
-          <div className="mfg-scan">
-            <RecordPicker
-              label="Ürün"
-              channel="catalog.product"
-              value={product}
-              isClearable
-              onChange={setProduct}
-              hint="Boş bırakılırsa bütün ürünlerin hareketleri görünür."
-            />
-          </div>
+          <ContentCard>
+            <div className="mfg-scan">
+              <RecordPicker
+                label="Ürün"
+                channel="catalog.product"
+                value={product}
+                isClearable
+                onChange={setProduct}
+                hint="Boş bırakılırsa bütün ürünlerin hareketleri görünür."
+              />
+            </div>
+          </ContentCard>
           <TableCard
             title={`${formatNumber(total)} hareket`}
             {...(more === undefined ? {} : { footer: <More onClick={more} /> })}

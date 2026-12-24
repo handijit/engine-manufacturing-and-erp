@@ -183,7 +183,7 @@ const qualityModule = (
     table: MFG_TABLE.inspection,
     select: `t.code, k.name AS plan_name, k.product_id AS product, p.name AS product_name, t.lot_id AS lot,
       l.lot_no, k.stage, COALESCE(d.number, w.code, ow.code || ' · ' || o.name, n.code) AS paper, COALESCE(w.id, ow.id) AS "order",
-      t.opened_at, t.completed_at, t.result, NULLIF(t.note, '') AS note,
+      d.id AS receipt, n.id AS nonconformity, t.opened_at, t.completed_at, t.result, NULLIF(t.note, '') AS note,
       (SELECT c.name FROM employee_staff e JOIN party_contact c ON c.id = e.contact_id
         WHERE e.id = t.inspector_id) AS inspector_name`,
     joins: `JOIN mfg_control_plan k ON k.id = t.plan_id JOIN product_product p ON p.id = k.product_id

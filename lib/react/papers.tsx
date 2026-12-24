@@ -52,6 +52,8 @@ const PapersCard = ({
       title={title}
       hasOpenButton
       isAddPrimary={false}
+      // Photos and drawings: no paper with only a number and days to watch.
+      canAddWithoutFile={false}
     />
   </ContentCard>
 );

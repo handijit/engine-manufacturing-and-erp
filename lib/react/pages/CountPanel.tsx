@@ -1,5 +1,6 @@
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import {
+  ContentCard,
   PatternState,
   useUnsavedWork,
   WriteButton,
@@ -119,36 +120,38 @@ const CountPanel = (): ReactElement => {
   };
   return (
     <div className="mfg-cards">
-      <div className="mfg-scan">
-        <RecordPicker
-          label="Sayılan depo"
-          channel="stock.warehouse"
-          value={warehouse}
-          isRequired
-          {...(isDirty
-            ? { hint: "Depo değişirse yazdığınız sayım silinir." }
-            : {})}
-          onChange={(id) => {
-            clear();
-            setWarehouse(id);
-          }}
-        />
-        {warehouse === null ? null : (
-          <>
-            <ScanBox label="Lot ya da ürün okutun" onCode={read} />
-            <Field label="Listede ara">
-              {(control) => (
-                <Input
-                  {...control}
-                  value={search}
-                  placeholder="Ürün, kod ya da lot no"
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              )}
-            </Field>
-          </>
-        )}
-      </div>
+      <ContentCard>
+        <div className="mfg-scan">
+          <RecordPicker
+            label="Sayılan depo"
+            channel="stock.warehouse"
+            value={warehouse}
+            isRequired
+            {...(isDirty
+              ? { hint: "Depo değişirse yazdığınız sayım silinir." }
+              : {})}
+            onChange={(id) => {
+              clear();
+              setWarehouse(id);
+            }}
+          />
+          {warehouse === null ? null : (
+            <>
+              <ScanBox label="Lot ya da ürün okutun" onCode={read} />
+              <Field label="Listede ara">
+                {(control) => (
+                  <Input
+                    {...control}
+                    value={search}
+                    placeholder="Ürün, kod ya da lot no"
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                )}
+              </Field>
+            </>
+          )}
+        </div>
+      </ContentCard>
       {warehouse === null ? null : (
         <PatternState
           isLoading={load.isLoading && load.data === null}
@@ -206,28 +209,31 @@ const CountPanel = (): ReactElement => {
               ),
             ]}
           />
-          <Field
-            label="Not"
-            hint="Miktarını yazmadığınız satırların stoğu olduğu gibi kalır."
-          >
-            {(control) => (
-              <Input
-                {...control}
-                value={note}
-                maxLength={300}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            )}
-          </Field>
-          <div className="mfg-row__actions">
-            <WriteButton
-              type="button"
-              disabled={!isDirty}
-              onClick={() => void save()}
+          <ContentCard>
+            {" "}
+            <Field
+              label="Not"
+              hint="Miktarını yazmadığınız satırların stoğu olduğu gibi kalır."
             >
-              Sayımı kaydet
-            </WriteButton>
-          </div>
+              {(control) => (
+                <Input
+                  {...control}
+                  value={note}
+                  maxLength={300}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              )}
+            </Field>
+            <div className="mfg-row__actions">
+              <WriteButton
+                type="button"
+                disabled={!isDirty}
+                onClick={() => void save()}
+              >
+                Sayımı kaydet
+              </WriteButton>
+            </div>
+          </ContentCard>{" "}
         </PatternState>
       )}
     </div>

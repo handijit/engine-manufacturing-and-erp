@@ -96,9 +96,18 @@ describe("a merge of two cards", () => {
       shop.call("party.contact.merge", { keep: keep.id, merge: gone.id })
     ).toMatchObject({ id: keep.id, name: "Yıldız Mobilya" });
     expect(shop.get("orders.order", order.id)["contact"]).toBe(keep.id);
+    const customers = () =>
+      shop.rows("party.contact", { filters: { kind: ["customer"] } });
+    expect(customers()).toHaveLength(1);
+    const merged = () =>
+      shop.call("party.contact.merged", { contact: keep.id });
+    expect(merged()).toMatchObject({ id: gone.id, name: "Yıldız Mob." });
     expect(
-      shop.rows("party.contact", { filters: { kind: ["customer"] } })
-    ).toHaveLength(1);
+      shop.call("party.contact.unmerge", { merge: gone.id })
+    ).toMatchObject({ id: gone.id, name: "Yıldız Mob." });
+    expect(merged()).toBeNull();
+    expect(customers()).toHaveLength(2);
+    expect(shop.get("orders.order", order.id)["contact"]).toBe(gone.id);
   });
 
   it("calls the ledgers for an account, and every package for both", () => {

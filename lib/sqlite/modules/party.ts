@@ -106,6 +106,19 @@ const partyModule = ({
           return contacts.get(keep);
         },
       }),
+      // The last firm merged into this one, which can still come back.
+      "party.contact.merged": operation({
+        input: z.object({ contact: IN.id }),
+        run: ({ contact }) => party.contacts.lastMerged(contact as never),
+      }),
+      "party.contact.unmerge": operation({
+        input: z.object({ merge: IN.id }),
+        write: true,
+        run: ({ merge }) => {
+          party.contacts.unmerge({ mergeId: merge as never });
+          return contacts.get(merge);
+        },
+      }),
     }),
   };
 };

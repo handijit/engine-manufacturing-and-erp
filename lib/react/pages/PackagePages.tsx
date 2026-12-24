@@ -1,5 +1,9 @@
 import { sayError, useEngine } from "@handijitcom/app-kit/program-react";
-import { RecordPage, useNavigation } from "@handijitcom/app-kit/react";
+import {
+  ContentCard,
+  RecordPage,
+  useNavigation,
+} from "@handijitcom/app-kit/react";
 import { PACKAGE_STATUS_OPTIONS } from "@handijitcom/engine-manufacturing-and-erp";
 import { numberCell } from "@handijitcom/ui/table-cells";
 import type { FC } from "react";
@@ -240,14 +244,17 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
             content: (
               <>
                 {isOpen ? (
-                  <ScanBox
-                    label={
-                      isPallet
-                        ? "Koli, lot ya da ürün okutun"
-                        : "Lot ya da ürün okutun"
-                    }
-                    onCode={read}
-                  />
+                  <ContentCard>
+                    {" "}
+                    <ScanBox
+                      label={
+                        isPallet
+                          ? "Koli, lot ya da ürün okutun"
+                          : "Lot ya da ürün okutun"
+                      }
+                      onCode={read}
+                    />
+                  </ContentCard>
                 ) : null}
                 {isPallet ? (
                   <Lines<Row>

@@ -106,7 +106,7 @@ const TASK_TOURS: readonly GuidedTour<Route>[] = [
   {
     id: "produce",
     title: "Siparişten üretime geçin",
-    summary: "Siparişi yazın, emri açın, serbest bırakın, föyü basın.",
+    summary: "Siparişi yazın, emri açıp başlatın, föyü basın.",
     steps: [
       {
         id: "order",
@@ -238,7 +238,7 @@ const TASK_TOURS: readonly GuidedTour<Route>[] = [
         target: action("Arıza bildir"),
         title: "Arızayı bildirin",
         content:
-          "Arızalı makinenin istasyonunda iş sırasında ve emir serbest bırakılırken uyarı çıkar.",
+          "Arızalı makinenin istasyonunda iş sırasında ve emir başlatılırken uyarı çıkar.",
         route: { view: "maintenance" },
       },
     ],

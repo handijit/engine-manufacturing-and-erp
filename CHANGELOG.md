@@ -30,8 +30,10 @@ First release: the whole Üretim program for a workshop that makes to order and 
 - "Bugün", the tours and the help, moving data in and out, a workshop's sample and its removal, "Geri al".
 - No line asks for its VAT: a product takes its card's rate, else Ayarlar › Firma's; an order's draft shows it at its
   end, where it is changed. An approved order keeps what it was written with.
+- A firm written twice becomes one, and "Birleştirmeyi geri al" makes them two again until something new is written for
+  the one that stayed. A control names the receipt, the order or the nonconformity it was opened for as a link.
 - Requires @handijitcom/engine-kit ^2.27.0, @handijitcom/app-kit ^8.21.0, @handijitcom/ui ^4.25.0,
   @handijitcom/data ^2.19.0, @handijitcom/domain-product ^4.0.0, @handijitcom/domain-stock ^2.8.0,
-  @handijitcom/domain-party ^1.19.0, @handijitcom/domain-commercial-document ^2.25.0,
+  @handijitcom/domain-party ^1.20.0, @handijitcom/domain-attachment ^2.0.0, @handijitcom/domain-commercial-document ^2.25.0,
   @handijitcom/electron ^2.7.0, @handijitcom/print ^1.6.0, @handijitcom/document-theme ^1.8.1,
   @handijitcom/doc-template ^1.8.0 and @handijitcom/report ^1.8.0.

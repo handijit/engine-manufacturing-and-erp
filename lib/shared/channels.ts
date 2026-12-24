@@ -25,6 +25,8 @@ const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
   "bom.bom.activate": "write",
   "bom.explode": "read",
   "party.contact.merge": "write",
+  "party.contact.merged": "read",
+  "party.contact.unmerge": "write",
   "shell.scan.route": "read",
   "core.undo.peek": "read",
   "core.undo": "write",

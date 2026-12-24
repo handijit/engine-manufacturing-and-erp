@@ -1054,7 +1054,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             content:
               cost === null ? (
                 <Alert tone="info">
-                  Maliyet, emir serbest bırakılınca hesaplanır.
+                  Maliyet, emir başlatılınca hesaplanır.
                 </Alert>
               ) : (
                 <CostTable cost={cost} />

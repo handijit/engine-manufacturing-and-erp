@@ -1,5 +1,6 @@
 import { useEngine } from "@handijitcom/app-kit/program-react";
 import { RecordPage, useNavigation } from "@handijitcom/app-kit/react";
+import { ConfirmDialog } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 
 import { CUSTOMERS, Facts, loadingRecord, SUPPLIERS } from "../kit";
@@ -71,11 +72,15 @@ const ContactList = ({
   );
 };
 
+type Merged = { readonly id: string; readonly name: string };
+
 /** A firm: who it is and the papers with it. */
 const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
   const navigation = useNavigation<Route>();
-  const { has } = useEngine();
-  const load = useRecord("contact", id);
+  const { call, has } = useEngine();
+  const load = useRecord("contact", id, () =>
+    call<Merged | null>("party.contact.merged", { contact: id })
+  );
   const steps = useSteps(load.reload);
   const isCustomer = load.data?.row["kind"] === "customer";
   const list: Route = isCustomer
@@ -87,7 +92,7 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
   };
   if (load.data === null)
     return <RecordPage {...loadingRecord({ title: "Firma", back, load })} />;
-  const { row } = load.data;
+  const { detail: merged, row } = load.data;
   const filters = { contact: [id] };
   const name = row["name"] as string;
   return (
@@ -111,7 +116,7 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
             steps.form({
               channel: "party.contact.merge",
               title: "Kayıtları birleştir",
-              description: `Aynı firma iki kez yazılmışsa: seçilen kaydın bütün işlemleri ${name} kaydına geçer, o kayıt kapanır. Geri alınmaz.`,
+              description: `Aynı firma iki kez yazılmışsa: seçilen kaydın bütün işlemleri ${name} kaydına geçer, o kayıt kapanır. Yanlış kaydı seçtiyseniz, ${name} kaydına yeni bir işlem yazılana kadar “Birleştirmeyi geri al” ile dönersiniz.`,
               submitLabel: "Birleştir",
               done: "İki kayıt birleştirildi.",
               fields: {
@@ -133,6 +138,29 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
               input: (values) => ({ ...values, keep: id }),
             })
           ),
+          ...(merged === null
+            ? []
+            : [
+                act("unmerge", "Birleştirmeyi geri al", () =>
+                  steps.show(
+                    <ConfirmDialog
+                      isOpen
+                      title="Birleştirme geri alınsın mı?"
+                      description={`${merged.name} yeniden açılır; kendi belgeleri ve işlemleri ona döner.`}
+                      confirmLabel="Birleştirmeyi geri al"
+                      onClose={steps.close}
+                      onConfirm={async () => {
+                        await steps.go({
+                          channel: "party.contact.unmerge",
+                          input: { merge: merged.id },
+                          done: `Birleştirme geri alındı, ${merged.name} yeniden açıldı.`,
+                        });
+                        steps.close();
+                      }}
+                    />
+                  )
+                ),
+              ]),
           act(
             "remove",
             "Sil",

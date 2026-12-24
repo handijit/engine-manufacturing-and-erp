@@ -26,11 +26,18 @@
 
 /* The filters that are on and what is chosen, over the table in its card. */
 .mfg-chosen {
-  padding: var(--hd-space-3) var(--hd-space-4) 0;
+  padding: var(--app-card-padding);
 }
 
-.mfg-chosen:has(+ :not(.mfg-chosen)) {
-  padding-block-end: var(--hd-space-3);
+.mfg-chosen + .mfg-chosen {
+  padding-block-start: 0;
+}
+
+/* The list's card is their frame. */
+.mfg-chosen > .mfg-chosen__filters {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 /* The filters of Süz, and cards of a page, one under the other. */

@@ -170,7 +170,7 @@ describe("a control plan", () => {
 describe("the control of what comes in (S16)", () => {
   it("frees the lot that passes and holds the one that does not", () => {
     const { lotOf, receive, rod, shop, waiting } = rods();
-    const { lots } = receive(
+    const { id: receipt, lots } = receive(
       { lotNo: "A", quantity: 200 },
       { lotNo: "B", quantity: 200 }
     );
@@ -255,6 +255,9 @@ describe("the control of what comes in (S16)", () => {
     expect(shop.get(INSPECTION, a.inspection)).toMatchObject({
       result: "passed",
       paper: "MKB2026000000001",
+      receipt,
+      order: null,
+      nonconformity: null,
       stage: "incoming",
     });
     expect(shop.refused(`${INSPECTION}:save`, {}).code).toBe("WRONG_STATUS");
