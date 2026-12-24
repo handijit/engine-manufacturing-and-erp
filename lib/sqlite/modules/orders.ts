@@ -26,6 +26,7 @@ import {
 } from "../papers";
 import type { Papers } from "../papers";
 import { POSTING_SOURCE } from "../production/orders";
+import type { OrderSteps } from "../production/steps";
 import type { Production } from "../production/orders";
 import { productRef } from "../recipes";
 import { hit } from "../world";
@@ -51,12 +52,13 @@ type OrdersParts = {
   readonly packages: Packages;
   readonly papers: Papers;
   readonly production: Production;
+  readonly making: OrderSteps;
 };
 
 /** `orders`: what customers want, how far each is, and what was sent to them. */
 const ordersModule = (
   world: MfgWorld,
-  { goods, lots, packages, papers, production }: OrdersParts
+  { goods, lots, making, packages, papers, production }: OrdersParts
 ): OperationTable => {
   const { clock, documents, headsOf, operations, read, recipes, registry } =
     world;
@@ -198,9 +200,11 @@ const ordersModule = (
         input: inOrder.extend({
           /** The order's lines to be made; default all of them. */
           lines: z.array(IN.id).min(1).max(500).optional(),
+          /** Starts them at once; default they wait as drafts. */
+          isToStart: z.boolean().default(false),
         }),
         write: true,
-        run: ({ lines: wanted, order: id }) => {
+        run: ({ isToStart, lines: wanted, order: id }) => {
           const paper = papers.approve(openOrder(papers, "sales_order", id));
           const left = papers.remaining(paper);
           const work = workOf(id).filter(isLive);
@@ -242,7 +246,13 @@ const ordersModule = (
                 ? `Yürürlükte reçetesi olmayan ürün var: ${[...new Set(withoutRecipe)].join(", ")}. Önce reçetesini yazın.`
                 : "Üretilecek miktar yok: kalanın hepsi stokta ya da emri açılmış."
             );
-          return { orders: made, withoutRecipe: [...new Set(withoutRecipe)] };
+          return {
+            orders: made,
+            withoutRecipe: [...new Set(withoutRecipe)],
+            warnings: isToStart
+              ? [...new Set(made.flatMap((each) => making.start(each.id)))]
+              : [],
+          };
         },
       }),
       "orders.progress": operation({

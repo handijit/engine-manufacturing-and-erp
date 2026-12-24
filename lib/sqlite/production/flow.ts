@@ -13,7 +13,7 @@ const PROGRAM_ACTOR = "program";
 
 /** The steps of a work order (engine document 3.1, `mfg_work_order.status`). */
 const STEPS = {
-  release: { label: "Serbest bırak", from: ["draft"], to: "released" },
+  release: { label: "Başlat", from: ["draft"], to: "released" },
   withdraw: { label: "Taslağa al", from: ["released"], to: "draft" },
   start: { label: "Üretime başla", from: ["released"], to: "in_progress" },
   complete: { label: "Tamamla", from: ["in_progress"], to: "completed" },

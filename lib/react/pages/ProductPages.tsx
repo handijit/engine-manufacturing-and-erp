@@ -58,7 +58,7 @@ import type { Route } from "../routes";
 import { ProductRules } from "../rules";
 import { useRecord, useSteps } from "../steps";
 import type { Steps } from "../steps";
-import { newWorkOrder } from "./WorkOrderPages";
+import { useNewWorkOrder } from "./WorkOrderPages";
 import type { Cost } from "./WorkOrderPages";
 
 const ofType = (id: string, label: string, type: string) => ({
@@ -735,6 +735,7 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
     return rows;
   });
   const steps = useSteps(load.reload);
+  const newWorkOrder = useNewWorkOrder(steps);
   const form = useProductForm(vatOf(load.data?.row));
   const back = {
     label: "Ürünler",
@@ -806,11 +807,10 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           : current !== undefined
             ? {
                 nextStep: {
-                  label: "Üretim emri aç",
+                  label: "Üretim emri aç ve başlat",
                   isWrite: true,
                   onClick: () =>
                     newWorkOrder(
-                      steps,
                       (order) =>
                         navigation.navigate({ view: "work-order", id: order }),
                       { product: id }

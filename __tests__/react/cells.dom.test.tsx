@@ -114,8 +114,7 @@ describe("the lines of a draft order", () => {
     );
 
     await press("button", "Ürün ekle");
-    const table = screen.getByRole("table", { name: "Satırlar" });
-    fireEvent.click(await within(table).findByText("Sandalye"));
+    fireEvent.click(await screen.findByRole("option", { name: "Sandalye" }));
     expect(linesOf(shop, order)).toHaveLength(1);
   });
 

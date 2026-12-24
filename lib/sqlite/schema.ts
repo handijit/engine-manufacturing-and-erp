@@ -148,10 +148,12 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       kind: choice(POSTING_KINDS),
       at: instant,
       note: text,
+      // The entry of goods whose materials without a lot this issue took by itself.
+      output_id: optionalRef("mfg_posting"),
       reversed_at: optionalInstant,
       reverse_reason: text,
     },
-    index: [["work_order_id", "at"], ["at"]],
+    index: [["work_order_id", "at"], ["at"], ["output_id"]],
     checks: ["(reversed_at IS NULL) = (reverse_reason = '')"],
   },
   // shopfloor

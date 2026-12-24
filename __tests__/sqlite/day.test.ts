@@ -25,9 +25,11 @@ describe("a hundred tables from their order to their shipment (S01, S12)", () =>
     expect(now()["status"]).toBe("open");
 
     // Both materials are short: they are ordered, come in as lots and are freed.
-    expect(shop.refused("workorders.release", { order: id }).message).toMatch(
-      /Vida 400/u
-    );
+    const free = () =>
+      shop
+        .call<{ missing: number }[]>("workorders.availability", { order: id })
+        .map(({ missing }) => missing / ONE);
+    expect(free()).toEqual([100, 400]);
     const needs =
       shop.call<{ product: string; toOrder: number }[]>("purchasing.needs");
     const [bought] = shop.call<Row[]>("purchasing.createOrders", {
@@ -55,21 +57,23 @@ describe("a hundred tables from their order to their shipment (S01, S12)", () =>
     );
     const lot = lots[0]?.lot as string;
     expect(shop.get("purchasing.order", bought.id)["status"]).toBe("received");
-    expect(shop.refused("workorders.release", { order: id }).message).toMatch(
-      /Tabla 100/u
-    );
+    expect(free()).toEqual([100, 0]);
     shop.call("stock.lot.setState", { lot, state: "released" });
-    shop.call("workorders.release", { order: id });
+    expect(
+      shop.call<{ warnings: string[] }>("workorders.release", { order: id })
+        .warnings
+    ).toEqual([]);
     expect(now()["status"]).toBe("in_production");
 
-    const [board, screws] = detail(id).materials.map(
-      ({ material }) => material
-    );
+    // Only the boards' lot is read; the screws go by the recipe.
     shop.call("workorders.issue", {
       order: id,
       lines: [
-        { material: board, lot, quantity: 100 * ONE },
-        { material: screws, quantity: 400 * ONE },
+        {
+          material: detail(id).materials[0]?.material,
+          lot,
+          quantity: 100 * ONE,
+        },
       ],
     });
     const scratched = reason("scrap", "Çizik").id;
@@ -85,9 +89,7 @@ describe("a hundred tables from their order to their shipment (S01, S12)", () =>
       { order: id, quantity: 98 * ONE }
     );
     expect(now()).toMatchObject({ made_rate: 9_800, shipped_rate: 0 });
-    expect(shop.call<Row>("workorders.close", { order: id })["status"]).toBe(
-      "closed"
-    );
+    expect(shop.get("workorders.order", id)["status"]).toBe("closed");
 
     const box = shop.save("trace.package", {});
     shop.call("trace.package.scanIn", {

@@ -2,7 +2,6 @@ import {
   BREAKDOWN,
   EQUIPMENT,
 } from "@handijitcom/engine-manufacturing-and-erp";
-import type { EquipmentState } from "@handijitcom/engine-manufacturing-and-erp";
 import { uniqueKey } from "@handijitcom/data";
 import type { ObjectId, PlanRuleId } from "@handijitcom/domain-asset";
 import type { RecordService } from "@handijitcom/engine-kit";
@@ -452,32 +451,7 @@ const equipmentModule = (
       }),
       "equipment.station.status": operation({
         input: z.object({ workcenters: z.array(IN.id).max(1_000).default([]) }),
-        run: ({ workcenters }) => {
-          const asked = new Set(workcenters);
-          return cards(
-            "o.status <> 'inactive' AND t.workcenter_id IS NOT NULL"
-          ).flatMap((row) => {
-            const station = row.workcenter_id as string;
-            if (asked.size > 0 && !asked.has(station)) return [];
-            const state = equipment.stateOf(
-              row,
-              row.object_status,
-              equipment.plansOf(row)
-            );
-            return (["faulty", "due"] as readonly EquipmentState[]).includes(
-              state
-            )
-              ? [
-                  {
-                    workcenter: station,
-                    equipment: row.id,
-                    name: row.name,
-                    state,
-                  },
-                ]
-              : [];
-          });
-        },
+        run: ({ workcenters }) => equipment.pressingAt(workcenters),
       }),
       "equipment.maintenance.complete": operation({
         input: z.object({

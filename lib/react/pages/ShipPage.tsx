@@ -1,6 +1,10 @@
 import { today } from "@handijitcom/date";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
-import { useLanding, useNavigation, Wizard } from "@handijitcom/app-kit/react";
+import {
+  NewRecordPage,
+  useLanding,
+  useNavigation,
+} from "@handijitcom/app-kit/react";
 import { Alert, FormGrid, toast } from "@handijitcom/ui";
 import type { FC } from "react";
 import { useState } from "react";
@@ -39,8 +43,11 @@ type Contents = {
 };
 type Scanned = { readonly kind: string; readonly id: string } | null;
 
+const PAPER = ["contact", "date"] as const;
+const MORE = ["dispatchNo", "plate", "driver", "reason", "note"] as const;
+
 /**
- * Sevk et: what of an order leaves, by lots and boxes, then its paper. The lots of the nearest date
+ * Sevk et: what of an order leaves, by lots and boxes, and to whom. The lots of the nearest date
  * are offered first; a lot or a box that is read is added.
  */
 const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
@@ -197,10 +204,10 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
     ({ id, parent }) => !boxes.some((box) => box.id === id || box.id === parent)
   );
   return (
-    <Wizard
+    <NewRecordPage
       title="Sevk et"
       testId="new-shipment"
-      finishLabel="Sevk et"
+      saveLabel="Sevk et"
       isDirty={isTouched}
       isLoading={load.isLoading && load.data === null}
       error={load.error}
@@ -214,7 +221,7 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
               : { view: "orders", tab: "shipments" }
         )
       }
-      onFinish={async () => {
+      onSave={async () => {
         const values = form.read();
         try {
           const answer = await call<{
@@ -245,117 +252,109 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
           throw said === null ? new Error("İşaretli alanı düzeltin.") : failure;
         }
       }}
-      steps={[
-        {
-          id: "goods",
-          label: "Ürünler ve koliler",
-          validate: () =>
-            chosen.length + boxes.length === 0
-              ? "Sevk edilecek ürünü ya da koliyi seçin."
-              : null,
-          render: () => (
-            <div className="mfg-cards">
-              <ScanBox label="Koli ya da lot okutun" onCode={read} />
-              {missing.length === 0 ? null : (
-                <Alert tone="info">
-                  {`Siparişin tamamı çıkmıyor: ${missing.map(({ name }) => name).join(", ")}. Kalan, siparişte bekler.`}
-                </Alert>
-              )}
-              <StandsTable
-                title="Ürünler"
-                label="Sevk edilecek"
-                stands={stands}
-                shares={shares}
-                empty={
-                  order === undefined
-                    ? "Lot etiketini okutun ya da aşağıdan lot seçin."
-                    : "Bu siparişin serbest stoğu yok."
-                }
-                onType={(key, typedQuantity) => {
-                  setTouched(true);
-                  setTyped((before) => ({ ...before, [key]: typedQuantity }));
-                }}
-              />
-              {order === undefined ? (
-                <RecordPicker
-                  label="Lot seç"
-                  channel="stock.lot"
-                  filters={{ state: ["released"] }}
-                  value={null}
-                  onChange={(id) => {
-                    if (id !== null) void addLot(id);
-                  }}
-                />
-              ) : null}
-              <Lines<Box>
-                title="Eklenen koliler"
-                rows={boxes}
-                keyOf={({ id }) => id}
-                empty="Koli eklenmedi."
-                columns={[
-                  col("code", "Koli", ({ code }) => code, FIXED),
-                  col("contents", "İçerik", ({ contents }) => contents),
-                  actions(({ code, id }) => (
-                    <RowButton
-                      aria-label={`Koliyi çıkar: ${code}`}
-                      isWrite={false}
-                      onClick={() =>
-                        setBoxes((before) =>
-                          before.filter((box) => box.id !== id)
-                        )
-                      }
-                    >
-                      Çıkar
-                    </RowButton>
-                  )),
-                ]}
-              />
-              {free.length === 0 ? null : (
-                <Lines<Row>
-                  title="Sevke hazır koliler"
-                  rows={free}
-                  keyOf={({ id }) => id}
-                  empty="Kapalı koli yok."
-                  onOpen={({ id }) =>
+      validate={() =>
+        !form.isValid()
+          ? "İşaretli alanları düzeltin."
+          : chosen.length + boxes.length === 0
+            ? "Sevk edilecek ürünü ya da koliyi seçin."
+            : null
+      }
+      hasMoreProblem={form.hasProblem(MORE)}
+      more={<FormGrid>{form.draw({ keys: MORE })}</FormGrid>}
+    >
+      <div className="mfg-cards">
+        <FormGrid>{form.draw({ keys: PAPER })}</FormGrid>
+        <ScanBox label="Koli ya da lot okutun" onCode={read} />
+        {missing.length === 0 ? null : (
+          <Alert tone="info">
+            {`Siparişin tamamı çıkmıyor: ${missing.map(({ name }) => name).join(", ")}. Kalan, siparişte bekler.`}
+          </Alert>
+        )}
+        <StandsTable
+          title="Ürünler"
+          label="Sevk edilecek"
+          stands={stands}
+          shares={shares}
+          empty={
+            order === undefined
+              ? "Lot etiketini okutun ya da aşağıdan lot seçin."
+              : "Bu siparişin serbest stoğu yok."
+          }
+          onType={(key, typedQuantity) => {
+            setTouched(true);
+            setTyped((before) => ({ ...before, [key]: typedQuantity }));
+          }}
+        />
+        {order === undefined ? (
+          <RecordPicker
+            label="Lot seç"
+            channel="stock.lot"
+            filters={{ state: ["released"] }}
+            value={null}
+            onChange={(id) => {
+              if (id !== null) void addLot(id);
+            }}
+          />
+        ) : null}
+        {boxes.length === 0 ? null : (
+          <Lines<Box>
+            title="Eklenen koliler"
+            rows={boxes}
+            keyOf={({ id }) => id}
+            empty="Koli eklenmedi."
+            columns={[
+              col("code", "Koli", ({ code }) => code, FIXED),
+              col("contents", "İçerik", ({ contents }) => contents),
+              actions(({ code, id }) => (
+                <RowButton
+                  aria-label={`Koliyi çıkar: ${code}`}
+                  isWrite={false}
+                  onClick={() =>
+                    setBoxes((before) => before.filter((box) => box.id !== id))
+                  }
+                >
+                  Çıkar
+                </RowButton>
+              )),
+            ]}
+          />
+        )}
+        {free.length === 0 ? null : (
+          <Lines<Row>
+            title="Sevke hazır koliler"
+            rows={free}
+            keyOf={({ id }) => id}
+            empty="Kapalı koli yok."
+            onOpen={({ id }) =>
+              void addBox(id).catch((error: unknown) =>
+                toast.error((error as Error).message)
+              )
+            }
+            columns={[
+              col("code", "Koli", ({ code }) => code as string, FIXED),
+              col(
+                "contents",
+                "İçerik",
+                ({ contents }) => (contents ?? "Palet") as string
+              ),
+              actions(({ code, id }) => (
+                <RowButton
+                  aria-label={`Koliyi ekle: ${code as string}`}
+                  isWrite={false}
+                  onClick={() =>
                     void addBox(id).catch((error: unknown) =>
                       toast.error((error as Error).message)
                     )
                   }
-                  columns={[
-                    col("code", "Koli", ({ code }) => code as string, FIXED),
-                    col(
-                      "contents",
-                      "İçerik",
-                      ({ contents }) => (contents ?? "Palet") as string
-                    ),
-                    actions(({ code, id }) => (
-                      <RowButton
-                        aria-label={`Koliyi ekle: ${code as string}`}
-                        isWrite={false}
-                        onClick={() =>
-                          void addBox(id).catch((error: unknown) =>
-                            toast.error((error as Error).message)
-                          )
-                        }
-                      >
-                        Ekle
-                      </RowButton>
-                    )),
-                  ]}
-                />
-              )}
-            </div>
-          ),
-        },
-        {
-          id: "paper",
-          label: "Sevk bilgileri",
-          validate: () =>
-            form.isValid() ? null : "İşaretli alanları düzeltin.",
-          render: () => <FormGrid>{form.draw()}</FormGrid>,
-        },
-      ]}
-    />
+                >
+                  Ekle
+                </RowButton>
+              )),
+            ]}
+          />
+        )}
+      </div>
+    </NewRecordPage>
   );
 };
 

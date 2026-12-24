@@ -113,15 +113,15 @@ const TASK_TOURS: readonly GuidedTour<Route>[] = [
         target: action("Yeni sipariş"),
         title: "Siparişi yazın",
         content:
-          "Müşteriyi, ürünleri ve termini girin. Siparişin sayfasında Üretim emri aç'a basınca eksik kalan miktar için emir açılır.",
+          "Müşteriyi, ürünleri ve termini girin. Siparişin sayfasında Üretim emri aç ve başlat'a basınca eksik kalan miktar için emir açılır, operasyonları istasyonların sırasına girer.",
         route: { view: "orders" },
       },
       {
         id: "release",
         target: nextStep,
-        title: "Emri serbest bırakın",
+        title: "Biteni girin",
         content:
-          "Taslak emirde malzeme yeterli mi görünür. Serbest bırakınca operasyonlar istasyonların sırasına girer ve föy basılır.",
+          "Sıradaki adım tek düğmededir. Mamul gir ile biten ürün depoya girer, lotu izlenmeyen malzeme stoktan düşer; miktar dolunca emir kapanır.",
         route: { view: "work-orders" },
         open: listRow,
       },

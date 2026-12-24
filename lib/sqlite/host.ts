@@ -44,6 +44,7 @@ import { createOrderCosts } from "./production/costs";
 import { createOperationEvents } from "./production/events";
 import { createOrderFlow } from "./production/flow";
 import { createProduction } from "./production/orders";
+import { createOrderSteps } from "./production/steps";
 import { createQuality } from "./quality";
 import { ENGINE } from "./schema";
 import { createTrace } from "./trace";
@@ -99,10 +100,18 @@ const createMfgDataHost = ({
       const orderCost = createOrderCosts(world, { costing, production });
       const quality = createQuality(world, { lots });
       const equipment = createEquipment(world);
+      const steps = createOrderSteps(world, {
+        equipment,
+        flow,
+        goods,
+        orderCost,
+        production,
+      });
       const events = createOperationEvents(world, {
         equipment,
         production,
         quality,
+        steps,
       });
       const papers = createPapers(world);
       const leavings = createLeavings(world, { goods, lots, papers });
@@ -118,7 +127,14 @@ const createMfgDataHost = ({
         ...catalogModule(world),
         ...bomModule(world),
         ...stockModule(world, { labels, leavings, lots, papers, quality }),
-        ...ordersModule(world, { goods, lots, packages, papers, production }),
+        ...ordersModule(world, {
+          goods,
+          lots,
+          packages,
+          papers,
+          production,
+          making: steps,
+        }),
         ...purchasingModule(world, { goods, papers, production }),
         ...workordersModule(world, {
           costing,
@@ -128,6 +144,7 @@ const createMfgDataHost = ({
           orderCost,
           production,
           quality,
+          steps,
         }),
         ...shopfloorModule(world, { events }),
         ...outsourcingModule(world, { events, production }),

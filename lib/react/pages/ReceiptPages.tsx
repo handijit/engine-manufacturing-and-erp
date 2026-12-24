@@ -2,11 +2,11 @@ import { today } from "@handijitcom/date";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import {
   ContentCard,
+  NewRecordPage,
   PatternState,
   RecordPage,
   useLanding,
   useNavigation,
-  Wizard,
 } from "@handijitcom/app-kit/react";
 import {
   OUTPUT,
@@ -32,7 +32,8 @@ type OrderLine = {
   readonly left: number;
   readonly unitPrice: number | null;
 };
-const HEAD = ["contact", "date", "dispatchNo", "note"] as const;
+const PAPER = ["contact", "date", "dispatchNo", "lines"] as const;
+const MORE = ["note"] as const;
 
 const ReceiptForm = ({
   initial,
@@ -106,10 +107,10 @@ const ReceiptForm = ({
     initial,
   });
   return (
-    <Wizard
+    <NewRecordPage
       title="Mal kabul"
       testId="new-receipt"
-      finishLabel="Kabul et"
+      saveLabel="Kabul et"
       isDirty={!isPosted && form.values !== initial}
       onCancel={() =>
         navigation.navigate(
@@ -118,7 +119,7 @@ const ReceiptForm = ({
             : { view: "purchase-order", id: order }
         )
       }
-      onFinish={async () => {
+      onSave={async () => {
         const values = form.read();
         try {
           const answer = await call<{
@@ -142,22 +143,12 @@ const ReceiptForm = ({
           throw said === null ? new Error("İşaretli alanı düzeltin.") : failure;
         }
       }}
-      steps={[
-        {
-          id: "paper",
-          label: "Tedarikçi ve irsaliye",
-          validate: () =>
-            form.isValid(HEAD) ? null : "İşaretli alanları düzeltin.",
-          render: () => <FormGrid>{form.draw({ keys: HEAD })}</FormGrid>,
-        },
-        {
-          id: "goods",
-          label: "Gelen ürünler",
-          validate: () => (form.isValid() ? null : "İşaretli alanı düzeltin."),
-          render: () => <FormGrid>{form.draw({ keys: ["lines"] })}</FormGrid>,
-        },
-      ]}
-    />
+      validate={() => (form.isValid() ? null : "İşaretli alanları düzeltin.")}
+      hasMoreProblem={form.hasProblem(MORE)}
+      more={<FormGrid>{form.draw({ keys: MORE })}</FormGrid>}
+    >
+      <FormGrid>{form.draw({ keys: PAPER })}</FormGrid>
+    </NewRecordPage>
   );
 };
 
@@ -165,7 +156,7 @@ const ReceiptForm = ({
 const NewReceiptPage: FC<{ readonly order?: string }> = ({ order }) => {
   const { call } = useEngine();
   const load = useLoad(async (): Promise<ActionValues> => {
-    if (order === undefined) return { date: today(), lines: [] };
+    if (order === undefined) return { date: today(), lines: [{}] };
     const [row, lines] = await Promise.all([
       call<Row>("purchasing.order:get", order),
       call<readonly OrderLine[]>("purchasing.order.detail", { order }),

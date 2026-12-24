@@ -37,8 +37,8 @@ type Found = Material & {
 };
 
 /**
- * Malzeme çek: what the order still takes, offered from the lots of the nearest date; a lot that is
- * read takes the place of the offer.
+ * Malzeme çek: the lots the order still takes, those of the nearest date offered first; a lot that is
+ * read takes the place of the offer. Goods without a lot may be taken too.
  */
 const IssueDialog = ({
   materials,
@@ -79,10 +79,12 @@ const IssueDialog = ({
     ...read.filter(({ key }) => !load.data?.some((stand) => stand.key === key)),
   ];
   const shares = shareOut(stands, {
-    wanted: waiting.map(({ issued, material, required }) => ({
-      of: material as string,
-      quantity: required - issued,
-    })),
+    // Goods without a lot go by the recipe as the product comes in; here only by hand.
+    wanted: waiting.flatMap(({ isLotTracked, issued, material, required }) =>
+      isLotTracked
+        ? [{ of: material as string, quantity: required - issued }]
+        : []
+    ),
     boxed: [],
     typed,
   });
@@ -192,6 +194,12 @@ const IssueDialog = ({
             }
           />
         </PatternState>
+        {waiting.some(({ isLotTracked }) => !isLotTracked) ? (
+          <p>
+            Lotu izlenmeyen malzeme mamul girilince reçeteye göre kendiliğinden
+            düşer. Şimdi çekmek isterseniz miktarını yazın.
+          </p>
+        ) : null}
         <Field
           label="Tarihi geçen lotun gerekçesi"
           hint="Yalnız tavsiye edilen tüketim tarihi geçmiş lot çekilirken gerekir."

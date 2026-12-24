@@ -4,7 +4,7 @@ import { WORK_ORDER_STATUS_OPTIONS } from "../lists";
 
 /**
  * Üretim emri (`workorders.order`): what is to be made, by when, for whom. Its state moves
- * by its own steps only; its materials and operations are copied from the recipe at release.
+ * by its own steps only; its materials and operations are copied from the recipe as it starts.
  */
 const WORK_ORDER = defineRecord({
   id: "work_order",
@@ -79,7 +79,7 @@ const WORK_ORDER = defineRecord({
     lot_no: { kind: "text", label: "Lot", readOnly: true },
     release_note: {
       kind: "text",
-      label: "Eksikle bırakma gerekçesi",
+      label: "Eksikle başlama nedeni",
       readOnly: true,
     },
     is_late: { kind: "boolean", label: "Termini geçti", readOnly: true },

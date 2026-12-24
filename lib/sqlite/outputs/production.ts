@@ -55,7 +55,7 @@ ${fields(
   ["Termin", '{{order.due_on | day | default:"–"}}'],
   ["Müşteri siparişi", '{{order.order_number | default:"–"}}'],
   ["Reçete sürümü", "{{order.revision}}"],
-  ["Serbest bırakıldı", "{{order.released_at | datetime}}", 2]
+  ["Başladı", "{{order.released_at | datetime}}", 2]
 )}
 <img class="hd-code" alt="" src="{{order.code | qr}}">
 </div>
@@ -178,7 +178,7 @@ const registerProductionPapers = (
     if (order["status"] === "draft")
       refuse(
         "WRONG_STATUS",
-        "Taslak emrin föyü ve çekme listesi basılmaz. Önce emri serbest bırakın."
+        "Taslak emrin föyü ve çekme listesi basılmaz. Önce emri başlatın."
       );
     return order;
   };

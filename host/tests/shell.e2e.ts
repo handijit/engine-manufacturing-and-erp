@@ -76,7 +76,7 @@ test("the program is read-only while its license is not valid", async () => {
   }
   // The workshop's cards write nothing either, and a paper still prints.
   await menu(page, "Üretim emirleri");
-  await tab(page, /^Serbest/);
+  await tab(page, /^Sırada/);
   await openRow(page, /UE-0012/);
   await tab(page, /^Operasyonlar/);
   await expect(button(page, /^Başlat: Kesim/)).toBeDisabled();

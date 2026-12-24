@@ -135,7 +135,7 @@ describe("an order's cost", () => {
       lastOrder: { code: "UE-0001", ...cost },
     });
     shop.call("workorders.receiveOutput", { order: id, quantity: 10 * ONE });
-    shop.call("workorders.close", { order: id });
+    expect(shop.get("workorders.order", id)["status"]).toBe("closed");
     shop.save(
       "catalog.product",
       { purchase_price: 500 * LIRA },

@@ -107,8 +107,7 @@ describe("the reports", () => {
       order: made.id,
       quantity: 8 * ONE,
     });
-    shop.call("workorders.close", { order: made.id, reason: "Fire" });
-    // Closed: the cost it was closed with.
+    // Eight and the two spoilt are the ten: it closed with this cost.
     expect(costs()).toMatchObject({ day: TODAY, good: 8 * ONE });
     expect(report(world, "orders.progress")).toEqual([
       expect.objectContaining({ made: 8 * ONE, operation: "" }),

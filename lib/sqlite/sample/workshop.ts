@@ -333,12 +333,6 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
       });
     });
   };
-  const close = (offset: number, name: string): void => {
-    plan(offset, "18:45", () => {
-      call("workorders.close", { order: idOf(name) });
-    });
-  };
-
   type Pending = SampleRow & { readonly plan_name: string };
   /** The control that waits, of a product or of an order's work. */
   const check = (
@@ -534,7 +528,6 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
     good: 39,
   });
   store(-52, "tops", "Masa tablası", 39);
-  close(-52, "tops");
 
   make(-54, "legs", "Masa ayağı", 170, -48);
   start(-54, "legs");
@@ -556,7 +549,6 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
     stop: [25, "Ayar"],
   });
   store(-51, "legs", "Masa ayağı", 166);
-  close(-51, "legs");
 
   make(-50, "frames", "Sandalye iskeleti", 124, -44);
   start(-50, "frames");
@@ -578,7 +570,6 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
     stop: [40, "Arıza"],
   });
   store(-48, "frames", "Sandalye iskeleti", 122);
-  close(-48, "frames");
 
   make(-50, "seats", "Sandalye oturağı", 124, -44);
   start(-50, "seats");
@@ -599,7 +590,6 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
     stop: [30, "Planlı mola"],
   });
   store(-46, "seats", "Sandalye oturağı", 122);
-  close(-46, "seats");
 
   // The varnish of the tables was a firm's: the workshop's booth was full.
   makeFor(-44, "08:00", "cafe", [
@@ -625,7 +615,6 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
   });
   store(-38, "tables", TABLE, 30);
   check(-38, "19:00", { middle: 1_600 });
-  close(-37, "tables");
 
   start(-36, "chairs");
   did(-35, "chairs", {
@@ -654,7 +643,6 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
     good: 108,
   });
   store(-33, "chairs", CHAIR, 108);
-  close(-32, "chairs");
   // Chairs looked at again off the shelf; the last ones stood too high.
   for (const [offset, fault] of [
     [-32, 0],
@@ -694,7 +682,8 @@ const WORKSHOP_SAMPLE: SampleScript = (call, context) => {
     minutes: 104,
     good: 12,
   });
-  store(-10, "bodies", "Dolap gövdesi", 12);
+  // Two still stand at the station.
+  store(-10, "bodies", "Dolap gövdesi", 10);
 
   make(-6, "doors", "Dolap kapağı", 24, 2, { priority: 5 });
   start(-6, "doors");

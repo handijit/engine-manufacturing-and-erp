@@ -44,19 +44,13 @@ const CUPBOARD = "UE-0012";
 const TASKS: readonly Task[] = [
   {
     id: "G1",
-    budget: 7,
+    budget: 5,
     run: async ({ page }) => {
       await menu(page, "Siparişler");
       await openRow(page, /SIP2026000000007/);
-      await button(page, "Üretim emri aç").click();
+      await button(page, "Üretim emri aç ve başlat").click();
       await said(page, new RegExp(MADE));
-      await button(page, "Serbest bırak").click();
-      const reason = field(page, "Eksikle bırakma gerekçesi");
-      await button(page, "İleri").waitFor();
-      if ((await reason.count()) > 0) await reason.fill("Malzeme yolda");
-      await button(page, "İleri").click();
-      await button(page, "Serbest bırak").click();
-      await said(page, `${MADE} serbest bırakıldı.`);
+      await button(page, "Föyü yazdır").click();
       await closePreview(page);
     },
   },
@@ -100,7 +94,6 @@ const TASKS: readonly Task[] = [
       await page.getByTestId("purchase-order").waitFor();
       await button(page, "Mal kabul").click();
       await field(page, /irsaliye/).fill("IRS-77");
-      await button(page, "İleri").click();
       await button(page, "Kabul et").click();
       await page.getByTestId("receipt").waitFor();
       await said(page, "IRS-77");
@@ -131,7 +124,6 @@ const TASKS: readonly Task[] = [
       await said(page, /L-0021 eklendi/);
       await button(page, "Kapat").click();
       await button(page, "Sevk et").click();
-      await button(page, "İleri").click();
       await find(page.getByRole("combobox", { name: "Müşteri" }), "Kafe Çınar");
       await button(page, "Sevk et").click();
       await page.getByTestId("shipment").waitFor();

@@ -157,7 +157,7 @@ const createProduction = (
       refuse(
         "WRONG_STATUS",
         row.status === "draft"
-          ? `${row.code} henüz serbest bırakılmadı.`
+          ? `${row.code} henüz başlatılmadı.`
           : `${row.code} ${row.status === "closed" ? "kapalı" : "iptal edildi"}; kayıt yazılmaz.`,
         { details: { status: row.status } }
       );

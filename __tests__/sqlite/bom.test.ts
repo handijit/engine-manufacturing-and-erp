@@ -184,7 +184,7 @@ describe("a recipe", () => {
     expect(save([])[0]).toEqual(["components"]);
     expect(save([{ product: screw.id, quantity: ONE, unit: "kg" }])).toEqual([
       ["components"],
-      "Vida kg ile ölçülmüyor. adet yazın ya da ürün kartına ikinci birimi ekleyin.",
+      "Vida kg ile ölçülmüyor. adet yazın ya da ürün kaydına ikinci birimi ekleyin.",
     ]);
     expect(save([{ product: table.id, quantity: ONE }])[0]).toEqual([
       "components",

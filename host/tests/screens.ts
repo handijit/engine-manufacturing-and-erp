@@ -119,7 +119,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     {
       name: "Üretim emirleri",
       open: { menu: "Üretim emirleri" },
-      tabs: ["Taslak", "Serbest", "Üretimde", "Tamamlandı", "Tümü"],
+      tabs: ["Taslak", "Sırada", "Üretimde", "Tamamlandı", "Tümü"],
     },
     {
       name: "Üretim emri",
@@ -319,7 +319,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
       name: "Ürün",
       open: steps(at("Ürünler ve reçeteler"), tab("Mamuller"), row()),
       tabs: ["Özet", "Reçete", "Operasyonlar", "Maliyet", "Stok"],
-      dialogs: [dialog("Üretim emri aç"), more("Düzenle")],
+      dialogs: [dialog("Üretim emri aç ve başlat"), more("Düzenle")],
     },
     {
       name: "Personel",

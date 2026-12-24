@@ -111,7 +111,7 @@ const useQueue = () => {
 
 const NOTHING_WAITS = {
   title: "Bekleyen operasyon yok.",
-  description: "Serbest bırakılan emirlerin operasyonları burada sıraya girer.",
+  description: "Başlayan emirlerin operasyonları burada sıraya girer.",
 } as const;
 
 /** İş sırası: each station's work under it, dragged to the order it is done in. */

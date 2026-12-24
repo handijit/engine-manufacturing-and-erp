@@ -17,7 +17,7 @@ import type {
   RefOptions,
 } from "@handijitcom/app-kit/records";
 import { isFieldVisible } from "@handijitcom/engine-kit";
-import { FormGrid, FormGridItem } from "@handijitcom/ui";
+import { Disclosure, FormGrid, FormGridItem } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
@@ -47,6 +47,8 @@ type ActionFormProps = FormSpec & {
   readonly title: string;
   readonly description?: ReactNode;
   readonly submitLabel: string;
+  /** Fields that come filled or are seldom asked: under a closed "Diğer bilgiler". */
+  readonly more?: readonly string[];
   /** Writes; a refusal is said under its field, or at the foot when it has none here. */
   readonly onSubmit: (values: ActionValues) => Promise<unknown>;
   readonly onClose: () => void;
@@ -119,6 +121,8 @@ type Fields = {
   readonly read: () => ActionValues;
   /** Puts a refusal under the field it names; the sentence when it names none of these. */
   readonly refuse: (failure: unknown) => string | null;
+  /** Whether one of the fields named has a problem to show. */
+  readonly hasProblem: (keys: readonly string[]) => boolean;
   /** The fields named, as a record's form draws them. */
   readonly draw: (options?: {
     readonly keys?: readonly string[];
@@ -176,6 +180,7 @@ const useFields = ({
       setProblems(Object.fromEntries(placed) as Problems);
       return placed.length === 0 ? sayError(failure) : null;
     },
+    hasProblem: (keys) => keys.some((key) => problems[key] !== undefined),
     draw: ({ isNarrow = false, keys } = {}) =>
       only(keys).map(([key, field]) => {
         const label = own(field.label);
@@ -234,6 +239,7 @@ const ActionForm = ({
   initial,
   isDirty,
   isWrite = true,
+  more = [],
   onClose,
   onSubmit,
   renderField,
@@ -245,6 +251,8 @@ const ActionForm = ({
   const form = useFields({ check, fields, initial, renderField });
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setSaving] = useState(false);
+  const [isMoreOpen, setMoreOpen] = useState(false);
+  const { form: words } = useRecordTexts();
   const submit = async (): Promise<void> => {
     setError(null);
     if (!form.isValid()) return;
@@ -282,7 +290,24 @@ const ActionForm = ({
         {children === undefined ? null : (
           <FormGridItem span={12}>{children}</FormGridItem>
         )}
-        {form.draw({ isNarrow: width === "compact" })}
+        {form.draw({
+          isNarrow: width === "compact",
+          keys: Object.keys(fields).filter((key) => !more.includes(key)),
+        })}
+        {more.length === 0 ? null : (
+          <FormGridItem span={12}>
+            <Disclosure
+              variant="plain"
+              summary={words.more}
+              isOpen={isMoreOpen || form.hasProblem(more)}
+              onOpenChange={setMoreOpen}
+            >
+              <FormGrid>
+                {form.draw({ isNarrow: width === "compact", keys: more })}
+              </FormGrid>
+            </Disclosure>
+          </FormGridItem>
+        )}
       </FormGrid>
     </WriteFormDialog>
   );

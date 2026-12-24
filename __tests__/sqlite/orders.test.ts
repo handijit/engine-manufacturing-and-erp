@@ -285,6 +285,22 @@ describe("the work orders of an order", () => {
         lines: [lines[0]?.line],
       }).message
     ).toMatch(/reçetesi olmayan ürün var: Sehpa/u);
+    // Opened and started in one step: what is short is a warning.
+    const urgent = shop.save(ORDER, {
+      contact: order["contact"],
+      date: TODAY,
+      due_on: TODAY,
+      lines: [{ product: table.id, quantity: 500 * ONE }],
+    });
+    const started = shop.call<{
+      orders: { id: string }[];
+      warnings: string[];
+    }>(`${ORDER}.createWorkOrders`, { order: urgent.id, isToStart: true });
+    expect(started.orders).toHaveLength(1);
+    expect(started.warnings).toHaveLength(1);
+    expect(
+      shop.get("workorders.order", started.orders[0]?.id as string)["status"]
+    ).toBe("released");
   });
 });
 

@@ -1,5 +1,5 @@
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
-import { RecordPage, useNavigation, Wizard } from "@handijitcom/app-kit/react";
+import { RecordPage, useNavigation } from "@handijitcom/app-kit/react";
 import {
   labelOf,
   OPERATION_EVENT_OPTIONS,
@@ -8,16 +8,8 @@ import {
   POSTING_KIND_OPTIONS,
   WORK_ORDER_STATUS_OPTIONS,
 } from "@handijitcom/engine-manufacturing-and-erp";
-import {
-  Alert,
-  Checkbox,
-  Field,
-  formatNumber,
-  Textarea,
-  toast,
-} from "@handijitcom/ui";
+import { Alert, formatNumber, toast } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
-import { useState } from "react";
 
 import {
   Badge,
@@ -29,7 +21,9 @@ import {
   price,
   quantity,
   statusOf,
+  useDefinition,
 } from "../kit";
+import type { ActionField, ActionValues } from "../form";
 import type { Row } from "../kit";
 import { RecordList } from "../list";
 import { OperationButtons, operationState } from "../operations";
@@ -69,19 +63,75 @@ const COLUMNS = [
   "order_number",
 ] as const;
 
-/** Opens the form of a new work order; its page is where it is released from. */
-const newWorkOrder = (
-  steps: Pick<Steps, "record">,
-  onSaved: (id: string) => void,
-  initial: Filters = {}
-): void =>
-  steps.record({
-    record: "work_order",
-    title: "Yeni üretim emri",
-    size: "standard",
-    initial,
-    onSaved: ({ id }) => onSaved(id),
-  });
+/** Prints an order's föy with its product's drawings. */
+const usePrintTraveler = (): ((
+  order: string,
+  product: string
+) => Promise<void>) => {
+  const { print } = useEngine();
+  const drawingsOf = useDrawings();
+  return async (order, product) => {
+    const images = await drawingsOf(product);
+    await print({ output: OUTPUT.traveler, record: order, params: { images } });
+  };
+};
+const PRINT_TRAVELER = { kind: "boolean", label: "Föyü yazdır" } as const;
+
+/** Emri aç ve başlat: what, how many and by when; its page opens on the order at work. */
+const useNewWorkOrder = (
+  steps: Pick<Steps, "form">
+): ((onSaved: (id: string) => void, initial?: Filters) => void) => {
+  const fields = useDefinition("work_order").fields as Readonly<
+    Record<string, ActionField>
+  >;
+  const printTraveler = usePrintTraveler();
+  return (onSaved, initial = {}) => {
+    let asked: ActionValues = {};
+    steps.form({
+      channel: "workorders.open",
+      title: "Yeni üretim emri",
+      submitLabel: "Emri aç ve başlat",
+      done: "Üretim emri açıldı.",
+      testId: "new-work-order",
+      fields: {
+        ...Object.fromEntries(
+          [
+            "product",
+            "planned_qty",
+            "due_on",
+            "priority",
+            "warehouse",
+            "note",
+          ].map((key) => [key, fields[key] as ActionField])
+        ),
+        isToPrint: PRINT_TRAVELER,
+        isDraft: {
+          kind: "boolean",
+          label: "Taslak olarak beklesin",
+          help: "Malzeme ayrılmaz, föyü basılmaz; sonra emrin sayfasından başlatırsınız.",
+        },
+      },
+      more: ["priority", "warehouse", "note", "isDraft"],
+      initial: { priority: 0, isToPrint: true, isDraft: false, ...initial },
+      input: ({ isDraft, isToPrint, ...values }) => {
+        asked = {
+          isToPrint: isToPrint === true && isDraft !== true,
+          ...values,
+        };
+        return {
+          ...values,
+          note: values["note"] ?? "",
+          isToStart: isDraft !== true,
+        };
+      },
+      then: ({ id }: { readonly id: string }) => {
+        onSaved(id);
+        if (asked["isToPrint"] === true)
+          void printTraveler(id, asked["product"] as string);
+      },
+    });
+  };
+};
 
 /** Üretim emirleri: what is being made, by where it stands. */
 const WorkOrdersPage: FC<{
@@ -90,6 +140,7 @@ const WorkOrdersPage: FC<{
 }> = ({ filters, tab }) => {
   const navigation = useNavigation<Route>();
   const steps = useSteps(() => undefined);
+  const newWorkOrder = useNewWorkOrder(steps);
   const state = (id: string, label: string, status: string) => ({
     id,
     label,
@@ -106,7 +157,7 @@ const WorkOrdersPage: FC<{
     tab: tab ?? (filters === undefined ? undefined : "all"),
     items: [
       state("draft", "Taslak", "draft"),
-      state("released", "Serbest", "released"),
+      state("released", "Sırada", "released"),
       state("in-progress", "Üretimde", "in_progress"),
       state("completed", "Tamamlandı", "completed"),
       { id: "all", label: "Tümü", record: "workorders.order" },
@@ -131,7 +182,7 @@ const WorkOrdersPage: FC<{
       add={{
         label: "Yeni üretim emri",
         isWrite: true,
-        onClick: () => newWorkOrder(steps, open),
+        onClick: () => newWorkOrder(open),
       }}
       onOpen={({ id }) => open(id)}
     >
@@ -294,22 +345,15 @@ type Fault = {
   readonly state: "due" | "faulty";
 };
 
-/** Serbest bırak: is the material there, do the machines work, then the föy. */
-const ReleaseWizard = ({
+/** Before a draft starts: which materials are short and which machines do not work. */
+const StartNotes = ({
   detail: { materials },
-  onClose,
-  onReleased,
   row,
 }: {
   readonly row: Row;
   readonly detail: Detail;
-  readonly onClose: () => void;
-  readonly onReleased: (isToPrint: boolean) => void;
 }): ReactElement => {
   const { call, has } = useEngine();
-  const [reason, setReason] = useState("");
-  const [isToPrint, setToPrint] = useState(true);
-  const short = materials.filter(({ missing }) => missing > 0);
   const stations = useLoad(async () => {
     const recipe = await call<{
       readonly operations: readonly { readonly workcenter: string }[] | null;
@@ -321,71 +365,24 @@ const ReleaseWizard = ({
       ? []
       : call<readonly Fault[]>("equipment.station.status", { workcenters });
   }, [row.id]);
-  const release = async (): Promise<void> => {
-    await call("workorders.release", { order: row.id, reason });
-    toast.success(`${row["code"] as string} serbest bırakıldı.`);
-    onReleased(isToPrint);
-  };
+  const short = materials.filter(({ missing }) => missing > 0);
   return (
-    <Wizard
-      title={`Serbest bırak · ${row["code"] as string}`}
-      testId="release"
-      finishLabel="Serbest bırak"
-      isDirty={reason !== ""}
-      onCancel={onClose}
-      onFinish={release}
-      steps={[
-        {
-          id: "materials",
-          label: "Malzeme ve makineler",
-          validate: () =>
-            short.length > 0 && reason.trim() === ""
-              ? "Eksik malzemeyle bırakmak için gerekçe yazın."
-              : null,
-          render: () => (
-            <div className="mfg-cards">
-              {(stations.data ?? []).map(({ equipment, name, state }) => (
-                <Alert key={equipment} tone="warning">
-                  {state === "faulty"
-                    ? `${name} arızalı. Emri yine de serbest bırakabilirsiniz.`
-                    : `${name} için bakım zamanı geldi.`}
-                </Alert>
-              ))}
-              <MaterialsTable materials={materials} />
-              {short.length === 0 ? null : (
-                <Field label="Eksikle bırakma gerekçesi" isRequired>
-                  {(props) => (
-                    <Textarea
-                      {...props}
-                      value={reason}
-                      maxLength={1_000}
-                      onChange={(event) => setReason(event.target.value)}
-                    />
-                  )}
-                </Field>
-              )}
-            </div>
-          ),
-        },
-        {
-          id: "traveler",
-          label: "Üretim föyü",
-          render: () => (
-            <div className="mfg-cards">
-              <p>
-                Malzeme emre ayrılır, reçete ve operasyonlar bugünkü hâliyle
-                emre kopyalanır. Atölyede föydeki barkodlar okutulur.
-              </p>
-              <Checkbox
-                label="Serbest bırakınca föyü yazdır"
-                checked={isToPrint}
-                onChange={(event) => setToPrint(event.target.checked)}
-              />
-            </div>
-          ),
-        },
-      ]}
-    />
+    <div className="mfg-cards">
+      {(stations.data ?? []).map(({ equipment, name, state }) => (
+        <Alert key={equipment} tone="warning">
+          {state === "faulty"
+            ? `${name} arızalı. Emri yine de başlatabilirsiniz.`
+            : `${name} için bakım zamanı geldi.`}
+        </Alert>
+      ))}
+      {short.length === 0 ? (
+        <p>Malzemenin hepsi var; emre ayrılır.</p>
+      ) : (
+        <Alert tone="warning" title="Eksik malzeme">
+          {`${short.map(({ missing, name, unit }) => `${name} ${quantity(missing, unit)}`).join(", ")}. Emri yine de başlatabilirsiniz.`}
+        </Alert>
+      )}
+    </div>
   );
 };
 
@@ -396,8 +393,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
 }) => {
   const navigation = useNavigation<Route>();
   const { call, has, print } = useEngine();
-  const drawingsOf = useDrawings();
-  const [isReleasing, setReleasing] = useState(false);
+  const printTraveler = usePrintTraveler();
   const load = useRecord("work_order", id, () =>
     call<Detail>("workorders.detail", { order: id })
   );
@@ -423,14 +419,47 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const toReceive =
     (last === undefined ? (row["planned_qty"] as number) : last.good) -
     received;
-  const isToIssue = materials.some(({ issued, required }) => required > issued);
+  // The rest goes by the recipe as the goods come in.
+  const isToIssue = materials.some(
+    ({ isLotTracked, issued, required }) => isLotTracked && required > issued
+  );
   const isToMake = materials.some(
     ({ isMade, missing }) => isMade && missing > 0
   );
 
-  const printTraveler = async (): Promise<void> => {
-    const images = await drawingsOf(row["product"] as string);
-    await print({ output: OUTPUT.traveler, record: id, params: { images } });
+  const traveler = (): void => void printTraveler(id, row["product"] as string);
+  const start = (): void => {
+    const isShort = materials.some(({ missing }) => missing > 0);
+    let isToPrint = false;
+    steps.form({
+      channel: "workorders.release",
+      title: `Emri başlat · ${code}`,
+      submitLabel: "Başlat",
+      done: `${code} başladı.`,
+      testId: "release",
+      children: <StartNotes row={row} detail={detail} />,
+      fields: {
+        ...(isShort
+          ? {
+              reason: {
+                kind: "text",
+                label: "Eksikle başlama nedeni",
+                maxLength: 1_000,
+              } as const,
+            }
+          : {}),
+        isToPrint: PRINT_TRAVELER,
+      },
+      initial: { isToPrint: true },
+      input: (values) => {
+        isToPrint = values["isToPrint"] === true;
+        return { ...order, reason: values["reason"] ?? "" };
+      },
+      then: () => {
+        load.reload();
+        if (isToPrint) traveler();
+      },
+    });
   };
   const issue = (): void =>
     steps.show(
@@ -451,6 +480,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         title: "Mamul gir",
         submitLabel: "Mamulü gir",
         done: "Mamul depoya girdi.",
+        more: ["warehouse", "note"],
         fields: {
           quantity: {
             kind: "number",
@@ -501,8 +531,16 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           lotNo: lotNo ?? "",
           note: note ?? "",
         }),
-        then: ({ lotNo }: { readonly lotNo: string | null }) => {
+        then: ({
+          isClosed,
+          lotNo,
+        }: {
+          readonly lotNo: string | null;
+          readonly isClosed: boolean;
+        }) => {
           if (lotNo !== null) toast.info(`Lot: ${lotNo}`);
+          if (isClosed)
+            toast.success(`Planlanan miktar doldu, ${code} kapandı.`);
           load.reload();
         },
       })
@@ -515,32 +553,20 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
     });
   const nextStep =
     status === "draft"
-      ? { label: "Serbest bırak", onClick: () => setReleasing(true) }
+      ? { label: "Başlat", onClick: start }
       : !isOpen
         ? undefined
         : toReceive > 0 && last !== undefined
           ? { label: "Mamul gir", onClick: receive }
           : isToIssue
             ? { label: "Malzeme çek", onClick: issue }
-            : received > 0 && toReceive <= 0
-              ? { label: "Kapat", onClick: close }
-              : last === undefined
-                ? { label: "Mamul gir", onClick: receive }
+            : last === undefined && toReceive > 0
+              ? { label: "Mamul gir", onClick: receive }
+              : // Less than planned was made and nothing goes on: it is closed by hand.
+                status === "completed" && received > 0
+                ? { label: "Kapat", onClick: close }
                 : undefined;
 
-  if (isReleasing)
-    return (
-      <ReleaseWizard
-        row={row}
-        detail={detail}
-        onClose={() => setReleasing(false)}
-        onReleased={(isToPrint) => {
-          setReleasing(false);
-          load.reload();
-          if (isToPrint) void printTraveler();
-        }}
-      />
-    );
   return (
     <>
       <RecordPage
@@ -558,13 +584,15 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         {...(nextStep === undefined
           ? {}
           : { nextStep: { ...nextStep, isWrite: true } })}
+        secondaryActions={
+          status === "draft"
+            ? []
+            : [act("traveler", "Föyü yazdır", traveler, { isWrite: false })]
+        }
         actions={[
           ...(status === "draft"
             ? []
             : [
-                act("traveler", "Föyü yazdır", () => void printTraveler(), {
-                  isWrite: false,
-                }),
                 act(
                   "pick-list",
                   "Çekme listesini yazdır",
@@ -762,7 +790,8 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                           NONE
                       ),
                       actions(({ id: posting, isReversed, kind }) =>
-                        isReversed || !isOpen ? null : (
+                        isReversed ||
+                        !(isOpen || status === "closed") ? null : (
                           <RowButton
                             onClick={() =>
                               steps.because({
@@ -797,7 +826,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   keyOf={(step) => step.id}
                   empty={
                     status === "draft"
-                      ? "Operasyonlar emir serbest bırakılınca reçeteden gelir."
+                      ? "Operasyonlar emir başlayınca reçeteden gelir."
                       : "Reçetede operasyon yok; mamul doğrudan girilir."
                   }
                   columns={[
@@ -1061,4 +1090,4 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
 };
 
 export type { Cost };
-export { CostTable, newWorkOrder, WorkOrderPage, WorkOrdersPage };
+export { CostTable, useNewWorkOrder, WorkOrderPage, WorkOrdersPage };

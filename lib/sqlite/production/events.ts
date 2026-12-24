@@ -12,6 +12,7 @@ import { OPERATION_SOURCE } from "../quality";
 import type { Quality } from "../quality";
 import type { MfgWorld, StoredRow } from "../world";
 import type { OperationRow, Production } from "./orders";
+import type { OrderSteps } from "./steps";
 
 type LogRow = StoredRow & {
   readonly operation_id: string;
@@ -59,6 +60,7 @@ type EventParts = {
   readonly equipment: Equipment;
   readonly production: Production;
   readonly quality: Quality;
+  readonly steps: OrderSteps;
 };
 
 const COUNTED: ReadonlySet<string> = new Set(["good", "scrap"]);
@@ -83,7 +85,7 @@ const STANDS = `g.reverses_id IS NULL
 /** The ledger of what happens at the stations: lines are added, never changed. */
 const createOperationEvents = (
   world: MfgWorld,
-  { equipment, production, quality }: EventParts
+  { equipment, production, quality, steps }: EventParts
 ): OperationEvents => {
   const { clock, headOf, read, store } = world;
   const log = store<LogRow>("operation_log");
@@ -206,6 +208,7 @@ const createOperationEvents = (
           operation: operation.name,
           source: { type: OPERATION_SOURCE, id },
         });
+      steps.settle(order.id);
       return line;
     },
     reverse: (id, why) => {

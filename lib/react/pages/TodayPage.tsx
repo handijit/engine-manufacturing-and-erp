@@ -8,7 +8,7 @@ import type { Row } from "../kit";
 import type { Route } from "../routes";
 import { useWorkshop } from "../scan";
 import { useSteps } from "../steps";
-import { newWorkOrder } from "./WorkOrderPages";
+import { useNewWorkOrder } from "./WorkOrderPages";
 
 type Waiting = {
   readonly kind: string;
@@ -136,6 +136,7 @@ const TodayPage: FC = () => {
   const { round } = useWorkshop();
   const load = useLoad(() => call<Today>("dashboard.today"), [round]);
   const steps = useSteps(load.reload);
+  const newWorkOrder = useNewWorkOrder(steps);
   const { data } = load;
   const waiting = new Map(
     (data?.waiting ?? []).map((each) => [each.kind, each])
@@ -270,7 +271,7 @@ const TodayPage: FC = () => {
           icon: <ClipboardPlus />,
           isWrite: true,
           onClick: () =>
-            newWorkOrder(steps, (id) =>
+            newWorkOrder((id) =>
               navigation.navigate({ view: "work-order", id })
             ),
         }}

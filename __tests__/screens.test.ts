@@ -57,9 +57,12 @@ it("asks whether the program has a module before a shared screen calls it", () =
         .map(([path]) => `${path}: ${module}`)
     )
   ).toEqual([
+    // The cells of a module's records stand only on its own lists.
+    "../lib/react/cells.tsx: purchasing",
     // Purchasing's own page draws the end of its orders.
     "../lib/react/order-vat.tsx: purchasing",
     // A receipt knows of an order only when purchasing's own page opened it.
     "../lib/react/pages/ReceiptPages.tsx: purchasing",
+    "../lib/react/cells.tsx: outsourcing",
   ]);
 });

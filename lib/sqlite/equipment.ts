@@ -48,6 +48,13 @@ type Equipment = {
     status: string,
     plans: readonly ServicePlan[]
   ) => EquipmentState;
+  /** What stands broken or due for its service at stations; at any of them when none is named. */
+  readonly pressingAt: (stations: readonly string[]) => readonly {
+    readonly workcenter: string;
+    readonly equipment: string;
+    readonly name: string;
+    readonly state: "due" | "faulty";
+  }[];
   /** An operation ran or counted pieces: the machines and the mould of its station wore. */
   readonly used: (input: Used & { readonly quantity: number }) => void;
   /** A line of the operation's ledger was taken back by another (`by`): so is the wear. */
@@ -132,7 +139,7 @@ const createEquipment = ({
         wear(id, line, { run_min: Math.max(minutes, -given) });
   };
 
-  return {
+  const service: Equipment = {
     install: () => {
       for (const [code, type] of Object.entries(TYPES))
         asset.objectTypes.define(`mfg.${code}`, type);
@@ -202,7 +209,41 @@ const createEquipment = ({
           reverses_id: row.id,
         });
     },
+    pressingAt: (stations) =>
+      read
+        .all<
+          EquipmentRow & {
+            readonly name: string;
+            readonly object_status: string;
+            readonly workcenter_id: string;
+          }
+        >(
+          `SELECT t.*, o.name, o.status AS object_status FROM mfg_equipment t
+            JOIN asset_object o ON o.id = t.object_id
+            WHERE t.deleted_at IS NULL AND o.status <> 'inactive' AND t.workcenter_id IS NOT NULL
+              AND (?1 = '[]' OR t.workcenter_id IN (SELECT value FROM json_each(?1)))
+            ORDER BY o.code_key`,
+          JSON.stringify(stations)
+        )
+        .flatMap((row) => {
+          const state = service.stateOf(
+            row,
+            row.object_status,
+            service.plansOf(row)
+          );
+          return state === "faulty" || state === "due"
+            ? [
+                {
+                  workcenter: row.workcenter_id,
+                  equipment: row.id,
+                  name: row.name,
+                  state,
+                },
+              ]
+            : [];
+        }),
   };
+  return service;
 };
 
 export type { Equipment, EquipmentKind, EquipmentRow, ServicePlan };

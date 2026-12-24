@@ -39,7 +39,7 @@ const WAREHOUSE_ROLES = Object.freeze({
 
 const WORK_ORDER_STATUS_OPTIONS = options({
   draft: "Taslak",
-  released: "Serbest",
+  released: "Sırada",
   in_progress: "Üretimde",
   completed: "Tamamlandı",
   closed: "Kapalı",

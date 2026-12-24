@@ -229,11 +229,13 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const order = { order: id };
   const ship = (): void =>
     navigation.navigate({ view: "new-shipment", order: id });
-  const make = (): void =>
+  const make = (isToStart: boolean): void =>
     void steps.go({
       channel: "orders.order.createWorkOrders",
-      input: order,
-      done: "Üretim emri açıldı.",
+      input: { ...order, isToStart },
+      done: isToStart
+        ? "Üretim emri açıldı ve başladı."
+        : "Taslak üretim emri açıldı.",
       then: ({
         orders,
         withoutRecipe,
@@ -272,9 +274,9 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           : lines.some(isToMake)
             ? {
                 nextStep: {
-                  label: "Üretim emri aç",
+                  label: "Üretim emri aç ve başlat",
                   isWrite: true,
-                  onClick: make,
+                  onClick: () => make(true),
                 },
               }
             : lines.some(({ inStock, left }) => left > 0 && inStock > 0)
@@ -298,6 +300,9 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
               : []
         }
         actions={[
+          ...(isLive && lines.some(isToMake)
+            ? [act("draft", "Taslak üretim emri aç", () => make(false))]
+            : []),
           ...(isDraft
             ? [
                 act(

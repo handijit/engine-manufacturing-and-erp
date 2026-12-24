@@ -13,8 +13,13 @@ First release: the whole Üretim program for a workshop that makes to order and 
 ### Added
 
 - Customer orders, their work orders and shipments; how much of an order is made and sent.
-- Products with revisions of their recipe and operations; work orders released, stopped and closed, their
-  materials issued by lot, their operations written from the stations or with barcode cards.
+- Products with revisions of their recipe and operations. A work order is opened and started in one step; what is
+  short is a warning, not a refusal. Receiving its product takes the materials without lots by the recipe
+  (`mfg_posting.output_id`), a material with lots is issued by reading them, and the order closes itself when its
+  plan is full; taking the receipt back gives the materials back and opens it again. Operations are written from
+  the stations or with barcode cards.
+- A shipment and a receipt of goods are one screen each. What is typed in a list is changed in its cell, new lines
+  are written in the table, and every record a cell names is a link to it.
 - Lots from the supplier's to the customer's: receipts, quarantine, boxes and pallets, the family tree
   both ways, recalls, counts, returns and disposal; a lot past its use-by date is neither used nor sent.
 - Quality: control plans, readings, nonconformities and corrective actions. Machines and moulds with their

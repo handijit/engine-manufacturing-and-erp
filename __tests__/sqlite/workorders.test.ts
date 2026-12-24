@@ -141,26 +141,70 @@ describe("a release", () => {
     expect(shop.get(ORDER, id)["revision"]).toBe(1);
   });
 
-  it("asks why when a material is short, and says which", () => {
-    const { detail, order, shop } = tableShop();
-    const { id } = order(2);
-    const no = shop.refused("workorders.release", { order: id });
-    expect(no).toMatchObject({
-      code: "INVALID",
-      message:
-        "Eksik malzeme var: Tabla 2 adet, Vida 8 adet. Yine de bırakmak için gerekçe yazın.",
-      fields: [{ field: "reason" }],
-      details: { reason: "shortage" },
+  it("says which material is short and which machine is broken, and starts", () => {
+    const { cut, detail, order, shop } = tableShop();
+    const saw = shop.save("equipment.equipment", {
+      name: "Testere",
+      workcenter: cut.id,
     });
+    shop.call("equipment.breakdown:save", {
+      equipment: saw.id,
+      description: "Motor durdu",
+      reported_at: "2026-12-22T06:00:00.000Z",
+    });
+    const { id } = order(2);
+    const warnings = [
+      "Eksik malzeme: Tabla 2 adet, Vida 8 adet.",
+      "Testere arızalı.",
+    ];
     expect(
       shop.call("workorders.release", { order: id, reason: "Yolda" })
-    ).toMatchObject({ status: "released", release_note: "Yolda" });
+    ).toMatchObject({ status: "released", release_note: "Yolda", warnings });
+    const other = order(2);
+    expect(shop.call("workorders.release", { order: other.id })).toMatchObject({
+      release_note: null,
+      warnings,
+    });
     expect(detail(id).history.map(({ status }) => status)).toEqual([
       "released",
     ]);
     expect(shop.refusal("workorders.release", { order: id })).toBe(
       "WRONG_STATUS"
     );
+  });
+
+  it("comes with the order when it is opened and started at once, or neither does", () => {
+    const { detail, shop, table } = tableShop();
+    const { code, id, warnings } = shop.call<{
+      id: string;
+      code: string;
+      warnings: string[];
+    }>("workorders.open", {
+      product: table.id,
+      planned_qty: 2 * ONE,
+      due_on: "2027-01-05",
+    });
+    expect(code).toBe("UE-0001");
+    expect(warnings).toHaveLength(1);
+    expect(shop.get(ORDER, id)).toMatchObject({
+      status: "released",
+      due_on: "2027-01-05",
+    });
+    expect(detail(id).operations).toHaveLength(2);
+    expect(
+      shop.refusal("workorders.open", {
+        product: shop.product().id,
+        planned_qty: ONE,
+      })
+    ).toBe("INVALID");
+    expect(shop.rows(ORDER)).toHaveLength(1);
+    // One that is to wait is opened as a draft, and nothing is kept for it.
+    const waiting = shop.call<{ id: string; warnings: string[] }>(
+      "workorders.open",
+      { product: table.id, planned_qty: ONE, isToStart: false }
+    );
+    expect(waiting.warnings).toEqual([]);
+    expect(shop.get(ORDER, waiting.id)["status"]).toBe("draft");
   });
 
   it("goes back to a draft while nothing was written, and lets the materials go", () => {
@@ -452,8 +496,6 @@ describe("an order from its first operation to its close", () => {
     expect(shop.refused("workorders.close", { order: id }).message).toBe(
       "Son operasyonda 9 adet sağlam var, depoya 5 adet girdi. Önce kalanı girin."
     );
-    shop.call("workorders.receiveOutput", receive(4));
-    expect(shop.onHand(table)).toBe(9);
     expect(
       shop.refused("shopfloor.event.reverse", { event: last, reason: "Yanlış" })
         .message
@@ -461,7 +503,12 @@ describe("an order from its first operation to its close", () => {
     expect(
       shop.refused("workorders.cancel", { order: id, reason: "x" }).code
     ).toBe("WRONG_STATUS");
-    shop.call("workorders.close", { order: id });
+    // Nine and the one spoilt are the ten planned: the last entry closes it.
+    expect(shop.call("workorders.receiveOutput", receive(4))).toMatchObject({
+      isClosed: true,
+      warnings: [],
+    });
+    expect(shop.onHand(table)).toBe(9);
     const closed = shop.get(ORDER, id);
     expect(closed).toMatchObject({ status: "closed", lot_no: "L-0001" });
     expect(
@@ -489,7 +536,15 @@ describe("an order from its first operation to its close", () => {
       event(id, seq, "good", { quantity: 10 });
       event(id, seq, "finish");
     }
-    shop.call("workorders.receiveOutput", { order: id, quantity: 10 * ONE });
+    // Its lots were not read: it waits for them, or is closed by hand.
+    expect(
+      shop.call("workorders.receiveOutput", { order: id, quantity: 10 * ONE })
+    ).toMatchObject({
+      isClosed: false,
+      warnings: [
+        "Lotu okutulmadı: Tabla. Malzeme çek'ten seçin; emir ondan sonra kapanır.",
+      ],
+    });
     shop.call("workorders.close", { order: id });
     const before = detail(id).cost;
     expect(shop.refusal("workorders.reopen", { order: id, reason: "" })).toBe(
@@ -511,6 +566,74 @@ describe("an order from its first operation to its close", () => {
     });
   });
 
+  it("takes what has no lot by the recipe, as the goods come in, and gives it back with them", () => {
+    const { detail, event, id, lot, reason, screw, shop, table } = released();
+    const scrap = reason("scrap", "Çizik").id;
+    const left = () => shop.onHand(screw);
+    const receive = (quantity: number) =>
+      shop.call<{ posting: string; isClosed: boolean }>(
+        "workorders.receiveOutput",
+        { order: id, quantity: quantity * ONE }
+      );
+    event(id, 1, "start");
+    event(id, 1, "good", { quantity: 9 });
+    // Spoilt before the screws went in: it took none.
+    event(id, 1, "scrap", { quantity: 1, reason: scrap });
+    event(id, 1, "finish");
+    event(id, 2, "start");
+    event(id, 2, "good", { quantity: 4 });
+    receive(4);
+    expect(left()).toBe(100 - 16);
+    event(id, 2, "good", { quantity: 4 });
+    event(id, 2, "scrap", { quantity: 1, reason: scrap });
+    event(id, 2, "finish");
+    const [tops] = detail(id).materials;
+    const last = receive(4);
+    expect(last.isClosed).toBe(false);
+    expect(left()).toBe(100 - 36);
+    // The lot read last closes it.
+    shop.call("workorders.issue", {
+      order: id,
+      lines: [{ material: tops?.material, lot, quantity: 10 * ONE }],
+    });
+    expect(shop.get(ORDER, id)["status"]).toBe("closed");
+    // A wrong entry is taken back from the closed order: its screws come back, the order opens.
+    shop.call("workorders.posting.reverse", {
+      posting: last.posting,
+      reason: "Yanlış adet",
+    });
+    expect(shop.get(ORDER, id)["status"]).toBe("completed");
+    expect([left(), shop.onHand(table)]).toEqual([100 - 16, 4]);
+    expect(detail(id).history.at(-2)).toMatchObject({
+      status: "in_progress",
+      reason: "Yanlış adet",
+    });
+    expect(receive(4).isClosed).toBe(true);
+    expect(left()).toBe(100 - 36);
+  });
+
+  it("closes without operations as soon as all of it came in", () => {
+    const shop = openShop();
+    const nail = shop.product({ name: "Çivi" });
+    const box = shop.product({ name: "Kasa", type: "finished" });
+    shop.recipe({
+      product: box.id,
+      components: [{ product: nail.id, quantity: 3 * ONE }],
+    });
+    const { id } = shop.call<{ id: string }>("workorders.open", {
+      product: box.id,
+      planned_qty: 2 * ONE,
+    });
+    expect(
+      shop.call("workorders.receiveOutput", { order: id, quantity: 2 * ONE })
+    ).toMatchObject({
+      isClosed: true,
+      warnings: ["Çivi: kayıtta 0 adet vardı; stok 6 adet eksiye düştü."],
+    });
+    expect(shop.onHand(nail)).toBe(-6);
+    expect(shop.get(ORDER, id)["status"]).toBe("closed");
+  });
+
   it("is cancelled with a reason while nothing moved", () => {
     const { detail, id, order, shop } = released();
     shop.call("workorders.cancel", { order: id, reason: "Sipariş iptal" });
@@ -528,7 +651,7 @@ describe("an order from its first operation to its close", () => {
         order: draft.id,
         quantity: ONE,
       }).message
-    ).toMatch(/henüz serbest bırakılmadı/u);
+    ).toMatch(/henüz başlatılmadı/u);
     expect(shop.refusal("workorders.release", { order: "yok" })).toBe(
       "NOT_FOUND"
     );
@@ -576,7 +699,7 @@ describe("an order from its first operation to its close", () => {
     ]);
     expect(
       shop.refused("workorders.posting.reverse", {
-        posting: detail(id).postings[0]?.id,
+        posting: detail(id).postings.find(({ kind }) => kind === "output")?.id,
         reason: "Yanlış",
       }).message
     ).toBe("Girişteki mal depodan çıkmış. Önce çıkışını geri alın.");

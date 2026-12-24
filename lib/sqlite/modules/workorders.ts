@@ -2,7 +2,6 @@ import type { Price4, Qty4 } from "@handijitcom/decimal";
 import type { WarehouseId } from "@handijitcom/domain-stock";
 import { labelOf } from "@handijitcom/engine-manufacturing-and-erp";
 import {
-  OPERATION_STATUS_OPTIONS,
   WORK_ORDER,
   WORK_ORDER_STATUS_OPTIONS,
 } from "@handijitcom/engine-manufacturing-and-erp";
@@ -26,6 +25,7 @@ import type { LotRules } from "../lots";
 import type { OrderCost } from "../production/costs";
 import { STANDS } from "../production/events";
 import type { OrderFlow } from "../production/flow";
+import type { OrderSteps } from "../production/steps";
 import { POSTING_SOURCE } from "../production/orders";
 import type {
   Need,
@@ -40,11 +40,6 @@ import { ORDER_SOURCE } from "../quality";
 import type { Quality } from "../quality";
 import type { MfgWorld, StoredRow } from "../world";
 
-const RUNNING: ReadonlySet<string> = new Set([
-  "running",
-  "paused",
-  "outsourced",
-]);
 const WAITING_FOR = "('draft', 'released', 'in_progress')";
 const inOrder = z.object({ order: IN.id });
 const reason = z.string().trim().min(1, "Nedenini yazın.").max(300);
@@ -69,19 +64,29 @@ type WorkOrderParts = {
   readonly lots: LotRules;
   readonly production: Production;
   readonly quality: Quality;
+  readonly steps: OrderSteps;
 };
 
 /** `workorders`: an order from its draft to its close, with what it took and gave. */
 const workordersModule = (
   world: MfgWorld,
-  { costing, flow, goods, lots, orderCost, production, quality }: WorkOrderParts
+  {
+    costing,
+    flow,
+    goods,
+    lots,
+    orderCost,
+    production,
+    quality,
+    steps,
+  }: WorkOrderParts
 ): OperationTable => {
   const { clock, data, headOf, headsOf, homeOf, nextCode, operations, read } =
     world;
   const { recipes, registry, stock, store } = world;
   const orders = store<OrderRow>("work_order");
   const materials = store("wo_material");
-  const steps = store<OperationRow>("wo_operation");
+  const operationRows = store<OperationRow>("wo_operation");
   const postings = store<PostingRow>("posting");
 
   /** The open orders one of whose materials is not there. */
@@ -159,7 +164,7 @@ const workordersModule = (
         )
           refuse(
             "WRONG_STATUS",
-            "Serbest bırakılan emrin ürünü ve miktarı değişmez. İşe başlanmadıysa Taslağa al'ı kullanın.",
+            "Başlayan emrin ürünü ve miktarı değişmez. Kayıt yazılmadıysa Taslağa al'ı kullanın.",
             { field: "planned_qty" }
           );
         return free;
@@ -176,7 +181,7 @@ const workordersModule = (
       if (status !== "draft")
         refuse(
           "WRONG_STATUS",
-          "Yalnız taslak emir silinir; serbest bırakılan emri iptal edin."
+          "Yalnız taslak emir silinir; başlayan emri iptal edin."
         );
     },
   });
@@ -241,15 +246,6 @@ const workordersModule = (
     isMade:
       recipes.forItem({ type: "product.product", id: head.productId }) !== null,
   });
-  const post = (order: string, kind: PostingRow["kind"], note: string) => {
-    const { id } = postings.insert({
-      work_order_id: order,
-      kind,
-      at: clock.now(),
-      note,
-    });
-    return { type: POSTING_SOURCE, id };
-  };
   const freshRow = (id: string) => service.get(id);
 
   // --- Mamul ------------------------------------------------------------------------------
@@ -426,56 +422,30 @@ const workordersModule = (
           );
         },
       }),
+      "workorders.open": operation({
+        input: z.object({
+          product: IN.id,
+          planned_qty: IN.quantity,
+          due_on: IN.day.nullable().default(null),
+          priority: z.number().int().min(0).max(9).nullable().default(0),
+          warehouse: IN.id.nullable().default(null),
+          note: IN.note,
+          /** False: it waits as a draft. */
+          isToStart: z.boolean().default(true),
+        }),
+        write: true,
+        run: ({ isToStart, ...values }) => {
+          const id = service.save({ id: null, version: null, values }, null);
+          const warnings = isToStart ? steps.start(id) : [];
+          return { id, code: production.order(id).code, warnings };
+        },
+      }),
       "workorders.release": operation({
         input: inOrder.extend({ reason: IN.note }),
         write: true,
         run: ({ order: id, reason: why }) => {
-          const order = production.order(id);
-          if (order.status !== "draft")
-            refuse("WRONG_STATUS", `${order.code} zaten serbest bırakıldı.`);
-          const recipe = production.recipeOf(order.product_id);
-          const needs = needsOf(order);
-          const short = needs.filter(({ missing }) => missing > 0);
-          if (short.length > 0 && why === "")
-            refuse(
-              "INVALID",
-              `Eksik malzeme var: ${short
-                .map(
-                  ({ head, missing }) => `${head.name} ${said(missing, head)}`
-                )
-                .join(", ")}. Yine de bırakmak için gerekçe yazın.`,
-              { field: "reason", details: { reason: "shortage" } }
-            );
-          for (const { head, operation: seq, required } of needs)
-            materials.insert({
-              work_order_id: id,
-              product_id: head.productId,
-              operation_seq: seq,
-              required_qty: required,
-            });
-          for (const row of recipe.operations)
-            steps.insert({
-              work_order_id: id,
-              seq: row.seq,
-              name: row.name,
-              workcenter_id: row.workCenter.id,
-              setup_min: row.setupMinutes,
-              unit_sec: row.unitSeconds,
-              // The station as it is today: the recipe may be older than its card.
-              ...(read.one<{ hourly_rate: number; is_outsource: number }>(
-                "SELECT hourly_rate, is_outsource FROM mfg_workcenter WHERE id = ?",
-                row.workCenter.id
-              ) as { hourly_rate: number; is_outsource: number }),
-            });
-          touch(id, {
-            bom_revision_id: recipe.id,
-            released_at: clock.now(),
-            release_note: short.length > 0 ? why : "",
-          });
-          flow.move(id, "release");
-          production.hold(id);
-          production.refresh(id);
-          return freshRow(id);
+          const warnings = steps.start(id, why);
+          return { ...freshRow(id), warnings };
         },
       }),
       "workorders.withdraw": operation({
@@ -493,7 +463,7 @@ const workordersModule = (
           for (const row of production.materialsOf(id))
             materials.remove(row.id, row.version);
           for (const row of production.operationsOf(id))
-            steps.remove(row.id, row.version);
+            operationRows.remove(row.id, row.version);
           touch(id, { released_at: null, release_note: "" });
           return freshRow(id);
         },
@@ -558,9 +528,10 @@ const workordersModule = (
               };
             })
           );
-          const source = post(id, "issue", why);
+          const source = steps.post({ order: id, kind: "issue", note: why });
           stock.post(source, movements);
           production.hold(id);
+          steps.settle(id);
           return { posting: source.id, warnings };
         },
       }),
@@ -587,7 +558,7 @@ const workordersModule = (
           }
           const lot = outputLot(order, { expiresOn, lotNo });
           if (lot !== order.output_lot_id) touch(id, { output_lot_id: lot });
-          const source = post(id, "output", note);
+          const source = steps.post({ order: id, kind: "output", note });
           stock.post(source, [
             {
               variantId: head.variantId,
@@ -602,6 +573,7 @@ const workordersModule = (
             },
           ]);
           production.refresh(id);
+          const warnings = steps.consume(id);
           return {
             posting: source.id,
             lot,
@@ -612,6 +584,8 @@ const workordersModule = (
               source: { type: ORDER_SOURCE, id },
               lot,
             }),
+            warnings,
+            isClosed: steps.settle(id),
           };
         },
       }),
@@ -621,20 +595,32 @@ const workordersModule = (
         run: ({ posting, reason: why }) => {
           const row =
             postings.get(posting) ?? refuse("NOT_FOUND", "Kayıt bulunamadı.");
-          production.openOrder(row.work_order_id);
           if (row.reversed_at !== null)
             refuse("WRONG_STATUS", "Bu kayıt zaten geri alındı.");
+          // An order closes by itself once it is full: taking its entry back opens it.
+          if (production.order(row.work_order_id).status === "closed")
+            steps.reopen(row.work_order_id, why);
+          production.openOrder(row.work_order_id);
           const source = { type: POSTING_SOURCE, id: row.id };
           if (stock.reversalShortages(source).length > 0)
             refuse(
               "WRONG_STATUS",
               "Girişteki mal depodan çıkmış. Önce çıkışını geri alın."
             );
-          stock.reverse(source);
-          postings.update(row.id, row.version, {
-            reversed_at: clock.now(),
-            reverse_reason: why,
-          });
+          // What the entry used by itself goes back to its shelf with it.
+          for (const each of [
+            row,
+            ...postings.list({
+              where: "output_id = ? AND reversed_at IS NULL",
+              params: [row.id],
+            }),
+          ]) {
+            stock.reverse({ type: POSTING_SOURCE, id: each.id });
+            postings.update(each.id, each.version, {
+              reversed_at: clock.now(),
+              reverse_reason: why,
+            });
+          }
           production.hold(row.work_order_id);
           production.refresh(row.work_order_id);
           if (production.receivedOf(row.work_order_id) === 0)
@@ -646,34 +632,7 @@ const workordersModule = (
         input: inOrder,
         write: true,
         run: ({ order: id }) => {
-          const order = production.openOrder(id);
-          const steps_ = production.operationsOf(id);
-          const running = steps_.find(({ status }) => RUNNING.has(status));
-          if (running !== undefined)
-            refuse(
-              "WRONG_STATUS",
-              `${running.name} operasyonu sürüyor (${labelOf(OPERATION_STATUS_OPTIONS, running.status)}). Önce bitirin.`
-            );
-          const received = production.receivedOf(id);
-          const good = production.goodOf(id);
-          if (received === 0)
-            refuse(
-              "WRONG_STATUS",
-              "Emirden mamul girmedi. Üretilmeyecekse emri iptal edin."
-            );
-          if (received !== good) {
-            const head = headOf(order.product_id);
-            refuse(
-              "WRONG_STATUS",
-              `Son operasyonda ${said(good, head)} sağlam var, depoya ${said(received, head)} girdi. Önce kalanı girin.`
-            );
-          }
-          touch(id, {
-            closed_at: clock.now(),
-            cost_json: JSON.stringify(orderCost(order)),
-          });
-          flow.move(id, "close");
-          production.hold(id);
+          steps.close(id);
           return freshRow(id);
         },
       }),
@@ -681,9 +640,7 @@ const workordersModule = (
         input: inOrder.extend({ reason }),
         write: true,
         run: ({ order: id, reason: why }) => {
-          production.order(id);
-          flow.move(id, "reopen", why);
-          touch(id, { closed_at: null, cost_json: "{}" });
+          steps.reopen(id, why);
           return freshRow(id);
         },
       }),
@@ -750,7 +707,7 @@ const workordersModule = (
                 "WRONG_STATUS",
                 `${row.name} başladı; başka istasyona geçmez.`
               );
-            steps.update(id, row.version, {
+            operationRows.update(id, row.version, {
               queue_order: place + 1,
               ...(isMoved
                 ? {

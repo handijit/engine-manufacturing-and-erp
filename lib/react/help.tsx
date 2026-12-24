@@ -38,13 +38,16 @@ const HELP: readonly HelpArticle<Route>[] = [
   },
   {
     id: "work-order",
-    title: "Üretim emri açıp kapatmak",
-    summary: "Serbest bırakın, malzeme çekin, mamul girin, kapatın.",
+    title: "Üretim emri açmak",
+    summary: "Emri açın, biteni girin; emir kendiliğinden kapanır.",
     body: (
       <p>
-        Emrin sayfasında sıradaki adım tek düğmededir. Serbest bırakırken eksik
-        malzeme görünür; yine de verebilirsiniz. Malzemeyi lot etiketini
-        okutarak çekin. Kapanan emrin gerçekleşen maliyeti Maliyet
+        Emri aç ve başlat deyince operasyonlar istasyonların sırasına girer;
+        eksik malzeme yazar ama işi durdurmaz. Biten ürünü Mamul gir ile yazın:
+        lotu izlenmeyen malzeme reçeteye göre stoktan düşer, planlanan miktar
+        dolunca emir kapanır. Lotu izlenen malzemeyi Malzeme çek&apos;te lot
+        etiketini okutarak seçin. Yanlış girişi Malzemeler sekmesinden geri
+        alırsınız; emir kapandıysa yeniden açılır. Gerçekleşen maliyet Maliyet
         sekmesindedir.
       </p>
     ),

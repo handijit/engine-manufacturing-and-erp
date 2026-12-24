@@ -33,6 +33,7 @@ const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
   "workorders.detail": "read",
   "workorders.availability": "read",
   "workorders.createMissing": "write",
+  "workorders.open": "write",
   "workorders.release": "write",
   "workorders.withdraw": "write",
   "workorders.issue": "write",
