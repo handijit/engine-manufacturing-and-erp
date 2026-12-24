@@ -59,17 +59,22 @@ const StaffPage: FC<{ readonly tab?: string }> = ({ tab }) => {
         "code",
         "title",
         "phone",
-        {
-          key: "active",
-          label: "Durum",
-          isAlwaysVisible: true,
-          render: ({ active }: Row) =>
-            active === true ? (
-              <Badge label="Çalışıyor" tone="success" />
-            ) : (
-              <Badge label="Ayrıldı" tone="neutral" />
-            ),
-        },
+        // The other tabs are of one state: a click on it there would take the person off the list.
+        ...(current === "all"
+          ? [
+              {
+                key: "active",
+                label: "Durum",
+                isAlwaysVisible: true,
+                render: ({ active }: Row) =>
+                  active === true ? (
+                    <Badge label="Çalışıyor" tone="success" />
+                  ) : (
+                    <Badge label="Ayrıldı" tone="neutral" />
+                  ),
+              },
+            ]
+          : []),
       ]}
       placeholder="Ad, kod ya da telefon"
       empty={{

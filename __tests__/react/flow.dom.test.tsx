@@ -109,3 +109,76 @@ describe("a paper of goods", () => {
     expect(shop.onHand(table)).toBe(1);
   });
 });
+
+describe("Malzeme çek", () => {
+  it("shares a lot between the two operations that use it, offered and read", async () => {
+    const shop = openShop();
+    const sheet = shop.product({
+      name: "Sac",
+      lot_tracked: true,
+      expiry_kind: "none",
+    });
+    const box = shop.product({ name: "Kasa", type: "finished" });
+    const cut = shop.station({ name: "Kesim" });
+    shop.stockIn(sheet, 100, { lot: "K-1" });
+    shop.stockIn(sheet, 100, { lot: "K-2" });
+    shop.recipe({
+      product: box.id,
+      components: [
+        { product: sheet.id, quantity: 60 * ONE, operation: 1 },
+        { product: sheet.id, quantity: 60 * ONE, operation: 2 },
+      ],
+      operations: [
+        { name: "Kesim", workcenter: cut.id },
+        { name: "Montaj", workcenter: cut.id },
+      ],
+    });
+    const { id } = shop.save("workorders.order", {
+      product: box.id,
+      planned_qty: ONE,
+    });
+    shop.call("workorders.release", { order: id });
+    show(shop);
+    await press("link", "Üretim emirleri");
+    await press("tab", /^Tümü/);
+    fireEvent.click(await screen.findByText("UE-0001"));
+    await press("button", "Malzeme çek");
+    const dialog = within(await screen.findByRole("dialog"));
+    const taken = async (): Promise<readonly string[]> =>
+      (
+        await dialog.findAllByRole<HTMLInputElement>("textbox", {
+          name: /^Çekilecek/,
+        })
+      ).map(({ value }) => value);
+    expect(await taken()).toEqual(["60", "0", "40", "20"]);
+    const read = async (code: string): Promise<void> => {
+      const field = dialog.getByRole("textbox", { name: /okutun/ });
+      fireEvent.change(field, { target: { value: code } });
+      fireEvent.keyDown(field, { key: "Enter" });
+      await settled();
+    };
+    await read("K-2");
+    await waitFor(async () =>
+      expect(await taken()).toEqual(["0", "60", "0", "40"])
+    );
+    await read("K-1");
+    await waitFor(async () =>
+      expect(await taken()).toEqual(["0", "60", "20", "40"])
+    );
+    await press("button", "Malzemeyi çek");
+    await waitFor(() => expect(shop.onHand(sheet)).toBe(80));
+  });
+});
+
+describe("Personel", () => {
+  it("says who left only where both kinds are listed", async () => {
+    const shop = openShop();
+    shop.save("staff.employee", { name: "Ali Usta" });
+    show(shop);
+    await press("link", "Personel");
+    await screen.findByText("Ali Usta");
+    expect(screen.queryByRole("columnheader", { name: "Durum" })).toBeNull();
+    await press("tab", /^Tümü/);
+    await screen.findByRole("columnheader", { name: "Durum" });
+  });
+});
