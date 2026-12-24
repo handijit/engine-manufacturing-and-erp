@@ -1,82 +1,75 @@
 import { tourTargets } from "@handijitcom/app-kit/react";
 import type { GuidedTour } from "@handijitcom/app-kit/react";
+import type { MenuItemId } from "@handijitcom/engine-manufacturing-and-erp";
 
+import { MENU, SETTINGS_ITEM } from "./menu";
 import type { Route } from "./routes";
 
-const { action, listRow, menu, nextStep, tab } = tourTargets;
+const { action, listRow, nextStep, tab } = tourTargets;
 
-/** What the general tour says of a page, in the order of the work. */
-const STOPS: readonly (readonly [string, Route, string])[] = [
-  [
-    "Bugün",
-    { view: "today" },
+/** What the general tour says of each menu item; an item without its words does not compile. */
+const STOPS: Readonly<Record<MenuItemId, string>> = {
+  today:
     "Termini gelen ve eksik malzemeli emirler, bekleyen kontroller ve arızalar burada toplanır. Bir kutuya tıklayınca listesi açılır.",
-  ],
-  [
-    "Siparişler",
-    { view: "orders" },
+  orders:
     "Müşterinin istediğini ve terminini buraya yazarsınız. Üretim emri ve sevk siparişin sayfasından açılır.",
-  ],
-  [
-    "Üretim emirleri",
-    { view: "work-orders" },
+  workOrders:
     "Ne üretildiği, hangi operasyonda olduğu ve kaça mal olduğu emrin sayfasındadır.",
-  ],
-  [
-    "Atölye",
-    { view: "workshop" },
+  workshop:
     "Her istasyonun iş sırası buradadır; kartı sürükleyerek sırayı değiştirirsiniz. Fasondaki işler de bu sayfadadır.",
-  ],
-  [
-    "Stok",
-    { view: "stock" },
+  stock:
     "Ürünler, lotlar, koliler ve hareketler buradadır. Gelen malı Mal kabul ile alırsınız.",
-  ],
-  [
-    "Kalite",
-    { view: "quality" },
+  quality:
     "Kontrol bekleyen lotlar, uygunsuzluklar ve düzeltici faaliyetler burada izlenir.",
-  ],
-  [
-    "Bakım",
-    { view: "maintenance" },
+  maintenance:
     "Bakımı yaklaşan makineler ve kalıplar burada görünür. Arızayı da buradan bildirirsiniz.",
-  ],
-  [
-    "Satın alma",
-    { view: "purchasing" },
+  purchasing:
     "Üretim için eksik malzemeler kendiliğinden listelenir; seçip tedarikçiye sipariş açarsınız.",
-  ],
-  [
-    "Ürünler ve reçeteler",
-    { view: "products" },
+  products:
     "Ürünün neden yapıldığı, operasyonları ve standart maliyeti kendi sayfasındadır.",
-  ],
-  [
-    "Raporlar",
-    { view: "reports" },
+  staff:
+    "Çalışanlarınız buradadır. Barkod kartını basarsanız atölyede işi kimin yaptığı kart okutularak yazılır.",
+  reports:
     "Üretim, fire, duruş, maliyet ve izlenebilirlik raporları buradadır. Yazdırabilir ya da Excel'e aktarabilirsiniz.",
-  ],
-];
+};
 
-/**
- * The guided tours (TASARIM section 11): the general one first, which the first start offers, then
- * one for each main task of the engine (program-docs `ux/`).
- */
-const TOURS: readonly GuidedTour<Route>[] = [
-  {
-    id: "general",
-    title: "Programı tanıyın",
-    summary: "Bölümler ve işin sırası.",
-    steps: STOPS.map(([title, route, content]) => ({
-      id: route.view,
-      target: menu(title),
-      title,
-      content,
+/** Every item of the program's menu in its own order, then the two that stand under it. */
+const generalTour = (menu: readonly MenuItemId[]): GuidedTour<Route> => ({
+  id: "general",
+  title: "Programı tanıyın",
+  summary: "Sol menünün her bölümü, baştan sona.",
+  steps: [
+    ...menu.map((item) => ({
+      id: item,
+      target: tourTargets.menu(MENU[item].label),
+      title: MENU[item].label,
+      content: STOPS[item],
       placement: "right" as const,
-      route,
+      route: MENU[item].route,
     })),
-  },
+    {
+      id: SETTINGS_ITEM.id,
+      target: tourTargets.menu("Ayarlar"),
+      title: "Ayarlar",
+      content:
+        "Firma bilgileriniz, belge numaraları, dosyadan aktarma, yedekleme ve lisans buradadır.",
+      placement: "right" as const,
+      route: SETTINGS_ITEM.route,
+    },
+    {
+      id: "help",
+      target: tourTargets.menu("Yardım"),
+      title: "Yardım",
+      content:
+        "Takıldığınızda buraya ya da F1'e basın. Açık sayfanın konusu önce gelir; bu turlar da oradadır.",
+      placement: "right" as const,
+      route: { view: "today" },
+    },
+  ],
+});
+
+/** The tours of the main tasks (program-docs `ux/`). */
+const TASK_TOURS: readonly GuidedTour<Route>[] = [
   {
     id: "recipe",
     title: "Ürünü ve reçetesini yazın",
@@ -252,4 +245,13 @@ const TOURS: readonly GuidedTour<Route>[] = [
   },
 ];
 
-export { TOURS };
+/**
+ * The guided tours (TASARIM section 11): the general one first, which the first start offers, then
+ * one for each main task of the engine.
+ */
+const toursOf = (menu: readonly MenuItemId[]): readonly GuidedTour<Route>[] => [
+  generalTour(menu),
+  ...TASK_TOURS,
+];
+
+export { toursOf };

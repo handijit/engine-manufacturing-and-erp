@@ -47,7 +47,7 @@ import { OutsourcePage, WorkshopPage } from "./pages/WorkshopPages";
 import { PapersProvider } from "./papers";
 import type { Route } from "./routes";
 import { GlobalScan, WorkshopProvider } from "./scan";
-import { TOURS } from "./tours";
+import { toursOf } from "./tours";
 
 type MfgProgramProps = {
   readonly program: MfgProgramDefinition;
@@ -216,6 +216,7 @@ const MfgProgram: FC<MfgProgramProps> = ({ program, bridge }) => {
     () => program.menu.map((id) => ({ id, ...MENU[id] })),
     [program]
   );
+  const tours = useMemo(() => toursOf(program.menu), [program]);
   const helpScreenOf = useMemo(
     () => createHelpScreenOf([...items, SETTINGS_ITEM]),
     [items]
@@ -237,7 +238,7 @@ const MfgProgram: FC<MfgProgramProps> = ({ program, bridge }) => {
       }
       shortcuts={shortcuts}
       help={HELP}
-      tours={TOURS}
+      tours={tours}
       helpScreenOf={helpScreenOf}
       firstRun={(done) => (
         <FirstStart
