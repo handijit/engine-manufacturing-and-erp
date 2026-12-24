@@ -473,7 +473,13 @@ const workordersModule = (
         run: ({ code, order: id }) => {
           const order = production.openOrder(id);
           const key = uniqueKey(code);
-          for (const need of needsOf(order)) {
+          // Two operations may use one material: the first that still needs it is meant.
+          const needs = needsOf(order);
+          const isOpen = ({ issued, required }: Need) => issued < required;
+          for (const need of [
+            ...needs.filter(isOpen),
+            ...needs.filter((each) => !isOpen(each)),
+          ]) {
             const { head } = need;
             const lot = head.isLotTracked ? lots.find(head, code) : null;
             if (lot === null && uniqueKey(head.code) !== key) continue;

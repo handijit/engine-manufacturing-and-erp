@@ -150,6 +150,29 @@ const ordersModule = (
     );
   const isLive = ({ status: state }: Pick<OrderWork, "status">): boolean =>
     state !== "closed" && state !== "cancelled";
+  /**
+   * What each line still needs made: what is left to send, less what its running orders will bring
+   * and what is free in stock. An order that is over brings nothing more, however short it fell.
+   */
+  const needsOf = (paper: Parameters<typeof papers.linesOf>[0]) => {
+    const work = workOf(paper.id).filter(isLive);
+    const left = papers.remaining(paper);
+    const rows = papers.linesOf(paper);
+    const free = new Map(goods.usable(rows.map(({ head }) => head.variantId)));
+    return rows.map(({ head, line }) => {
+      const coming = work
+        .filter((each) => each.line === line.id)
+        .reduce((sum, each) => sum + each.planned - each.made, 0);
+      const still = Math.max(
+        0,
+        (left.get(line.id) as number) - Math.max(0, coming)
+      );
+      // Two lines of one product do not count the same goods twice.
+      const there = Math.min(still, free.get(head.variantId) ?? 0);
+      free.set(head.variantId, (free.get(head.variantId) ?? 0) - there);
+      return { head, line, toMake: still - there };
+    });
+  };
   const steps = orderSteps(world, {
     get: view.get,
     papers,
@@ -206,33 +229,17 @@ const ordersModule = (
         write: true,
         run: ({ isToStart, lines: wanted, order: id }) => {
           const paper = papers.approve(openOrder(papers, "sales_order", id));
-          const left = papers.remaining(paper);
-          const work = workOf(id).filter(isLive);
-          const rows = papers.linesOf(paper);
-          const free = new Map(
-            goods.usable(rows.map(({ head }) => head.variantId))
-          );
           const made: { id: string; code: string }[] = [];
           const withoutRecipe: string[] = [];
-          for (const { head, line } of rows) {
-            const waiting = work
-              .filter((each) => each.line === line.id)
-              .reduce((sum, each) => sum + each.planned - each.made, 0);
-            const still = Math.max(
-              0,
-              (left.get(line.id) as number) - Math.max(0, waiting)
-            );
-            const there = Math.min(still, free.get(head.variantId) ?? 0);
-            free.set(head.variantId, (free.get(head.variantId) ?? 0) - there);
-            if (still === there || wanted?.includes(line.id) === false)
-              continue;
+          for (const { head, line, toMake } of needsOf(paper)) {
+            if (toMake === 0 || wanted?.includes(line.id) === false) continue;
             if (recipes.forItem(productRef(head.productId)) === null) {
               withoutRecipe.push(head.name);
               continue;
             }
             const order = production.plan({
               product: head.productId,
-              quantity: still - there,
+              quantity: toMake,
               dueOn: paper.deliveryDate,
               document: id,
               line: line.id,
@@ -259,11 +266,11 @@ const ordersModule = (
         input: inOrder,
         run: ({ order: id }) => {
           const paper = papers.get(id, "sales_order");
-          const rows = papers.linesOf(paper);
+          const rows = needsOf(paper);
           const left = papers.remaining(paper);
           const work = workOf(id);
           const usable = goods.usable(rows.map(({ head }) => head.variantId));
-          return rows.map(({ head, line }) => {
+          return rows.map(({ head, line, toMake }) => {
             const its = work.filter((each) => each.line === line.id);
             const live = its.filter(
               ({ status: state }) => state !== "cancelled"
@@ -283,6 +290,7 @@ const ordersModule = (
               shipped: line.quantity - waiting,
               left: waiting,
               inStock: usable.get(head.variantId) ?? 0,
+              toMake,
               workOrders: its,
             };
           });

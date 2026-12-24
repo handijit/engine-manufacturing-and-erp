@@ -188,6 +188,8 @@ type Progress = {
   readonly shipped: number;
   readonly left: number;
   readonly inStock: number;
+  /** What no running order and no free stock will cover. */
+  readonly toMake: number;
   readonly workOrders: readonly {
     readonly id: string;
     readonly code: string;
@@ -198,9 +200,8 @@ type Progress = {
   }[];
 };
 
-/** Whether an order still needs a work order: what is left is neither there nor being made. */
-const isToMake = ({ inStock, left, made, planned }: Progress): boolean =>
-  left > inStock + Math.max(0, planned - made);
+/** Whether an order still needs a work order. */
+const isToMake = ({ toMake }: Progress): boolean => toMake > 0;
 
 /** A customer's order: its lines, the work orders made for them and what was sent. */
 const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({

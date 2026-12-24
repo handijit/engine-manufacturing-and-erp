@@ -246,6 +246,50 @@ describe("a release", () => {
 });
 
 describe("an issue of materials", () => {
+  it("finds a read lot for the operation that still needs it", () => {
+    const { cut, detail, mount, order, shop, table, top } = tableShop();
+    shop.recipe({
+      product: table.id,
+      components: [
+        { product: top.id, quantity: 6 * ONE, operation: 1 },
+        { product: top.id, quantity: 6 * ONE, operation: 2 },
+      ],
+      operations: [
+        { name: "Kesim", workcenter: cut.id },
+        { name: "Montaj", workcenter: mount.id },
+      ],
+    });
+    const first = shop.stockIn(top, 100, { lot: "K-1" });
+    const second = shop.stockIn(top, 100, { lot: "K-2" });
+    const { id } = order(10);
+    shop.call("workorders.release", { order: id });
+    const [cutting, mounting] = detail(id).materials.map(
+      ({ material }) => material
+    );
+    const found = () =>
+      shop.call<{ material: string }>("workorders.issue.find", {
+        order: id,
+        code: "K-1",
+      }).material;
+    const issue = (material: unknown, lot: unknown, quantity: number) => ({
+      material,
+      lot,
+      quantity: quantity * ONE,
+    });
+    expect(found()).toBe(cutting);
+    shop.call("workorders.issue", {
+      order: id,
+      lines: [issue(cutting, first, 60)],
+    });
+    expect(found()).toBe(mounting);
+    shop.call("workorders.issue", {
+      order: id,
+      lines: [issue(mounting, first, 40), issue(mounting, second, 20)],
+    });
+    expect(found()).toBe(cutting);
+    expect(shop.onHand(top)).toBe(80);
+  });
+
   it("takes the read lot, keeps what is left held, and is taken back whole", () => {
     const { detail, id, lot, shop, top, screw } = released();
     const [material, screws] = detail(id).materials;

@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { day, everyRow, NONE, ONE, quantity } from "./kit";
 import type { Row } from "./kit";
 import { col, FIXED, Lines, NUMERIC, openField } from "./parts";
+import { shelfKey } from "./share-out";
 import type { Shelf } from "./share-out";
 
 type LotRow = Row & {
@@ -42,8 +43,9 @@ const QUANTITY_DIGITS = 4;
 const SCALE = Math.log10(ONE);
 
 const standOf = (lot: LotRow, of = lot.product): Stand => ({
-  key: `${of}|${lot.id}`,
+  key: shelfKey(of, lot.id),
   of,
+  stock: lot.id,
   // Goods past their date are taken by the user's own hand only.
   most: lot.is_expired ? 0 : lot.quantity,
   product: lot.product,

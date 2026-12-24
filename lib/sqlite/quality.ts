@@ -20,6 +20,10 @@ const NONCONFORMITY_SOURCE = "mfg.nonconformity";
 const INSPECTION_SOURCE = "mfg.inspection";
 const HAND_SOURCE = "mfg.control_plan";
 
+/** A receipt `m` that was not taken back. */
+const STANDING_RECEIPT = `m.kind = 'receipt' AND m.source_type = '${PAPER_SOURCE}' AND m.reverses_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM stock_movement r WHERE r.reverses_id = m.id)`;
+
 type Source = { readonly type: string; readonly id: string };
 
 type PlanRow = StoredRow & {
@@ -91,7 +95,10 @@ type Quality = {
     readonly lot: string | null;
     readonly source: Source | null;
   }) => string;
-  /** Takes back the controls that wait for what never was: a cancelled receipt, an order's work. */
+  /**
+   * Takes back the controls that wait for what never was: a cancelled receipt, an order's work. The
+   * control of a lot another receipt brought too stays, for the goods that are still there.
+   */
   readonly drop: (sources: readonly string[]) => void;
   readonly inspection: (id: string) => InspectionRow;
   readonly valuesOf: (inspection: string) => readonly ValueRow[];
@@ -261,11 +268,21 @@ const createQuality = (
       read.one<{ id: string }>(
         `SELECT d.account_id AS id FROM commercialdocument_document d WHERE d.type = 'purchase_dispatch'
           AND (d.id = ?1 OR d.id = (SELECT m.source_id FROM stock_movement m
-            WHERE m.lot_id = ?2 AND m.kind = 'receipt' ORDER BY m.id DESC LIMIT 1)) LIMIT 1`,
+            WHERE m.lot_id = ?2 AND ${STANDING_RECEIPT} ORDER BY m.id DESC LIMIT 1))
+          ORDER BY d.id = ?1 DESC LIMIT 1`,
         source,
         lot
       )?.id ?? null,
   });
+  /** The latest receipt that still stands of a lot with goods in it. */
+  const receiptLeft = (lot: string): string | undefined =>
+    read.one<{ id: string }>(
+      `SELECT m.source_id AS id FROM stock_movement m WHERE m.lot_id = ?1 AND ${STANDING_RECEIPT}
+          AND (SELECT SUM(b.quantity) FROM stock_balance b JOIN stock_warehouse w ON w.id = b.warehouse_id
+            AND w.kind <> 'virtual' WHERE b.lot_key = ?1) > 0
+        ORDER BY m.id DESC LIMIT 1`,
+      lot
+    )?.id;
 
   return {
     nextCode,
@@ -317,11 +334,22 @@ const createQuality = (
       return open(plan, row.lot_id, { type: NONCONFORMITY_SOURCE, id: row.id });
     },
     drop: (sources) => {
-      for (const { id, version } of inspections.list({
+      for (const {
+        id,
+        lot_id: lot,
+        source_type: type,
+        version,
+      } of inspections.list({
         where:
           "result = 'pending' AND source_id IN (SELECT value FROM json_each(?))",
         params: [JSON.stringify(sources)],
       })) {
+        const receipt =
+          lot !== null && type === PAPER_SOURCE ? receiptLeft(lot) : undefined;
+        if (receipt !== undefined) {
+          inspections.update(id, version, { source_id: receipt });
+          continue;
+        }
         for (const value of valuesOf(id))
           values.remove(value.id, value.version);
         inspections.remove(id, version);

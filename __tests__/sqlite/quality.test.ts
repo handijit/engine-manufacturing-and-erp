@@ -338,6 +338,40 @@ describe("the control of what comes in (S16)", () => {
     expect(waiting()).toEqual([]);
   });
 
+  it("stays for the goods another receipt brought to the same lot", () => {
+    const { lotOf, receive, shop, waiting } = rods();
+    const first = receive({ lotNo: "L-5", quantity: 100 });
+    const second = receive({ lotNo: "L-5", quantity: 50 });
+    const [{ inspection, lot }] = first.lots as [
+      { inspection: string; lot: string },
+    ];
+    expect(second.lots[0]?.inspection).toBe(inspection);
+    const cancel = (id: string) =>
+      shop.call("stock.receipt.cancel", { id, reason: "Yanlış" });
+    cancel(first.id);
+    expect(waiting().map(({ id }) => id)).toEqual([inspection]);
+    // It speaks of the receipt that stands now, and goes with it in turn.
+    expect(shop.get(INSPECTION, inspection)["receipt"]).toBe(second.id);
+    expect(lotOf(lot)["status"]).toBe("quarantine");
+    const third = receive({ lotNo: "L-5", quantity: 20 });
+    cancel(third.id);
+    expect(waiting()).toHaveLength(1);
+    cancel(second.id);
+    expect(waiting()).toEqual([]);
+  });
+
+  it("frees the goods of the receipt that stands once they pass", () => {
+    const { lotOf, receive, shop } = rods();
+    const first = receive({ lotNo: "L-5", quantity: 100 });
+    receive({ lotNo: "L-5", quantity: 50 });
+    shop.call("stock.receipt.cancel", { id: first.id, reason: "Yanlış" });
+    const [{ inspection, lot }] = first.lots as [
+      { inspection: string; lot: string },
+    ];
+    measure(shop, inspection, [10, 10, 10]);
+    expect(lotOf(lot)["status"]).toBe("released");
+  });
+
   it("speaks of the whole receipt when the product keeps no lots", () => {
     const { receive, shop, waiting } = rods({ lot_tracked: false });
     receive({ quantity: 7 });

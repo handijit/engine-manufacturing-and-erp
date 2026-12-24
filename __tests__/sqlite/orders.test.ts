@@ -17,6 +17,7 @@ type Progress = {
   readonly shipped: number;
   readonly left: number;
   readonly inStock: number;
+  readonly toMake: number;
   readonly workOrders: readonly {
     readonly id: string;
     readonly code: string;
@@ -301,6 +302,77 @@ describe("the work orders of an order", () => {
     expect(
       shop.get("workorders.order", started.orders[0]?.id as string)["status"]
     ).toBe("released");
+  });
+
+  it("are asked for again when one closed short of its plan", () => {
+    const world = ordered(100);
+    const { detail, event, order, progress, reason, ship, shop, step } = world;
+    const { table, top } = world;
+    const isWaiting = (toMake: number) => {
+      expect(progress().toMake).toBe(toMake * ONE);
+    };
+    isWaiting(100);
+    const [made] = (
+      step("createWorkOrders", { isToStart: true }) as unknown as {
+        orders: { id: string }[];
+      }
+    ).orders as [{ id: string }];
+    isWaiting(0);
+    shop.call("workorders.issue", {
+      order: made.id,
+      lines: [
+        {
+          material: detail(made.id).materials[0]?.material,
+          lot: shop.stockIn(top, 100, { lot: "T-1" }),
+          quantity: 100 * ONE,
+        },
+      ],
+    });
+    event(made.id, 1, "start");
+    event(made.id, 1, "good", { quantity: 100 });
+    event(made.id, 1, "finish");
+    event(made.id, 2, "start");
+    event(made.id, 2, "good", { quantity: 95 });
+    event(made.id, 2, "scrap", {
+      quantity: 5,
+      reason: reason("scrap", "Çizik").id,
+    });
+    event(made.id, 2, "finish");
+    const { lot } = shop.call<{ lot: string }>("workorders.receiveOutput", {
+      order: made.id,
+      quantity: 95 * ONE,
+    });
+    expect(shop.get("workorders.order", made.id)["status"]).toBe("closed");
+    isWaiting(5);
+    ship({
+      order: order.id,
+      lines: [{ product: table.id, quantity: 95 * ONE, lot }],
+    });
+    isWaiting(5);
+    const [rest] = (
+      step("createWorkOrders") as unknown as { orders: { id: string }[] }
+    ).orders as [{ id: string }];
+    expect(shop.get("workorders.order", rest.id)["planned_qty"]).toBe(5 * ONE);
+    isWaiting(0);
+  });
+
+  it("count the goods in stock once for two lines of one product", () => {
+    const { customer, shop, table } = ordered();
+    shop.stockIn(table, 10, { lot: "M-0" });
+    const two = shop.save(ORDER, {
+      contact: customer.id,
+      date: TODAY,
+      due_on: TODAY,
+      lines: [
+        { product: table.id, quantity: 10 * ONE },
+        { product: table.id, quantity: 10 * ONE },
+      ],
+    });
+    expect(
+      shop
+        .call<Progress[]>("orders.progress", { order: two.id })
+        .map(({ toMake }) => toMake)
+    ).toEqual([0, 10 * ONE]);
   });
 });
 

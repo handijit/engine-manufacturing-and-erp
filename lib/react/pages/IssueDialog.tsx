@@ -10,7 +10,7 @@ import { useState } from "react";
 
 import { sayWarnings } from "../kit";
 import { ScanBox } from "../scan";
-import { shareOut } from "../share-out";
+import { handOut, shareOut, shelfKey } from "../share-out";
 import { standsOf, StandsTable } from "../shelves";
 import type { Stand } from "../shelves";
 
@@ -92,47 +92,47 @@ const IssueDialog = ({
 
   const take = async (code: string): Promise<string> => {
     const found = await call<Found>("workorders.issue.find", { order, code });
-    const of = found.material as string;
-    const key = found.lot === null ? of : `${of}|${found.lot}`;
-    const left = Math.max(0, found.required - found.issued);
+    const { lot, product } = found;
     const there = found.lotQuantity ?? found.free;
+    // Two operations may use one material: it goes to those that still need it, in their order.
+    const wanted = waiting
+      .filter((each) => each.product === product)
+      .map(({ issued, material, required }) => ({
+        of: material as string,
+        quantity: required - issued,
+      }));
+    const hand = { lot, there };
+    const { given } = handOut(hand, { shelves: stands, typed, wanted });
+    // Nothing needs it any more: its line stands all the same, for a quantity typed by hand.
+    const taken = given.length > 0 ? given : [found.material as string];
+    const added = taken.map((of) => ({
+      key: shelfKey(of, lot),
+      of,
+      stock: lot,
+      most: there,
+      product,
+      lot,
+      lotNo: found.lotNo,
+      name: found.name,
+      unit: found.unit,
+      there,
+      expiresOn: found.expiresOn,
+    }));
     setRead((before) => [
-      ...before.filter((stand) => stand.key !== key),
-      {
-        key,
-        of,
-        most: there,
-        product: found.product,
-        lot: found.lot,
-        lotNo: found.lotNo,
-        name: found.name,
-        unit: found.unit,
-        there,
-        expiresOn: found.expiresOn,
-      },
+      ...before.filter(({ key }) => !added.some((each) => each.key === key)),
+      ...added,
     ]);
     // The lot in the hand is used, not the one the program offered.
     setTyped((before) => {
-      const isBeside = (each: string): boolean =>
-        each !== key && (each === of || each.startsWith(`${of}|`));
-      const beside = Object.fromEntries([
-        ...(load.data ?? [])
-          .filter((stand) => isBeside(stand.key))
-          .map((stand) => [stand.key, 0] as const),
-        ...Object.entries(before).filter(([each]) => isBeside(each)),
-      ]) as Readonly<Record<string, number>>;
-      const already = Object.values(beside).reduce(
-        (sum, each) => sum + each,
-        0
-      );
-      const share = Math.max(0, left - already);
-      return {
-        ...before,
-        ...beside,
-        [key]: found.lot === null ? share : Math.min(there, share),
-      };
+      const next = handOut(hand, { shelves: stands, typed: before, wanted });
+      return given.length > 0
+        ? next.typed
+        : { ...next.typed, [(added[0] as Stand).key]: 0 };
     });
-    return `${found.lotNo ?? found.code} · ${found.name} eklendi.`;
+    const name = `${found.lotNo ?? found.code} · ${found.name}`;
+    return given.length > 0
+      ? `${name} eklendi.`
+      : `${name}: çekilecek miktar kalmadı. Yine de çekecekseniz satırına miktarını yazın.`;
   };
   const submit = async (): Promise<void> => {
     setError(null);
