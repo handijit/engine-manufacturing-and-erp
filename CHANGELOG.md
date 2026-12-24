@@ -21,4 +21,4 @@ First release: the whole Üretim program for a workshop that makes to order and 
   service and breakdowns. Purchasing and work done outside.
 - What a product should cost and what an order did; the reports, the papers and the labels.
 - "Bugün", the tours and the help, moving data in and out, a workshop's sample and its removal, "Geri al".
-- Requires @handijitcom/app-kit ^8.13.3, @handijitcom/engine-kit ^2.23.0, @handijitcom/data ^2.18.0, @handijitcom/ui ^4.23.0, @handijitcom/domain-commercial-document ^2.22.0 and @handijitcom/report ^1.8.0.
+- Requires @handijitcom/app-kit ^8.17.0, @handijitcom/engine-kit ^2.23.0, @handijitcom/data ^2.18.0, @handijitcom/ui ^4.23.0, @handijitcom/domain-commercial-document ^2.22.0 and @handijitcom/report ^1.8.0.
