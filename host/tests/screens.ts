@@ -1,9 +1,10 @@
 // Every screen, tab and dialog of the engine, as a user reaches it: what qa walks and what the
 // screenshots show.
+import { leaveTo } from "@handijitcom/qa";
 import type { QaPage } from "@handijitcom/qa";
 import type { Page } from "@playwright/test";
 
-import { menu, settings } from "./drive";
+import { settings } from "./drive";
 
 /** qa hands its structural page; the program's page is Playwright's. */
 export const asPage = (page: QaPage): Page => page as unknown as Page;
@@ -33,7 +34,7 @@ const steps =
 const at =
   (item: string): Step =>
   (page) =>
-    menu(page, item);
+    leaveTo(page as unknown as QaPage, item);
 const tab =
   (name: string): Step =>
   (page) =>
@@ -42,13 +43,13 @@ const tab =
 const row =
   (text = /./): Step =>
   (page) =>
+    // A row's own link is its first: the others open what the row names.
     page
       .locator("tbody")
       .getByRole("row", { name: text })
       .first()
-      .getByRole("cell")
-      // The first cell of some lists ticks the row instead of opening it.
-      .nth(1)
+      .locator("[data-ui-record-link]")
+      .first()
       .click();
 const press =
   (name: string | RegExp): Step =>
@@ -71,7 +72,10 @@ const dialog = (name: string, button: string | RegExp = name) => ({
 /** A dialog under the page's "Diğer işlemler". */
 const more = (name: string) => ({ name, open: steps(pickMore(name)) });
 
-/** Every screen of the engine; the read-only turn opens no dialog, its ways in are greyed. */
+/** Pages that write a new paper: a button opens them. */
+const WRITTEN_ON: readonly string[] = ["Sevk et", "Yeni mal kabul"];
+
+/** Every screen of the engine; the read-only turn opens nothing to write on, its ways in are greyed. */
 export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
   [
     {
@@ -120,6 +124,11 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
       name: "Üretim emirleri",
       open: { menu: "Üretim emirleri" },
       tabs: ["Taslak", "Sırada", "Üretimde", "Tamamlandı", "Tümü"],
+    },
+    {
+      name: "Taslak üretim emri",
+      open: steps(at("Üretim emirleri"), tab("Taslak"), row()),
+      dialogs: [dialog("Emri başlat", "Başlat")],
     },
     {
       name: "Üretim emri",
@@ -187,7 +196,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
       dialogs: [dialog("Tedarikçiye iade et")],
     },
     {
-      name: "Mal kabul sihirbazı",
+      name: "Yeni mal kabul",
       open: steps(at("Stok"), tab("Mal kabuller"), press("Mal kabul")),
     },
     {
@@ -340,4 +349,6 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
         { name: "Belge serisi", open: steps(row()) },
       ],
     },
-  ].map((route) => (hasDialogs ? route : { ...route, dialogs: [] }));
+  ]
+    .filter(({ name }) => hasDialogs || !WRITTEN_ON.includes(name))
+    .map((route) => (hasDialogs ? route : { ...route, dialogs: [] }));

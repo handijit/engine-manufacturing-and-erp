@@ -4,6 +4,7 @@
 import { join } from "node:path";
 
 import {
+  DEFAULT_ALLOW,
   assertQaPassed,
   defineQa,
   electronHooks,
@@ -17,12 +18,44 @@ import { button, menu, settings, tab } from "./drive";
 import { launchHost, launchReadOnlyHost, passFirstStart } from "./launch";
 import { asPage, screens } from "./screens";
 
+/** The printed cards of the workshop, which are read as barcodes; never a record. */
+const ALLOW = [
+  ...DEFAULT_ALLOW,
+  /atölye(?:de)? kart\p{L}*/iu,
+  /(?:barkod|komut|neden|sayı|onay|başlat|sağlam|fire|personel) kart\p{L}*/iu,
+  /makine (?:ve kalıp )?kart\p{L}*/iu,
+  "Föy ve kartlar",
+  "kart okut",
+  "Kartları kesip istasyona asın",
+];
+
+/** Leaves a half-filled screen; it names no screen itself. */
+const LEAVE = "Kaydetmeden devam et";
+
+/** Where a control lands that is not named like its screen: the tiles of Bugün. */
+const LANDINGS: readonly (readonly [RegExp, string])[] = [
+  [/^(?:Termini gelen|Eksik malzemeli)/u, "Üretim emirleri"],
+  [/^Bugün üretilen/u, "Günlük üretim"],
+  [/^Bekleyen kontroller/u, "Kalite"],
+  [/^Bakım ve arıza/u, "Bakım"],
+  [/arızalı$/u, "Bakım"],
+];
+const TARGETS = new Proxy<Record<string, string>>(
+  {},
+  {
+    get: (_, label) =>
+      LANDINGS.find(([begins]) => begins.test(String(label)))?.[1],
+  }
+);
+
 test("QA gates", async () => {
   test.setTimeout(60 * 60_000);
   const { app, page } = await launchHost();
   await passFirstStart(page, { company: "Demir Makina", isSample: true });
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    allow: ALLOW,
+    targets: TARGETS,
     routes: screens({ hasDialogs: true }),
   });
   const report = await runQa(page, qa, {
@@ -45,14 +78,20 @@ for (let from = 0; from < ALL.length; from += GROUP) {
     await passFirstStart(page, { company: "Demir Makina", isSample: true });
     const qa = defineQa({
       app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+      allow: ALLOW,
+      targets: TARGETS,
       routes: group,
       viewports: [{ width: 1280, height: 800 }],
       themes: ["light"],
     });
-    const report = await runQa(page, qa, {
-      out: join(import.meta.dirname, `../qa-report/buttons-${from / GROUP}`),
-      checks: ["buttons"],
-    });
+    const report = await runQa(
+      page,
+      { ...qa, genericVerbs: [...qa.genericVerbs, LEAVE] },
+      {
+        out: join(import.meta.dirname, `../qa-report/buttons-${from / GROUP}`),
+        checks: ["buttons"],
+      }
+    );
     await app.close();
     assertQaPassed(report);
   });
@@ -65,6 +104,8 @@ test("QA typing", async () => {
   await passFirstStart(page, { company: "Demir Makina", isSample: true });
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    allow: ALLOW,
+    targets: TARGETS,
     routes: ALL,
     viewports: [{ width: 1280, height: 800 }],
     themes: ["light"],
@@ -83,6 +124,8 @@ test("QA guided tours", async () => {
   await passFirstStart(page, { company: "Demir Makina", isSample: true });
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    allow: ALLOW,
+    targets: TARGETS,
     routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
     viewports: [{ width: 1280, height: 800 }],
     themes: ["light"],
@@ -108,6 +151,8 @@ test("QA imports", async () => {
   };
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    allow: ALLOW,
+    targets: TARGETS,
     routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
     viewports: [{ width: 1280, height: 800 }],
     themes: ["light"],
@@ -124,6 +169,7 @@ test("QA imports", async () => {
           expiry_kind: "Tarihi yok",
         },
         "workorders.order": { product: "Meşe yemek masası" },
+        "equipment.equipment": { workcenter: "Kesim" },
       },
       names: { "workorders.order": "product" },
       lists: {
@@ -131,7 +177,8 @@ test("QA imports", async () => {
         "catalog.product": list("Ürünler ve reçeteler", /^Tümü/),
         "bom.workcenter": list("Atölye", /^İş istasyonları/),
         "staff.employee": list("Personel", /^Tümü/),
-        "workorders.order": list("Üretim emirleri", /^Tümü/),
+        // The sample has orders of this product too, but none that is a draft like the one brought in.
+        "workorders.order": list("Üretim emirleri", /^Taslak/),
         "equipment.equipment": list("Bakım", /^Makineler/),
       },
     },
@@ -149,6 +196,8 @@ test("QA gates of the read-only program", async () => {
   const { app, page } = await launchReadOnlyHost("Demir Makina");
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    allow: ALLOW,
+    targets: TARGETS,
     routes: screens({ hasDialogs: false }),
   });
   const report = await runQa(page, qa, {
