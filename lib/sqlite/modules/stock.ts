@@ -354,6 +354,7 @@ const stockModule = (
             const inspection = quality.expect({ ...wait, lot: id });
             return [{ lot: id, lotNo, product: head.productId, inspection }];
           });
+          papers.issue(paper);
           return { id: paper.id, number: paper.number, lots: opened };
         },
       }),

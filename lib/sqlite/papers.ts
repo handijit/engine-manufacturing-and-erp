@@ -8,7 +8,10 @@ import type {
 } from "@handijitcom/domain-commercial-document";
 import { COMMERCIAL_DOCUMENT_TABLES } from "@handijitcom/domain-commercial-document/sqlite";
 import { unitCodeOf } from "@handijitcom/domain-product";
-import { NUMBERED_PAPERS } from "@handijitcom/engine-manufacturing-and-erp";
+import {
+  NUMBERED_PAPERS,
+  OUTPUT,
+} from "@handijitcom/engine-manufacturing-and-erp";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
   flagClause,
@@ -49,6 +52,14 @@ const SERIES = {
   supplier_return: "IAD",
 } as const satisfies Readonly<Record<PaperType, string>>;
 
+/** The paper each is handed out on; a customer's order has none. */
+const PRINTED_ON = {
+  purchase_order: OUTPUT.purchaseOrder,
+  sales_dispatch: OUTPUT.deliveryNote,
+  purchase_dispatch: OUTPUT.receiptSlip,
+  supplier_return: OUTPUT.deliveryNote,
+} as const;
+
 /** A line as an operation is given it. */
 type AskedLine = {
   readonly head: ProductHead;
@@ -83,6 +94,8 @@ type Papers = {
   ) => CommercialDocument;
   /** Makes a paper final; one that is so already stays. */
   readonly approve: (paper: CommercialDocument) => CommercialDocument;
+  /** Keeps a goods paper as it is handed out; an order to a supplier is kept as it is approved. */
+  readonly issue: (paper: CommercialDocument) => void;
   readonly line: (line: Chained<AskedLine>) => LineInput;
   /**
    * The lines of goods that move for an order, each on the order's line it fulfils: what is over
@@ -116,11 +129,12 @@ const createPapers = ({
   clock,
   documents,
   headsOf: cardsOf,
+  outputs,
   read,
   stock,
 }: Pick<
   MfgWorld,
-  "accountOf" | "clock" | "documents" | "headsOf" | "read" | "stock"
+  "accountOf" | "clock" | "documents" | "headsOf" | "outputs" | "read" | "stock"
 >): Papers => {
   const get: Papers["get"] = (id, type) => {
     const paper = documents.get(id);
@@ -159,6 +173,12 @@ const createPapers = ({
             .map(({ lineId, remaining: left }) => [lineId, left as number])
         : order.lines.map(({ id, quantity }) => [id, quantity])
     );
+  const issue: Papers["issue"] = ({ id, type }) => {
+    outputs.render({
+      output: PRINTED_ON[type as keyof typeof PRINTED_ON],
+      record: id,
+    });
+  };
   return {
     installSeries: () => {
       for (const { label, value } of NUMBERED_PAPERS)
@@ -214,10 +234,13 @@ const createPapers = ({
         ? documents.createDraft(paper)
         : documents.updateDraft(previous.id, previous.version, paper);
     },
-    approve: (paper) =>
-      paper.storedStatus === "final"
-        ? paper
-        : documents.finalize(paper.id, paper.version),
+    approve: (paper) => {
+      if (paper.storedStatus === "final") return paper;
+      const final = documents.finalize(paper.id, paper.version);
+      if (final.type === "purchase_order") issue(final);
+      return final;
+    },
+    issue,
     line: ({ head, lotNo = null, quantity, source, unitPrice, vatRate }) => ({
       item: { type: VARIANT, id: head.variantId },
       itemCode: head.code,

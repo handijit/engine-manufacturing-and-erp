@@ -15,6 +15,8 @@ const section = (name: string) => ({
 /** Ayarlar is a closed list. */
 const SETTINGS = [
   "Firma",
+  "Belge seçenekleri",
+  "Görünüm",
   "Belge serileri",
   "İçe ve dışa aktarma",
   "Yedekleme",

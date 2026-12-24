@@ -377,6 +377,7 @@ const ordersModule = (
           boxes.ship(paper.id);
           if (input.dispatchNo !== "")
             documents.recordDispatchNumber(paper.id, input.dispatchNo);
+          papers.issue(paper);
           return { id: paper.id, number: paper.number, warnings };
         },
       }),

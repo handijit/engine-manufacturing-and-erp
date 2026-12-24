@@ -126,6 +126,7 @@ const createLeavings = (
       );
       if (dispatchNo !== "")
         documents.recordDispatchNumber(paper.id, dispatchNo);
+      papers.issue(paper);
       return { id: paper.id, number: paper.number, warnings };
     },
   };

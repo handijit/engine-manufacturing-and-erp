@@ -8,6 +8,7 @@ import {
   RecordListSettings,
   SampleSettings,
   useCompanySettings,
+  useDocumentChoiceSettings,
   useEngine,
   useMessageTextSettings,
 } from "@handijitcom/app-kit/program-react";
@@ -79,6 +80,7 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
   const navigation = useNavigation<Route>();
   const { has } = useEngine();
   const company = useCompanySettings();
+  const documents = useDocumentChoiceSettings();
   const messages = useMessageTextSettings({ texts: MESSAGE_TEXTS });
   return (
     <SettingsPage
@@ -92,6 +94,7 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
                 ...messages,
               },
             ]),
+        { id: "documents", ...documents },
         ...(has("orders")
           ? [{ id: "series" as const, content: <SeriesList /> }]
           : []),

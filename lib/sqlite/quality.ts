@@ -1,4 +1,5 @@
 import { uniqueKey } from "@handijitcom/data";
+import { OUTPUT } from "@handijitcom/engine-manufacturing-and-erp";
 import type {
   ControlStage,
   NonconformityDecision,
@@ -377,6 +378,7 @@ const createQuality = (
         inspector_id: inspector,
         note,
       });
+      world.outputs.render({ output: OUTPUT.inspectionReport, record: id });
       const source = { type: INSPECTION_SOURCE, id };
       const reworks = reworksOf(row);
       if (result === "passed") {

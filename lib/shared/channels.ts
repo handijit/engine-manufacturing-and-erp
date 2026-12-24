@@ -28,6 +28,8 @@ const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
   "shell.scan.route": "read",
   "core.undo.peek": "read",
   "core.undo": "write",
+  "core.document.choices": "read",
+  "core.document.choices.save": "write",
   "workorders.detail": "read",
   "workorders.availability": "read",
   "workorders.createMissing": "write",

@@ -1,4 +1,7 @@
-import { OUTSOURCE_JOB } from "@handijitcom/engine-manufacturing-and-erp";
+import {
+  OUTPUT,
+  OUTSOURCE_JOB,
+} from "@handijitcom/engine-manufacturing-and-erp";
 import { uniqueKey } from "@handijitcom/data";
 import {
   flagClause,
@@ -137,6 +140,7 @@ const outsourcingModule = (
             note: input.note,
           });
           production.refresh(order.id);
+          world.outputs.render({ output: OUTPUT.outsourceSlip, record: id });
           return view.get(id);
         },
       }),
