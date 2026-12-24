@@ -171,7 +171,7 @@ const RECALL = defineRecord({
     code: { kind: "code", label: "No", readOnly: true, search: true },
     lot: {
       kind: "ref",
-      label: "Kaynak lot",
+      label: "Çıktığı lot",
       record: "lot",
       display: "lot_no",
       table: "stock_lot",

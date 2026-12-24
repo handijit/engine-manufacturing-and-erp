@@ -7,7 +7,9 @@ import {
 } from "@handijitcom/app-kit/react";
 import {
   EQUIPMENT_STATE_OPTIONS,
+  labelOf,
   OUTPUT,
+  PLAN_INTERVAL_OPTIONS,
 } from "@handijitcom/engine-manufacturing-and-erp";
 import { formatNumber } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
@@ -24,6 +26,7 @@ import {
   statusOf,
 } from "../kit";
 import type { Row } from "../kit";
+import { useCells } from "../cells";
 import { RecordList, useRows } from "../list";
 import type { Frame } from "../list";
 import {
@@ -33,6 +36,8 @@ import {
   FIXED,
   Lines,
   LineTable,
+  Link,
+  LOGGED,
   moreOf,
   NUMERIC,
   RowButton,
@@ -41,6 +46,8 @@ import {
 } from "../parts";
 import { PapersCard } from "../papers";
 import type { Route } from "../routes";
+import { RowsTable } from "../rows-table";
+import type { Line } from "../rows-table";
 import { useRecord, useSteps } from "../steps";
 import type { Steps } from "../steps";
 
@@ -216,7 +223,13 @@ const DueList = ({
             col(
               "equipment",
               "Makine ya da kalıp",
-              (due) => due.equipmentName,
+              (due) => (
+                <Link
+                  view="equipment"
+                  id={due.equipment}
+                  text={due.equipmentName}
+                />
+              ),
               FIXED
             ),
             col("name", "Bakım", ({ name }) => name, FIXED),
@@ -429,15 +442,8 @@ type Done = {
   readonly note: string;
   readonly isCancelled: boolean;
 };
-const everyOf = ({ interval, meterEvery }: Plan): string =>
-  [
-    ...(interval === null
-      ? []
-      : [
-          `${String(interval.every)} ${interval.unit === "month" ? "ayda" : "günde"} bir`,
-        ]),
-    ...(meterEvery === null ? [] : [`${formatNumber(meterEvery)} sayaçta bir`]),
-  ].join(" ya da ");
+const numberOf = (value: unknown): string =>
+  typeof value === "number" ? formatNumber(value) : NONE;
 
 /** The faults of one machine. */
 const Breakdowns = ({
@@ -448,6 +454,7 @@ const Breakdowns = ({
   readonly steps: Steps;
 }): ReactElement => {
   const list = useRows("equipment.breakdown", { filters: { equipment: [id] } });
+  const cellOf = useCells("breakdown", { onChanged: list.reload });
   return (
     <Lines<Row>
       title="Arızalar"
@@ -456,25 +463,31 @@ const Breakdowns = ({
       empty="Arıza yazılmamış."
       footer={moreOf(list)}
       columns={[
-        col("code", "No", (row) => row["code"] as string, FIXED),
-        col("description", "Ne oldu", (row) => row["description"] as string),
-        col("at", "Ne zaman", (row) => instant(row["reported_at"])),
+        col("code", "No", (row: Row) => row["code"] as string, FIXED),
+        col(
+          "description",
+          "Ne oldu",
+          (row: Row) => row["description"] as string
+        ),
+        col("reported_at", "Ne zaman", (row: Row) =>
+          instant(row["reported_at"])
+        ),
         col(
           "work",
           "Yapılan iş",
-          (row) =>
+          (row: Row) =>
             [row["work_done"], row["fixed_by"]].filter(Boolean).join(" · ") ||
             NONE
         ),
         FIXED_COLUMN,
-        actions((row) =>
+        actions((row: Row) =>
           row["is_open"] === true ? (
             <RowButton onClick={() => fixBreakdown(steps, row.id)}>
               Giderildi
             </RowButton>
           ) : null
         ),
-      ]}
+      ].map(cellOf)}
     />
   );
 };
@@ -525,6 +538,9 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
       name: `${name}, ${plan.name}`,
       meter,
     });
+  /** What is known of a line's plan: names are unique on a machine; a line just typed has none yet. */
+  const planOf = (line: Line): Plan | undefined =>
+    plans.find((plan) => plan.name === line["name"]);
   return (
     <>
       <RecordPage
@@ -635,27 +651,98 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             count: plans.length,
             frame: "cards",
             content: (
-              <Lines<Plan>
+              <RowsTable
+                record="equipment"
+                row={row}
+                field="plans"
                 title="Bakım planları"
-                rows={plans}
-                keyOf={(plan) => plan.id}
-                empty="Bakım planı yok. Düzenle ile ekleyin."
-                columns={[
-                  col("name", "Bakım", (plan) => plan.name, FIXED),
-                  col("every", "Aralık", everyOf),
-                  col("last", "Son yapılan", ({ lastOn }) => day(lastOn)),
-                  col("next", "Sıradaki", nextOf),
-                  col(
-                    "status",
-                    "Durum",
-                    ({ status }) => planStatus(status),
-                    FIXED
-                  ),
-                  actions((plan) => (
+                empty="Bakım planı yok. Bakım planı ekle ile başlayın."
+                add="Bakım planı ekle"
+                blank={{
+                  name: null,
+                  interval: null,
+                  interval_unit: "day",
+                  meter_every: null,
+                  start_on: null,
+                  start_meter: null,
+                  reminder_days: null,
+                }}
+                missing={(line) =>
+                  line["name"] === null || line["name"] === ""
+                    ? "Bakımın adını yazın."
+                    : line["interval"] === null && line["meter_every"] === null
+                      ? "Aralığı ya da sayaç aralığını yazın."
+                      : null
+                }
+                nameOf={() => undefined}
+                onChanged={load.reload}
+                rowActions={(line) => {
+                  const plan = planOf(line);
+                  return plan === undefined ? null : (
                     <RowButton onClick={() => complete(plan)}>
                       Bakım yapıldı
                     </RowButton>
-                  )),
+                  );
+                }}
+                columns={[
+                  col(
+                    "name",
+                    "Bakım",
+                    (line) => (line["name"] ?? NONE) as string,
+                    FIXED
+                  ),
+                  col(
+                    "interval",
+                    "Aralık",
+                    (line) => numberOf(line["interval"]),
+                    { isNumeric: true }
+                  ),
+                  col("interval_unit", "Gün ya da ay", (line) =>
+                    line["interval_unit"] === null
+                      ? NONE
+                      : labelOf(
+                          PLAN_INTERVAL_OPTIONS,
+                          line["interval_unit"] as string
+                        )
+                  ),
+                  col(
+                    "meter_every",
+                    "Sayaç aralığı",
+                    (line) => numberOf(line["meter_every"]),
+                    { isNumeric: true }
+                  ),
+                  col(
+                    "reminder_days",
+                    "Kaç gün önce uyarılsın",
+                    (line) => numberOf(line["reminder_days"]),
+                    { isNumeric: true }
+                  ),
+                  col(
+                    "last",
+                    "Son yapılan",
+                    (line) => day(planOf(line)?.lastOn ?? null),
+                    { readOnly: "log" }
+                  ),
+                  col(
+                    "next",
+                    "Sıradaki",
+                    (line) => {
+                      const plan = planOf(line);
+                      return plan === undefined ? NONE : nextOf(plan);
+                    },
+                    { readOnly: "computed" }
+                  ),
+                  col(
+                    "status",
+                    "Durum",
+                    (line) => {
+                      const plan = planOf(line);
+                      return plan === undefined
+                        ? NONE
+                        : planStatus(plan.status);
+                    },
+                    { readOnly: "computed", ...FIXED }
+                  ),
                 ]}
               />
             ),
@@ -679,7 +766,7 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                     "Sayaç",
                     (done) =>
                       done.meter === null ? NONE : formatNumber(done.meter),
-                    NUMERIC
+                    LOGGED
                   ),
                   col("note", "Yapılan iş", ({ note }) => note || NONE),
                   col("status", "Durum", ({ isCancelled }) =>

@@ -42,6 +42,8 @@ import {
   FIXED,
   Lines,
   LineTable,
+  Link,
+  LOGGED,
   NUMERIC,
   RowButton,
   useListTabs,
@@ -178,7 +180,7 @@ const QueueBoard = ({ frame }: { readonly frame: Frame }): ReactElement => {
               id: row.id,
               columnId: row.workcenter,
               title: `${row.code} · ${row.name}`,
-              subtitle: row.product,
+              subtitle: `${row.product} · ${quantity(row.good, row.unit)} / ${quantity(row.planned, row.unit)}`,
               meta: (
                 <Badges
                   of={[
@@ -186,10 +188,6 @@ const QueueBoard = ({ frame }: { readonly frame: Frame }): ReactElement => {
                     row.isLate === 1 && {
                       label: "Termin geçti",
                       tone: "danger",
-                    },
-                    {
-                      label: `${quantity(row.good, row.unit)} / ${quantity(row.planned, row.unit)}`,
-                      tone: "neutral",
                     },
                   ]}
                 />
@@ -272,7 +270,14 @@ const RunningList = ({ frame }: { readonly frame: Frame }): ReactElement => {
             })
           }
           columns={[
-            col("code", "Emir", ({ code }) => code, FIXED),
+            col(
+              "code",
+              "Emir",
+              ({ code, order }) => (
+                <Link view="work-order" id={order} text={code} />
+              ),
+              FIXED
+            ),
             col("name", "Operasyon", ({ name }) => name, FIXED),
             col("product", "Ürün", ({ product }) => product),
             col(
@@ -603,7 +608,7 @@ const OutsourcePage: FC<{ readonly id: string }> = ({ id }) => {
                     "quantity",
                     "Miktar",
                     (line) => quantity(line.quantity, row["unit"]),
-                    NUMERIC
+                    LOGGED
                   ),
                   col(
                     "reason",

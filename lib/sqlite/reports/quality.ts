@@ -89,7 +89,7 @@ const qualityReports = ({
     group: "quality",
     title: "Uygunsuzluklar",
     description:
-      "Kaynağı, miktarı, kararı ve düzeltici faaliyetleriyle uygunsuzluklar.",
+      "Nereden çıktığı, miktarı, kararı ve düzeltici faaliyetleriyle uygunsuzluklar.",
     keywords: "hurda iade karar düzeltici",
     source: `SELECT n.id AS id, n.code, report_day(n.opened_at) AS day, n.origin, n.status,
         ${labelSql("n.origin", NONCONFORMITY_ORIGIN_OPTIONS)} AS origin_name, ${PRODUCT_SQL}, IFNULL(l.lot_no, '') AS lot,
@@ -102,7 +102,7 @@ const qualityReports = ({
     columns: [
       reportColumn.day("day", "Tarih"),
       reportColumn.code("code", "No"),
-      reportColumn.text("origin_name", "Kaynak"),
+      reportColumn.text("origin_name", "Nereden çıktı"),
       PRODUCT_COLUMN,
       reportColumn.code("lot", "Lot"),
       quantity("quantity", "Miktar"),
@@ -113,7 +113,7 @@ const qualityReports = ({
     ],
     filters: [
       reportFilter.period("day"),
-      reportFilter.choice("origin", "Kaynak", {
+      reportFilter.choice("origin", "Nereden çıktı", {
         column: "origin",
         options: NONCONFORMITY_ORIGIN_OPTIONS,
       }),
@@ -124,7 +124,7 @@ const qualityReports = ({
       PRODUCT_FILTER,
     ],
     groupings: [
-      { key: "origin", label: "Kaynağa göre", columns: ["origin_name"] },
+      { key: "origin", label: "Çıktığı yere göre", columns: ["origin_name"] },
       { key: "decision", label: "Karara göre", columns: ["decision_name"] },
       { key: "product", label: "Ürüne göre", columns: ["product"] },
     ],

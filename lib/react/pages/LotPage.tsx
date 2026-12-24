@@ -31,6 +31,7 @@ import {
   FIXED,
   Lines,
   Link,
+  MOVED,
   NUMERIC,
   Related,
   useTab,
@@ -173,7 +174,7 @@ const SentTable = ({
         "quantity",
         "Miktar",
         (line) => quantity(line.quantity, line.unit),
-        NUMERIC
+        MOVED
       ),
     ]}
   />

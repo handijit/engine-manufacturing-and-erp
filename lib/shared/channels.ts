@@ -88,6 +88,7 @@ const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
   "trace.package.detail": "read",
   "trace.package.scanIn": "write",
   "trace.package.removeLine": "write",
+  "trace.package.setQuantity": "write",
   "trace.package.close": "write",
   "trace.package.reopen": "write",
   "trace.package.labels": "read",

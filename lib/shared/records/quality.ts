@@ -180,7 +180,7 @@ const INSPECTION = defineRecord({
       options: CONTROL_STAGE_OPTIONS,
       readOnly: true,
     },
-    paper: { kind: "text", label: "Kaynak", readOnly: true },
+    paper: { kind: "text", label: "Belge", readOnly: true },
     order: OF_ORDER,
     opened_at: { kind: "instant", label: "Açıldı", readOnly: true },
     completed_at: { kind: "instant", label: "Tamamlandı", readOnly: true },
@@ -239,7 +239,7 @@ const NONCONFORMITY = defineRecord({
     code: { kind: "code", label: "No", readOnly: true, search: true },
     origin: {
       kind: "choice",
-      label: "Kaynak",
+      label: "Nereden çıktı",
       options: NONCONFORMITY_ORIGIN_OPTIONS,
       required: true,
     },
@@ -312,7 +312,7 @@ const NONCONFORMITY = defineRecord({
     defaultSort: { field: "code", direction: "desc" },
     filters: [
       { id: "status", label: "Durum", field: "status", kind: "choice" },
-      { id: "origin", label: "Kaynak", field: "origin", kind: "choice" },
+      { id: "origin", label: "Nereden çıktı", field: "origin", kind: "choice" },
       { id: "product", label: "Ürün", field: "product", kind: "ref" },
       LOT_FILTER,
       ORDER_FILTER,

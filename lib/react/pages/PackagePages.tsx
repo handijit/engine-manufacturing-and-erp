@@ -1,10 +1,18 @@
-import { useEngine } from "@handijitcom/app-kit/program-react";
+import { sayError, useEngine } from "@handijitcom/app-kit/program-react";
 import { RecordPage, useNavigation } from "@handijitcom/app-kit/react";
 import { PACKAGE_STATUS_OPTIONS } from "@handijitcom/engine-manufacturing-and-erp";
+import { numberCell } from "@handijitcom/ui/table-cells";
 import type { FC } from "react";
 
 import { LabelsDialog } from "../goods";
-import { Facts, loadingRecord, ONE, quantity, statusOf } from "../kit";
+import {
+  Facts,
+  loadingRecord,
+  ONE,
+  quantity,
+  statusOf,
+  useWrite,
+} from "../kit";
 import type { Row } from "../kit";
 import {
   act,
@@ -40,6 +48,7 @@ type Contents = {
 const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
   const navigation = useNavigation<Route>();
   const { call } = useEngine();
+  const write = useWrite();
   const load = useRecord("package", id, () =>
     call<Contents>("trace.package.detail", { package: id })
   );
@@ -88,6 +97,24 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
     load.reload();
     return `${text} eklendi. Birden çoksa miktarını değiştirin.`;
   };
+  const quantityCell = numberCell<Line>({
+    value: (line) => line.quantity,
+    scaleDigits: 4,
+    onSave: async (line, value) => {
+      if (value === null || value <= 0) return "Miktarı yazın.";
+      try {
+        await write(
+          "trace.package.setQuantity",
+          { line: line.id, quantity: value },
+          { done: "Miktar değişti.", onUndone: load.reload }
+        );
+        load.reload();
+        return null;
+      } catch (error) {
+        return sayError(error);
+      }
+    },
+  });
   const add = (line?: Line): void =>
     steps.form({
       channel: "trace.package.scanIn",
@@ -235,7 +262,9 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
                       col(
                         "code",
                         "Koli",
-                        (box) => box["code"] as string,
+                        (box) => (
+                          <Link view="package" id={box.id} text={box["code"]} />
+                        ),
                         FIXED
                       ),
                       col(
@@ -271,7 +300,13 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
                       "quantity",
                       "Miktar",
                       (line) => quantity(line.quantity, line.unit),
-                      { ...NUMERIC, ...FIXED }
+                      {
+                        isNumeric: true,
+                        ...FIXED,
+                        ...(isOpen
+                          ? { edit: quantityCell }
+                          : { readOnly: "final" as const }),
+                      }
                     ),
                     ...(isOpen
                       ? [
@@ -440,7 +475,14 @@ const RecallPage: FC<{ readonly id: string }> = ({ id }) => {
                     navigation.navigate({ view: "lot", id: lot.id })
                   }
                   columns={[
-                    col("lot", "Lot", ({ lotNo }) => lotNo, FIXED),
+                    col(
+                      "lot",
+                      "Lot",
+                      ({ id: lot, lotNo }) => (
+                        <Link view="lot" id={lot} text={lotNo} />
+                      ),
+                      FIXED
+                    ),
                     col("name", "Ürün", ({ name }) => name),
                     col(
                       "quantity",

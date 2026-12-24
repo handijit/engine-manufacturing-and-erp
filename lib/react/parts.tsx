@@ -2,7 +2,6 @@ import { useEngine } from "@handijitcom/app-kit/program-react";
 import type { AnyRecordDefinition } from "@handijitcom/app-kit/records";
 import {
   PatternState,
-  Reference,
   TableCard,
   useNavigation,
   useOpen,
@@ -16,12 +15,12 @@ import {
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
-import type { DataTableColumn } from "@handijitcom/ui";
+import type { DataTableColumn, DataTableDrafts } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
-import { NONE } from "./kit";
 import type { Filters } from "./kit";
+import { Link, PAGE_OF } from "./links";
 import { RecordTable, useRows, useTabs } from "./list";
 import type { ColumnSpec } from "./list";
 import type { ListView, Route } from "./routes";
@@ -33,8 +32,19 @@ const col = <Line,>(
   render: (line: Line) => ReactNode,
   more: Partial<DataTableColumn<Line>> = {}
 ): DataTableColumn<Line> => ({ key, label, render, ...more });
-const NUMERIC = { isNumeric: true } as const;
-const MONEY = { isNumeric: true, isMoney: true } as const;
+/** Numbers worked out, or read here and written elsewhere. */
+const NUMERIC = { isNumeric: true, readOnly: "computed" } as const;
+const MONEY = { isNumeric: true, isMoney: true, readOnly: "computed" } as const;
+/** The numbers of what happened: a log is never rewritten, it is taken back. */
+const LOGGED = { isNumeric: true, readOnly: "log" } as const;
+/** The numbers of goods that moved: their paper is final. */
+const MOVED = { isNumeric: true, readOnly: "final" } as const;
+/** A column whose field always stands open in its row. */
+const openField = <Line,>(): Partial<DataTableColumn<Line>> => ({
+  isNumeric: true,
+  isAlwaysVisible: true,
+  edit: { draw: ({ render, row }) => render(row) },
+});
 const FIXED = { isAlwaysVisible: true } as const;
 /** The last column: what is done with one line. */
 const actions = <Line,>(
@@ -62,11 +72,14 @@ type LineTableProps<Line extends object> = {
   readonly keyOf: (line: Line) => string;
   readonly empty: string;
   readonly onOpen?: ((line: Line) => void) | undefined;
+  /** The new lines typed in the table itself. */
+  readonly draftRows?: DataTableDrafts<Line>;
 };
 
 /** Lines an operation answered, as the table of a list page. */
 const LineTable = <Line extends object>({
   columns,
+  draftRows,
   empty,
   keyOf,
   onOpen,
@@ -80,6 +93,7 @@ const LineTable = <Line extends object>({
     emptyMessage={empty}
     columns={[...columns]}
     {...(onOpen === undefined ? {} : { onRowActivate: onOpen })}
+    {...(draftRows === undefined ? {} : { draftRows })}
   />
 );
 
@@ -100,26 +114,6 @@ const Lines = <Line extends object>({
     <LineTable<Line> {...table} />
   </TableCard>
 );
-
-/** The page of a record by its definition's id; a small list's records have none. */
-const PAGE_OF: Readonly<Record<string, Route["view"]>> = {
-  customer_order: "order",
-  shipment: "shipment",
-  contact: "contact",
-  work_order: "work-order",
-  outsource_job: "outsource",
-  lot: "lot",
-  receipt: "receipt",
-  supplier_return: "supplier-return",
-  package: "package",
-  recall: "recall",
-  inspection: "inspection",
-  nonconformity: "nonconformity",
-  corrective_action: "action",
-  equipment: "equipment",
-  purchase_order: "purchase-order",
-  product: "product",
-};
 
 /** The way to the next rows of a card's table, with how many there are; nothing when all are there. */
 const moreOf = ({
@@ -181,31 +175,13 @@ const Related = ({
           rows={list.rows}
           columns={columns}
           emptyMessage={empty}
+          onChanged={list.reload}
           onOpen={
             page === undefined ? undefined : ({ id }) => open(page, id)?.()
           }
         />
       </PatternState>
     </TableCard>
-  );
-};
-
-/** A name that leads to its record's page. */
-const Link = ({
-  id,
-  text,
-  view,
-}: {
-  readonly view: Route["view"];
-  readonly id: unknown;
-  readonly text: unknown;
-}): ReactElement => {
-  const open = useOpen<Route>();
-  return (
-    <Reference
-      text={(text ?? NONE) as string}
-      onOpen={open(view, (id ?? null) as string | null)}
-    />
   );
 };
 
@@ -272,9 +248,12 @@ export {
   Lines,
   LineTable,
   Link,
+  LOGGED,
   MONEY,
   moreOf,
+  MOVED,
   NUMERIC,
+  openField,
   Related,
   RowButton,
   useListTabs,

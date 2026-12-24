@@ -27,7 +27,6 @@ import {
   loadingRecord,
   NONE,
   price,
-  unitCost,
   quantity,
   statusOf,
 } from "../kit";
@@ -43,6 +42,7 @@ import {
   FIXED,
   Lines,
   Link,
+  LOGGED,
   MONEY,
   NUMERIC,
   Related,
@@ -238,7 +238,7 @@ const CostTable = ({ cost }: { readonly cost: OrderCost }): ReactElement => {
       footer={
         cost.unit === null
           ? "Standart ve birim maliyet, sağlam ürün çıkınca görünür."
-          : `Birim maliyet ${unitCost(cost.unit)} (KDV hariç)`
+          : `Birim maliyet ${price(cost.unit)} (KDV hariç)`
       }
     />
   );
@@ -887,7 +887,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                           line.quantity === null
                             ? NONE
                             : quantity(line.quantity, unit),
-                        NUMERIC
+                        LOGGED
                       ),
                       col(
                         "reason",
@@ -963,10 +963,17 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   navigation.navigate({ view: "lot", id: lot })
                 }
                 columns={[
-                  col("lot", "Lot", ({ lotNo }) => lotNo, FIXED),
+                  col(
+                    "lot",
+                    "Lot",
+                    ({ lot, lotNo }) => (
+                      <Link view="lot" id={lot} text={lotNo} />
+                    ),
+                    FIXED
+                  ),
                   col("name", "Ürün", ({ name }) => name),
                   col("side", "Kayıt", ({ side }) => side),
-                  col("quantity", "Miktar", (line) => line.quantity, NUMERIC),
+                  col("quantity", "Miktar", (line) => line.quantity, LOGGED),
                 ]}
               />
             ),

@@ -95,7 +95,7 @@ const createRecipeForms = ({
         )?.factor ??
         refuse(
           "INVALID",
-          `${head.name} ${unit} ile ölçülmüyor. ${head.unit} yazın ya da ürün kartına ikinci birimi ekleyin.`,
+          `${head.name} ${unit} ile ölçülmüyor. ${head.unit} yazın ya da ürün kaydına ikinci birimi ekleyin.`,
           { field: "components" }
         ));
   return {

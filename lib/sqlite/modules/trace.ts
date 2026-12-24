@@ -291,6 +291,17 @@ const traceModule = (
           return service.get(box);
         },
       }),
+      "trace.package.setQuantity": operation({
+        input: z.object({ line: IN.id, quantity: IN.quantity }),
+        undo: "Kolideki miktarı değiştirme",
+        run: ({ line: id, quantity }) => {
+          const line =
+            boxLines.get(id) ?? refuse("NOT_FOUND", "Satır bulunamadı.");
+          const { id: box } = openBox(line["package_id"] as string);
+          boxLines.update(line.id, line.version, { qty: quantity });
+          return service.get(box);
+        },
+      }),
       "trace.package.close": operation({
         input: inPackage,
         undo: "Koli kapatma",

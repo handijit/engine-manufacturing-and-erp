@@ -94,7 +94,7 @@ const ProductRules = (): ReactElement => {
         {
           id: "price",
           label: "Malzeme fiyatı",
-          description: "Maliyet hesabında malzemenin hangi fiyatı kullanılır.",
+          description: "Maliyet bulunurken malzemenin hangi fiyatı kullanılır.",
           ...price,
         },
         { id: "quarantine", label: "Gelen lotlar", ...quarantine },

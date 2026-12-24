@@ -6,8 +6,8 @@ import type {
 } from "@handijitcom/app-kit/records";
 import { ListPage, WriteFormDialog } from "@handijitcom/app-kit/react";
 import {
+  AppliedFilters,
   Button,
-  Chip,
   DataTable,
   formatDate,
   formatNumber,
@@ -19,7 +19,6 @@ import {
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { X } from "react-bootstrap-icons";
 
 import {
   Badges,
@@ -29,6 +28,7 @@ import {
   without as leaveOut,
 } from "./kit";
 import type { Filters, Page, Row, Status } from "./kit";
+import { useCells } from "./cells";
 import { useRefOptions } from "./form";
 
 type FieldDef = AnyRecordDefinition["fields"][string];
@@ -215,6 +215,8 @@ type TableProps = {
   readonly sort?: Sort | undefined;
   readonly onSort?: (sort: Sort) => void;
   readonly emptyMessage?: string;
+  /** A cell was saved: the rows are read again. */
+  readonly onChanged: () => void;
 };
 
 /** A record's rows as a table, each column from its definition or the page's own. */
@@ -222,6 +224,7 @@ const RecordTable = ({
   columns,
   emptyMessage,
   label,
+  onChanged,
   onOpen,
   onSort,
   record,
@@ -229,6 +232,7 @@ const RecordTable = ({
   sort,
 }: TableProps): ReactElement => {
   const definition = useDefinition(record);
+  const cellOf = useCells(record, { onChanged, onOpen });
   return (
     <DataTable<Row>
       label={label}
@@ -246,8 +250,9 @@ const RecordTable = ({
               }),
           })}
       columns={columns.map((spec) => {
-        const column =
-          typeof spec === "string" ? columnOf(definition, spec) : spec;
+        const column = cellOf(
+          typeof spec === "string" ? columnOf(definition, spec) : spec
+        );
         return {
           ...column,
           isSortable: onSort !== undefined && column.isSortable === true,
@@ -314,7 +319,11 @@ const FilterDialog = ({
 const useFilterWords = (
   definition: AnyRecordDefinition,
   filters: Filters
-): readonly { readonly id: string; readonly text: string }[] => {
+): readonly {
+  readonly id: string;
+  readonly group?: string;
+  readonly label: string;
+}[] => {
   const { call, recordOf } = useEngine();
   const listed = (definition.list.filters ?? []) as readonly FilterDef[];
   const on = Object.entries(filters).flatMap(([id, value]) => {
@@ -328,7 +337,9 @@ const useFilterWords = (
           const label = filter.label as string;
           const field = definition.fields[filter.field] as FieldDef;
           if (filter.kind === "boolean")
-            return { id, text: value === true ? label : `${label}: Hayır` };
+            return value === true
+              ? { id, label }
+              : { id, group: label, label: "Hayır" };
           if (filter.kind === "date-range") {
             const { from, to } = value as {
               readonly from?: string | null;
@@ -336,7 +347,7 @@ const useFilterWords = (
             };
             const said = (each: string | null | undefined): string =>
               each === null || each === undefined ? "" : formatDate(each);
-            return { id, text: `${label}: ${said(from)} – ${said(to)}` };
+            return { id, group: label, label: `${said(from)} – ${said(to)}` };
           }
           const chosen = [value].flat() as readonly string[];
           const names = await Promise.all(
@@ -348,7 +359,7 @@ const useFilterWords = (
               return (await call<Row>(`${channel}:get`, each))[title] as string;
             })
           );
-          return { id, text: `${label}: ${names.join(", ")}` };
+          return { id, group: label, label: names.join(", ") };
         })
       ),
     [definition.id, JSON.stringify(filters)]
@@ -497,17 +508,13 @@ const RecordList = ({
       >
         {words.length === 0 ? null : (
           <div className="mfg-chosen">
-            {words.map(({ id, text }) => (
-              <Chip
-                key={id}
-                isSelected
-                label={`Süzgeci kaldır: ${text}`}
-                endIcon={<X />}
-                onClick={() => setFilters((before) => leaveOut(before, id))}
-              >
-                {text}
-              </Chip>
-            ))}
+            <AppliedFilters
+              filters={words.map(({ id, ...word }) => ({
+                key: id,
+                ...word,
+                onRemove: () => setFilters((before) => leaveOut(before, id)),
+              }))}
+            />
           </div>
         )}
         {onChosen === undefined || chosen.length === 0 ? null : (
@@ -529,6 +536,7 @@ const RecordList = ({
           rows={list.rows}
           sort={sort}
           onSort={setSort}
+          onChanged={list.reload}
           onOpen={
             onOpen === undefined ? undefined : (row) => onOpen(row, list.reload)
           }

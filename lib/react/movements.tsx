@@ -14,7 +14,7 @@ import { useState } from "react";
 import { Badges, instant, NONE, quantity, RecordPicker } from "./kit";
 import type { Page } from "./kit";
 import type { Frame } from "./list";
-import { col, FIXED, Link, NUMERIC } from "./parts";
+import { col, FIXED, Link, LOGGED } from "./parts";
 import type { Route } from "./routes";
 
 type Movement = {
@@ -99,7 +99,7 @@ const columnsOf = (without: ReadonlySet<string>): DataTableColumn<Movement>[] =>
       "Miktar",
       ({ quantity: moved, unit }) =>
         `${moved > 0 ? "+" : ""}${quantity(moved, unit)}`,
-      { ...NUMERIC, ...FIXED }
+      { ...LOGGED, ...FIXED }
     ),
     col<Movement>(
       "paper",

@@ -107,17 +107,17 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
           ),
         ]}
         actions={[
-          act("merge", "Başka kartla birleştir", () =>
+          act("merge", "Başka kayıtla birleştir", () =>
             steps.form({
               channel: "party.contact.merge",
-              title: "Kartları birleştir",
-              description: `Aynı firma iki kez yazılmışsa: seçilen kartın bütün kayıtları ${name} kartına geçer, o kart kapanır. Geri alınmaz.`,
+              title: "Kayıtları birleştir",
+              description: `Aynı firma iki kez yazılmışsa: seçilen kaydın bütün işlemleri ${name} kaydına geçer, o kayıt kapanır. Geri alınmaz.`,
               submitLabel: "Birleştir",
-              done: "İki kart birleştirildi.",
+              done: "İki kayıt birleştirildi.",
               fields: {
                 merge: {
                   kind: "ref",
-                  label: "Kapanacak kart",
+                  label: "Kapanacak kayıt",
                   record: "contact",
                   display: "name",
                   table: "party_contact",
@@ -126,7 +126,7 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
               },
               renderField: {
                 merge: firmOf(
-                  "Kapanacak kart",
+                  "Kapanacak kayıt",
                   isCustomer ? CUSTOMERS : SUPPLIERS
                 ),
               },

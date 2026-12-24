@@ -27,6 +27,7 @@ import {
 import type { Row } from "../kit";
 import { RecordList } from "../list";
 import type { Frame } from "../list";
+import { DraftLines } from "../order-lines";
 import { OrderVat } from "../order-vat";
 import {
   act,
@@ -196,7 +197,14 @@ const NeedList = ({ frame }: { readonly frame: Frame }): ReactElement => {
               ),
               FIXED
             ),
-            col("name", "Ürün", ({ name }) => name, FIXED),
+            col(
+              "name",
+              "Ürün",
+              ({ name, product }) => (
+                <Link view="product" id={product} text={name} />
+              ),
+              FIXED
+            ),
             col(
               "orders",
               "Emirler için",
@@ -514,47 +522,56 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                     }}
                   />
                 </ContentCard>
-                <Lines<Line>
-                  title="Satırlar"
-                  rows={lines}
-                  keyOf={({ line }) => line}
-                  empty="Satır yok."
-                  columns={[
-                    col(
-                      "name",
-                      "Ürün",
-                      ({ name, product }) => (
-                        <Link view="product" id={product} text={name} />
+                {isDraft ? (
+                  <DraftLines
+                    record="purchase_order"
+                    row={row}
+                    goods={lines}
+                    onChanged={load.reload}
+                  />
+                ) : (
+                  <Lines<Line>
+                    title="Satırlar"
+                    rows={lines}
+                    keyOf={({ line }) => line}
+                    empty="Satır yok."
+                    columns={[
+                      col(
+                        "name",
+                        "Ürün",
+                        ({ name, product }) => (
+                          <Link view="product" id={product} text={name} />
+                        ),
+                        FIXED
                       ),
-                      FIXED
-                    ),
-                    col(
-                      "ordered",
-                      "Sipariş",
-                      ({ ordered, unit }) => quantity(ordered, unit),
-                      NUMERIC
-                    ),
-                    col(
-                      "received",
-                      "Gelen",
-                      ({ received, receivedRate, unit }) =>
-                        `${quantity(received, unit)} (${formatPercent(receivedRate / 100)})`,
-                      NUMERIC
-                    ),
-                    col(
-                      "left",
-                      "Kalan",
-                      ({ left, unit }) => quantity(left, unit),
-                      NUMERIC
-                    ),
-                    col(
-                      "price",
-                      "Birim fiyat (KDV hariç)",
-                      ({ unitPrice }) => price(unitPrice),
-                      MONEY
-                    ),
-                  ]}
-                />
+                      col(
+                        "ordered",
+                        "Sipariş",
+                        ({ ordered, unit }) => quantity(ordered, unit),
+                        NUMERIC
+                      ),
+                      col(
+                        "received",
+                        "Gelen",
+                        ({ received, receivedRate, unit }) =>
+                          `${quantity(received, unit)} (${formatPercent(receivedRate / 100)})`,
+                        NUMERIC
+                      ),
+                      col(
+                        "left",
+                        "Kalan",
+                        ({ left, unit }) => quantity(left, unit),
+                        NUMERIC
+                      ),
+                      col(
+                        "price",
+                        "Birim fiyat (KDV hariç)",
+                        ({ unitPrice }) => price(unitPrice),
+                        MONEY
+                      ),
+                    ]}
+                  />
+                )}
                 <OrderVat
                   channel="purchasing.order"
                   order={id}

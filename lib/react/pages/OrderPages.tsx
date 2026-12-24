@@ -23,6 +23,7 @@ import {
   useDefinition,
 } from "../kit";
 import { RecordList } from "../list";
+import { DraftLines } from "../order-lines";
 import { OrderVat } from "../order-vat";
 import {
   act,
@@ -30,6 +31,7 @@ import {
   FIXED,
   Lines,
   Link,
+  MOVED,
   NUMERIC,
   Related,
   useListTabs,
@@ -420,55 +422,64 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             frame: "cards",
             content: (
               <>
-                <Lines<Progress>
-                  title="Satırlar"
-                  rows={lines}
-                  keyOf={({ line }) => line}
-                  empty="Satır yok."
-                  columns={[
-                    col(
-                      "name",
-                      "Ürün",
-                      ({ name, product }) => (
-                        <Link view="product" id={product} text={name} />
+                {isDraft ? (
+                  <DraftLines
+                    record="customer_order"
+                    row={row}
+                    goods={lines}
+                    onChanged={load.reload}
+                  />
+                ) : (
+                  <Lines<Progress>
+                    title="Satırlar"
+                    rows={lines}
+                    keyOf={({ line }) => line}
+                    empty="Satır yok."
+                    columns={[
+                      col(
+                        "name",
+                        "Ürün",
+                        ({ name, product }) => (
+                          <Link view="product" id={product} text={name} />
+                        ),
+                        FIXED
                       ),
-                      FIXED
-                    ),
-                    col(
-                      "ordered",
-                      "Sipariş",
-                      ({ ordered, unit }) => quantity(ordered, unit),
-                      NUMERIC
-                    ),
-                    col(
-                      "made",
-                      "Üretilen",
-                      ({ made, madeRate, unit }) =>
-                        madeRate === null
-                          ? NONE
-                          : `${quantity(made, unit)} (${formatPercent(madeRate / 100)})`,
-                      NUMERIC
-                    ),
-                    col(
-                      "shipped",
-                      "Sevk edilen",
-                      ({ shipped, unit }) => quantity(shipped, unit),
-                      NUMERIC
-                    ),
-                    col(
-                      "left",
-                      "Kalan",
-                      ({ left, unit }) => quantity(left, unit),
-                      NUMERIC
-                    ),
-                    col(
-                      "stock",
-                      "Kullanılabilir stok",
-                      ({ inStock, unit }) => quantity(inStock, unit),
-                      NUMERIC
-                    ),
-                  ]}
-                />
+                      col(
+                        "ordered",
+                        "Sipariş",
+                        ({ ordered, unit }) => quantity(ordered, unit),
+                        NUMERIC
+                      ),
+                      col(
+                        "made",
+                        "Üretilen",
+                        ({ made, madeRate, unit }) =>
+                          madeRate === null
+                            ? NONE
+                            : `${quantity(made, unit)} (${formatPercent(madeRate / 100)})`,
+                        NUMERIC
+                      ),
+                      col(
+                        "shipped",
+                        "Sevk edilen",
+                        ({ shipped, unit }) => quantity(shipped, unit),
+                        NUMERIC
+                      ),
+                      col(
+                        "left",
+                        "Kalan",
+                        ({ left, unit }) => quantity(left, unit),
+                        NUMERIC
+                      ),
+                      col(
+                        "stock",
+                        "Kullanılabilir stok",
+                        ({ inStock, unit }) => quantity(inStock, unit),
+                        NUMERIC
+                      ),
+                    ]}
+                  />
+                )}
                 <OrderVat
                   channel="orders.order"
                   order={id}
@@ -494,7 +505,14 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   navigation.navigate({ view: "work-order", id: work.id })
                 }
                 columns={[
-                  col("code", "No", ({ code }) => code, FIXED),
+                  col(
+                    "code",
+                    "No",
+                    ({ code, id: work }) => (
+                      <Link view="work-order" id={work} text={code} />
+                    ),
+                    FIXED
+                  ),
                   col("name", "Ürün", ({ name }) => name),
                   col(
                     "planned",
@@ -692,7 +710,7 @@ const ShipmentPage: FC<{ readonly id: string }> = ({ id }) => {
                     "quantity",
                     "Miktar",
                     (line) => quantity(line.quantity, line.unit),
-                    NUMERIC
+                    MOVED
                   ),
                 ]}
               />
@@ -716,7 +734,14 @@ const ShipmentPage: FC<{ readonly id: string }> = ({ id }) => {
                         navigation.navigate({ view: "package", id: box.id })
                       }
                       columns={[
-                        col("code", "Koli", ({ code }) => code, FIXED),
+                        col(
+                          "code",
+                          "Koli",
+                          ({ code, id: box }) => (
+                            <Link view="package" id={box} text={code} />
+                          ),
+                          FIXED
+                        ),
                         col("contents", "İçerik", (box) =>
                           box.lines
                             .map((line) =>

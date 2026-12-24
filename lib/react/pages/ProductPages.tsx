@@ -32,7 +32,6 @@ import {
   NONE,
   ONE,
   price,
-  unitCost,
   quantity,
   statusOf,
   useRun,
@@ -54,6 +53,7 @@ import {
   useListTabs,
   useTab,
 } from "../parts";
+import { RowsTable } from "../rows-table";
 import type { Route } from "../routes";
 import { ProductRules } from "../rules";
 import { useRecord, useSteps } from "../steps";
@@ -254,6 +254,8 @@ const RecipeTab = ({
     };
   }, [chosen?.id, chosen?.version]);
   const { data } = names;
+  /** A revision in force is final: its change is a new revision. */
+  const isOpen = chosen?.["state"] === "draft";
   return (
     <PatternState
       isLoading={names.isLoading && data === null}
@@ -270,45 +272,121 @@ const RecipeTab = ({
         />
       ) : (
         <>
-          <Lines<Component & { readonly at: number }>
-            title={`Bileşenler · ${quantity(data.recipe["output_quantity"] as number, product["unit"])} için`}
-            rows={numbered(data.components)}
-            keyOf={({ at }) => String(at)}
-            empty="Bileşen yok."
-            columns={[
-              col(
-                "name",
-                "Bileşen",
-                (line) => (
-                  <Link
-                    view="product"
-                    id={line.product}
-                    text={data.cards.get(line.product)?.["name"]}
-                  />
-                ),
-                FIXED
-              ),
-              col(
-                "quantity",
-                "Miktar",
-                (line) =>
-                  quantity(
-                    line.quantity,
-                    line.unit ?? data.cards.get(line.product)?.["unit"]
+          {isOpen ? (
+            <RowsTable
+              record="recipe"
+              row={data.recipe}
+              field="components"
+              title={`Bileşenler · ${quantity(data.recipe["output_quantity"] as number, product["unit"])} için`}
+              empty="Bileşen yok. Bileşen ekle ile başlayın."
+              add="Bileşen ekle"
+              blank={{
+                product: null,
+                quantity: null,
+                unit: null,
+                scrap: null,
+                operation: null,
+              }}
+              missing={(line) =>
+                line["product"] === null
+                  ? "Bileşeni seçin."
+                  : line["quantity"] === null
+                    ? "Miktarı yazın."
+                    : null
+              }
+              nameOf={(_key, id) =>
+                data.cards.get(id)?.["name"] as string | undefined
+              }
+              onChanged={reload}
+              columns={[
+                col(
+                  "product",
+                  "Bileşen",
+                  (line) => (
+                    <Link
+                      view="product"
+                      id={line["product"]}
+                      text={line["product__display"]}
+                    />
                   ),
-                NUMERIC
-              ),
-              col(
-                "scrap",
-                "Fire",
-                ({ scrap }) => formatPercent((scrap ?? 0) / 100),
-                NUMERIC
-              ),
-              col("operation", "Operasyon", ({ operation }) =>
-                operation === null ? NONE : String(operation)
-              ),
-            ]}
-          />
+                  FIXED
+                ),
+                col(
+                  "quantity",
+                  "Miktar",
+                  (line) =>
+                    line["quantity"] === null
+                      ? NONE
+                      : quantity(line["quantity"] as number, ""),
+                  { isNumeric: true, ...FIXED }
+                ),
+                col(
+                  "unit",
+                  "Birim",
+                  (line) =>
+                    (line["unit"] ??
+                      data.cards.get(line["product"] as string)?.["unit"] ??
+                      NONE) as string
+                ),
+                col(
+                  "scrap",
+                  "Fire",
+                  (line) =>
+                    formatPercent(((line["scrap"] ?? 0) as number) / 100),
+                  { isNumeric: true }
+                ),
+                col(
+                  "operation",
+                  "Operasyon",
+                  (line) =>
+                    line["operation"] === null
+                      ? NONE
+                      : String(line["operation"]),
+                  { isNumeric: true }
+                ),
+              ]}
+            />
+          ) : (
+            <Lines<Component & { readonly at: number }>
+              title={`Bileşenler · ${quantity(data.recipe["output_quantity"] as number, product["unit"])} için`}
+              rows={numbered(data.components)}
+              keyOf={({ at }) => String(at)}
+              empty="Bileşen yok."
+              columns={[
+                col(
+                  "name",
+                  "Bileşen",
+                  (line) => (
+                    <Link
+                      view="product"
+                      id={line.product}
+                      text={data.cards.get(line.product)?.["name"]}
+                    />
+                  ),
+                  FIXED
+                ),
+                col(
+                  "quantity",
+                  "Miktar",
+                  (line) =>
+                    quantity(
+                      line.quantity,
+                      line.unit ?? data.cards.get(line.product)?.["unit"]
+                    ),
+                  NUMERIC
+                ),
+                col(
+                  "scrap",
+                  "Fire",
+                  ({ scrap }) => formatPercent((scrap ?? 0) / 100),
+                  NUMERIC
+                ),
+                col("operation", "Operasyon", ({ operation }) =>
+                  operation === null ? NONE : String(operation)
+                ),
+              ]}
+            />
+          )}
           <Lines<Node & { readonly at: number }>
             title={`Ağaç · 1 ${product["unit"] as string} için`}
             rows={numbered(data.nodes)}
@@ -427,57 +505,119 @@ const RecipeTab = ({
 /** The operations of the revision on view. */
 const OperationsTab = ({
   chosen,
+  reload,
 }: {
   readonly chosen: Row | undefined;
+  readonly reload: () => void;
 }): ReactElement => {
   const { call } = useEngine();
   const load = useLoad(async () => {
-    if (chosen === undefined) return { operations: [], stations: new Map() };
+    if (chosen === undefined) return null;
     const [recipe, stations] = await Promise.all([
       call<Row>("bom.bom:get", chosen.id),
       call<Page<Row>>("bom.workcenter:list", { limit: 1_000 }),
     ]);
     return {
+      recipe,
       operations: recipe["operations"] as readonly RecipeStep[],
       stations: new Map(
         stations.rows.map(({ id, name }) => [id, name as string])
       ),
     };
   }, [chosen?.id, chosen?.version]);
+  const recipe = load.data?.recipe;
   return (
     <PatternState
       isLoading={load.isLoading && load.data === null}
       error={load.error}
       onRetry={load.reload}
     >
-      <Lines<RecipeStep & { readonly at: number }>
-        title="Operasyonlar"
-        rows={numbered(load.data?.operations ?? [])}
-        keyOf={({ at }) => String(at)}
-        empty="Reçetede operasyon yok."
-        columns={[
-          col("at", "Sıra", ({ at }) => String(at), { ...NUMERIC, ...FIXED }),
-          col("name", "Operasyon", ({ name }) => name, FIXED),
-          col(
-            "station",
-            "İstasyon",
-            ({ workcenter }) =>
-              (load.data?.stations.get(workcenter) ?? NONE) as string
-          ),
-          col(
-            "setup",
-            "Hazırlık",
-            ({ setup_minutes: minutes }) => `${formatNumber(minutes ?? 0)} dk`,
-            NUMERIC
-          ),
-          col(
-            "unit",
-            "Birim süre",
-            ({ unit_seconds: seconds }) => `${formatNumber(seconds ?? 0)} sn`,
-            NUMERIC
-          ),
-        ]}
-      />
+      {recipe !== undefined && recipe["state"] === "draft" ? (
+        <RowsTable
+          record="recipe"
+          row={recipe}
+          field="operations"
+          title="Operasyonlar"
+          empty="Reçetede operasyon yok. Operasyon ekle ile başlayın."
+          add="Operasyon ekle"
+          blank={{
+            name: null,
+            workcenter: null,
+            setup_minutes: null,
+            unit_seconds: null,
+          }}
+          missing={(line) =>
+            line["name"] === null || line["name"] === ""
+              ? "Operasyonun adını yazın."
+              : line["workcenter"] === null
+                ? "İstasyonu seçin."
+                : null
+          }
+          nameOf={(_key, id) => load.data?.stations.get(id)}
+          onChanged={reload}
+          columns={[
+            col(
+              "at",
+              "Sıra",
+              ({ id }) => (id === "-1" ? NONE : String(Number(id) + 1)),
+              { ...NUMERIC, ...FIXED }
+            ),
+            col(
+              "name",
+              "Operasyon",
+              (line) => (line["name"] ?? NONE) as string,
+              FIXED
+            ),
+            col(
+              "workcenter",
+              "İstasyon",
+              (line) => (line["workcenter__display"] ?? NONE) as string
+            ),
+            col(
+              "setup_minutes",
+              "Hazırlık (dk)",
+              (line) => formatNumber((line["setup_minutes"] ?? 0) as number),
+              { isNumeric: true }
+            ),
+            col(
+              "unit_seconds",
+              "Birim süre (sn)",
+              (line) => formatNumber((line["unit_seconds"] ?? 0) as number),
+              { isNumeric: true }
+            ),
+          ]}
+        />
+      ) : (
+        <Lines<RecipeStep & { readonly at: number }>
+          title="Operasyonlar"
+          rows={numbered(load.data?.operations ?? [])}
+          keyOf={({ at }) => String(at)}
+          empty="Reçetede operasyon yok."
+          columns={[
+            col("at", "Sıra", ({ at }) => String(at), { ...NUMERIC, ...FIXED }),
+            col("name", "Operasyon", ({ name }) => name, FIXED),
+            col(
+              "station",
+              "İstasyon",
+              ({ workcenter }) =>
+                (load.data?.stations.get(workcenter) ?? NONE) as string
+            ),
+            col(
+              "setup",
+              "Hazırlık",
+              ({ setup_minutes: minutes }) =>
+                `${formatNumber(minutes ?? 0)} dk`,
+              NUMERIC
+            ),
+            col(
+              "unit",
+              "Birim süre",
+              ({ unit_seconds: seconds }) => `${formatNumber(seconds ?? 0)} sn`,
+              NUMERIC
+            ),
+          ]}
+        />
+      )}
     </PatternState>
   );
 };
@@ -523,11 +663,11 @@ const CostTab = ({ product }: { readonly product: Row }): ReactElement => {
         empty={
           data === null
             ? ""
-            : `Yürürlükte reçetesi yok; maliyet hesabında fiyatı ${unitCost(data.price)} alınır.`
+            : `Yürürlükte reçetesi yok; maliyeti ${price(data.price)} fiyatından bulunur.`
         }
         columns={[
           col("label", "Kalem", ({ label }) => label, FIXED),
-          col("standard", "Tutar", ({ id }) => unitCost(data?.standard?.[id]), {
+          col("standard", "Tutar", ({ id }) => price(data?.standard?.[id]), {
             ...MONEY,
             ...FIXED,
           }),
@@ -570,7 +710,7 @@ const CostTab = ({ product }: { readonly product: Row }): ReactElement => {
           footer={
             last.unit === null
               ? "Sağlam ürün çıkmadı."
-              : `${quantity(last.good, product["unit"])} sağlam, birim maliyet ${unitCost(last.unit)}`
+              : `${quantity(last.good, product["unit"])} sağlam, birim maliyet ${price(last.unit)}`
           }
         />
       )}
@@ -801,7 +941,9 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   id: "operations",
                   label: "Operasyonlar",
                   frame: "cards" as const,
-                  content: <OperationsTab chosen={chosen} />,
+                  content: (
+                    <OperationsTab chosen={chosen} reload={load.reload} />
+                  ),
                 },
                 {
                   id: "cost",

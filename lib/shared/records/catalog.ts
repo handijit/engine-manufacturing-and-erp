@@ -82,7 +82,7 @@ const PRODUCT = defineRecord({
     purchase_price: {
       ...PRODUCT_FIELDS.purchase_price,
       label: "Son alış fiyatı (KDV hariç)",
-      help: "Mal kabul geldikçe yenilenir; maliyet hesabı bunu kullanır.",
+      help: "Mal kabul geldikçe yenilenir; maliyet bununla bulunur.",
     },
     sale_price: {
       ...PRODUCT_FIELDS.sale_price,

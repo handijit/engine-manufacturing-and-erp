@@ -9,7 +9,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { NONE, quantity, RecordPicker, useRun, without } from "../kit";
-import { col, FIXED, Lines, NUMERIC } from "../parts";
+import { col, FIXED, Lines, NUMERIC, openField } from "../parts";
 import { ScanBox } from "../scan";
 
 type Counted = {
@@ -191,7 +191,7 @@ const CountPanel = (): ReactElement => {
                     }
                   />
                 ),
-                { ...NUMERIC, ...FIXED }
+                openField()
               ),
               col(
                 "difference",

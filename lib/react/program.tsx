@@ -90,6 +90,12 @@ const KIND_LABELS = {
   lot: "Lot",
 } as const;
 
+/** Who is offered for new work; whoever left keeps their name where it was written. */
+const REF_FILTERS = {
+  corrective_action: { owner: { active: true } },
+  breakdown: { reported_by: { active: true } },
+} as const;
+
 const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
   switch (route.view) {
     case "today":
@@ -254,6 +260,7 @@ const MfgProgram: FC<MfgProgramProps> = ({ program, bridge }) => {
           profile={program}
           terms={program.lookup}
           records={ALL_RECORDS}
+          refFilters={REF_FILTERS}
         >
           <PapersProvider bridge={bridge}>
             <WorkshopProvider>

@@ -75,7 +75,7 @@ const FAULT = paper(OUTPUT.nonconformityReport, [
     ["Ürün", "{{fault.product_name}}", 2],
     ["Lot", '{{fault.lot_no | default:"–"}}'],
     ["Miktar", quantity("fault.quantity", "fault.unit")],
-    ["Kaynak", "{{origin}}"],
+    ["Nereden çıktı", "{{origin}}"],
     ["Firma", '{{fault.contact_name | default:"–"}}', 2],
     ["Üretim emri", '{{fault.work_order | default:"–"}}'],
     ["Kontrol", '{{fault.inspection | default:"–"}}'],

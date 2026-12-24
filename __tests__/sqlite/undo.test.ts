@@ -85,6 +85,36 @@ const complete = (action: string): object => ({
   doneOn: TODAY,
 });
 
+/** The VAT of a draft order's lines, changed at its end. */
+const vatOf =
+  (channel: "orders.order" | "purchasing.order", side: string, goods: string) =>
+  (shop: Shop): [string, object] => {
+    const { id } = shop.save(channel, {
+      contact: firm(shop, side),
+      date: TODAY,
+      ...(side === "customer" ? { due_on: DUE } : {}),
+      lines: [
+        { product: product(shop, goods), quantity: ONE, unit_price: ONE },
+      ],
+    });
+    const { draft } = shop.call<{
+      draft: { lines: readonly { id: string }[] };
+    }>(`${channel}.totals`, { order: id });
+    return [
+      `${channel}.vat`,
+      {
+        order: id,
+        lines: draft.lines.map(({ id: line }) => ({
+          line,
+          vatRate: 100,
+          exemptionCode: null,
+          withholding: null,
+        })),
+        vatCorrections: [],
+      },
+    ];
+  };
+
 /** What the case prepares, then the write a screen makes. */
 type Prepare = (shop: Shop) => [string, object];
 const CASES: Readonly<Record<string, Prepare>> = {
@@ -146,6 +176,8 @@ const CASES: Readonly<Record<string, Prepare>> = {
     "bom.bom.newRevision",
     { id: one(shop, "bom.bom", (row) => row["state"] === "current").id },
   ],
+  "orders.order.vat": vatOf("orders.order", "customer", "Meşe sandalye"),
+  "purchasing.order.vat": vatOf("purchasing.order", "supplier", "MDF 18 mm"),
   "orders.order.setDueDate": (shop) => [
     "orders.order.setDueDate",
     {
@@ -200,6 +232,10 @@ const CASES: Readonly<Record<string, Prepare>> = {
   "trace.package.removeLine": (shop) => [
     "trace.package.removeLine",
     { line: openBox(shop).line },
+  ],
+  "trace.package.setQuantity": (shop) => [
+    "trace.package.setQuantity",
+    { line: openBox(shop).line, quantity: 2 * ONE },
   ],
   "trace.package.close": (shop) => [
     "trace.package.close",
@@ -342,6 +378,13 @@ it("is tried above for every operation a screen offers it for", () => {
             (part) =>
               [...part.matchAll(/\bchannel(?:: "([\w.:-]+)"|,)/g)].at(-1)?.[1]
           ),
+        ...[...text.matchAll(/\bwrite\(\s*"([\w.]+)"[^;]*?\bonUndone:/g)].map(
+          ([, channel]) => channel
+        ),
+        // The end of both orders is one part.
+        ...(/`\$\{channel\}\.vat`[^;]*?\bonUndone:/.test(text)
+          ? ["orders.order.vat", "purchasing.order.vat"]
+          : []),
         // One dialog writes the number of three papers.
         ...[...text.matchAll(/"([\w.]+\.setDispatchNo)"/g)].map(
           ([, channel]) => channel

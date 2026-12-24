@@ -248,10 +248,15 @@ describe("a box", () => {
       [{ contents: "Masa 3 adet, Vida 1 adet" }]
     );
     const remove = { line: lines(one).lines[1]?.id };
+    const recounted = { ...remove, quantity: 4 * ONE };
+    expect(
+      shop.call<Row>(`${PACKAGE}.setQuantity`, recounted)["contents"]
+    ).toBe("Masa 3 adet, Vida 4 adet");
     expect(shop.call<Row>(`${PACKAGE}.removeLine`, remove)["contents"]).toBe(
       "Masa 3 adet"
     );
     expect(shop.refusal(`${PACKAGE}.removeLine`, remove)).toBe("NOT_FOUND");
+    expect(shop.refusal(`${PACKAGE}.setQuantity`, recounted)).toBe("NOT_FOUND");
     expect(shop.refusal(`${PACKAGE}:get`, lot)).toBe("NOT_FOUND");
     expect(shop.refusal(`${PACKAGE}.close`, { package: "yok" })).toBe(
       "NOT_FOUND"

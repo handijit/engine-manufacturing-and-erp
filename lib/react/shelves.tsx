@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 
 import { day, everyRow, NONE, ONE, quantity } from "./kit";
 import type { Row } from "./kit";
-import { col, FIXED, Lines, NUMERIC } from "./parts";
+import { col, FIXED, Lines, NUMERIC, openField } from "./parts";
 import type { Shelf } from "./share-out";
 
 type LotRow = Row & {
@@ -135,7 +135,7 @@ const StandsTable = ({
             onChange={(value) => onType(key, value ?? 0)}
           />
         ),
-        { ...NUMERIC, ...FIXED }
+        openField()
       ),
     ]}
   />

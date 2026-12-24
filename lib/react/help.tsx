@@ -59,9 +59,9 @@ const HELP: readonly HelpArticle<Route>[] = [
     body: (
       <p>
         Başlat, Duraklat ve Bitir tek okutmadır. Sağlam ve Fire&apos;den sonra
-        adedi rakam kartlarıyla okutup OnayOnay&apos;ı okutunapos;ı okutun;
-        firede önce nedeni okutulur. Kartları Atölye &gt; ⋯ &gt; Atölye
-        kartlarını yazdır ile basın.
+        adedi rakam kartlarıyla okutup Onay&apos;ı okutun; firede önce nedeni
+        okutulur. Kartları Atölye &gt; ⋯ &gt; Atölye kartlarını yazdır ile
+        basın.
       </p>
     ),
     keywords: ["barkod", "okuyucu", "komut kartı", "duruş"],

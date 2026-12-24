@@ -22,16 +22,7 @@ import type { ActionValues } from "../form";
 import { askDispatchNo, LabelsDialog } from "../goods";
 import { day, Facts, loadingRecord, price, quantity, statusOf } from "../kit";
 import type { Row } from "../kit";
-import {
-  act,
-  col,
-  FIXED,
-  Lines,
-  Link,
-  MONEY,
-  NUMERIC,
-  Related,
-} from "../parts";
+import { act, col, FIXED, Lines, Link, MOVED, Related } from "../parts";
 import { supplierOnly } from "../refs";
 import type { Route } from "../routes";
 import { useRecord, useSteps } from "../steps";
@@ -247,13 +238,13 @@ const MovedTable = ({
         "quantity",
         "Miktar",
         (line) => quantity(line.quantity, line.unit),
-        NUMERIC
+        MOVED
       ),
       col(
         "price",
         "Birim fiyat (KDV hariç)",
         ({ unitCost }) => price(unitCost),
-        MONEY
+        { ...MOVED, isMoney: true }
       ),
     ]}
   />

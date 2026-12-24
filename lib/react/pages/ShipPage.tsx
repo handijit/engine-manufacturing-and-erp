@@ -1,7 +1,7 @@
 import { today } from "@handijitcom/date";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import { useLanding, useNavigation, Wizard } from "@handijitcom/app-kit/react";
-import { Alert, FormGrid, TableCheckbox, toast } from "@handijitcom/ui";
+import { Alert, FormGrid, toast } from "@handijitcom/ui";
 import type { FC } from "react";
 import { useState } from "react";
 
@@ -322,20 +322,25 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
                     )
                   }
                   columns={[
-                    col("add", "Ekle", ({ code, id }) => (
-                      <TableCheckbox
-                        label={`Koliyi ekle: ${code as string}`}
-                        checked={false}
-                        onChange={() => void addBox(id)}
-                        onClick={(event) => event.stopPropagation()}
-                      />
-                    )),
                     col("code", "Koli", ({ code }) => code as string, FIXED),
                     col(
                       "contents",
                       "İçerik",
                       ({ contents }) => (contents ?? "Palet") as string
                     ),
+                    actions(({ code, id }) => (
+                      <RowButton
+                        aria-label={`Koliyi ekle: ${code as string}`}
+                        isWrite={false}
+                        onClick={() =>
+                          void addBox(id).catch((error: unknown) =>
+                            toast.error((error as Error).message)
+                          )
+                        }
+                      >
+                        Ekle
+                      </RowButton>
+                    )),
                   ]}
                 />
               )}

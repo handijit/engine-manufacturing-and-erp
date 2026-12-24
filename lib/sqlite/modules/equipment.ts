@@ -134,7 +134,10 @@ const equipmentModule = (
         status: wanted,
       });
   };
-  /** The plans of the form over those there are: one of the same name goes on, others go. */
+  /**
+   * The plans of the form over those there are: one of the same name goes on, others go. A single
+   * plan under a new name in place of a single one that is gone is that plan, renamed.
+   */
   const keepPlans = (
     object: ObjectId,
     meter: number,
@@ -143,6 +146,23 @@ const equipmentModule = (
     const stored = new Map(
       asset.plans.list(object).map((plan) => [uniqueKey(plan.name), plan])
     );
+    const names = new Set(given.map(({ name }) => uniqueKey(name)));
+    const lost = [...stored.keys()].filter((key) => !names.has(key));
+    const added = [...names].filter((key) => !stored.has(key));
+    const [from, to] = [lost[0], added[0]];
+    if (
+      from !== undefined &&
+      to !== undefined &&
+      lost.length === 1 &&
+      added.length === 1 &&
+      given.length === stored.size
+    ) {
+      stored.set(
+        to,
+        stored.get(from) as NonNullable<ReturnType<typeof stored.get>>
+      );
+      stored.delete(from);
+    }
     const kept = new Set<string>();
     for (const plan of given) {
       const key = uniqueKey(plan.name);
@@ -401,7 +421,7 @@ const equipmentModule = (
           if (row.kind !== "mould")
             refuse(
               "INVALID",
-              "Yalnız kalıp takılıp çıkarılır; makinenin istasyonu kartında değişir."
+              "Yalnız kalıp takılıp çıkarılır; makinenin istasyonu kendi kaydında değişir."
             );
           if (workcenter !== null) refuseSecondMould(workcenter, id);
           rows.update(id, row.version, { workcenter_id: workcenter });
