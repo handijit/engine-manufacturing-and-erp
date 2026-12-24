@@ -41,8 +41,19 @@ const every = <Value,>(of: (channel: string) => Value): object =>
     }
   );
 
-/** The whole program in a page, over the shop's file. */
-const show = (shop: Shop): void => {
+/** A license that ended: the program reads, prints and exports, and writes nothing. */
+const ENDED = {
+  "license:get-state": {
+    ...(MAIN["license:get-state"] as object),
+    status: "expired",
+  },
+};
+
+/** The whole program in a page, over the shop's file; `own`: other answers of main's. */
+const show = (
+  shop: Shop,
+  own: Readonly<Record<string, unknown>> = {}
+): void => {
   const program = defineMfgProgram({
     id: "long-lists",
     name: "Uzun Listeler",
@@ -50,7 +61,7 @@ const show = (shop: Shop): void => {
   } as never);
   const invoke = async (channel: string, input?: unknown): Promise<unknown> => {
     if (channel !== "program:invoke") {
-      return MAIN[channel];
+      return { ...MAIN, ...own }[channel];
     }
     const asked = input as { channel: string; input?: unknown };
     return shop.answer(asked.channel, asked.input);
@@ -94,4 +105,4 @@ const rowsIn = async (name: string): Promise<HTMLElement[]> => {
   return within(table).getAllByRole("row").slice(1);
 };
 
-export { linksIn, open, press, rowsIn, settled, show };
+export { ENDED, linksIn, open, press, rowsIn, settled, show };
