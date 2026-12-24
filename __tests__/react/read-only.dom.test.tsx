@@ -50,13 +50,15 @@ it("says by F3 why the receipt does not open, once, and stays where it is", asyn
   expect(await screen.findAllByText(WHY)).toHaveLength(1);
   expect(screen.queryByTestId("new-receipt")).toBeNull();
   screen.getByRole("heading", { level: 1, name: "Personel" });
+  // The notice outlives this page: it is closed for the next one.
+  await press("button", "Bildirimi kapat");
 });
 
 it("says the same for the help's link and returns to the screen it was asked on", async () => {
   await opened(ENDED);
   await press("link", "Personel");
   await followHelp();
-  await screen.findByText(WHY);
+  screen.getByText(WHY);
   expect(screen.queryByTestId("new-receipt")).toBeNull();
   screen.getByRole("heading", { level: 1, name: "Personel" });
 });

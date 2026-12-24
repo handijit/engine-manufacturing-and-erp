@@ -61,4 +61,12 @@ type Route =
 
 type ListView = Extract<Route, { readonly filters?: Filters }>["view"];
 
+const WRITE_VIEWS: ReadonlySet<Route["view"]> = new Set([
+  "new-receipt",
+  "new-shipment",
+]);
+/** The pages that are a form from the start: a read-only program opens none of them. */
+const isWriteRoute = ({ view }: Route): boolean => WRITE_VIEWS.has(view);
+
 export type { ListView, Route };
+export { isWriteRoute };

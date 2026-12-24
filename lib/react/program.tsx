@@ -12,7 +12,8 @@ import type { ProgramFrameProps } from "@handijitcom/app-kit/program-react";
 import { ALL_RECORDS } from "@handijitcom/engine-manufacturing-and-erp";
 import type { MfgProgramDefinition } from "@handijitcom/engine-manufacturing-and-erp";
 import type { SearchHit } from "@handijitcom/app-kit/react";
-import { useCallback, useMemo, useState } from "react";
+import { useNavigation } from "@handijitcom/app-kit/react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FC, ReactNode } from "react";
 
 import { HELP } from "./help";
@@ -44,10 +45,10 @@ import { TodayPage } from "./pages/TodayPage";
 import { WorkOrderPage, WorkOrdersPage } from "./pages/WorkOrderPages";
 import { OutsourcePage, WorkshopPage } from "./pages/WorkshopPages";
 import { PapersProvider } from "./papers";
+import { isWriteRoute } from "./routes";
 import type { Route } from "./routes";
 import { GlobalScan, WorkshopProvider } from "./scan";
 import { toursOf } from "./tours";
-import { KeyedScreen, WritePage } from "./write-pages";
 
 type MfgProgramProps = {
   readonly program: MfgProgramDefinition;
@@ -108,12 +109,10 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
       return <ShipmentPage key={route.id} id={route.id} />;
     case "new-shipment":
       return (
-        <WritePage>
-          <ShipPage
-            {...(route.order === undefined ? {} : { order: route.order })}
-            {...(route.box === undefined ? {} : { box: route.box })}
-          />
-        </WritePage>
+        <ShipPage
+          {...(route.order === undefined ? {} : { order: route.order })}
+          {...(route.box === undefined ? {} : { box: route.box })}
+        />
       );
     case "contact":
       return <ContactPage key={route.id} id={route.id} {...tabOf(route)} />;
@@ -133,11 +132,9 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
       return <ReceiptPage key={route.id} id={route.id} />;
     case "new-receipt":
       return (
-        <WritePage>
-          <NewReceiptPage
-            {...(route.order === undefined ? {} : { order: route.order })}
-          />
-        </WritePage>
+        <NewReceiptPage
+          {...(route.order === undefined ? {} : { order: route.order })}
+        />
       );
     case "supplier-return":
       return <SupplierReturnPage key={route.id} id={route.id} />;
@@ -188,6 +185,23 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
   }
 };
 
+/** Opens what a key of the program asked for, on whatever screen is open. */
+const KeyedScreen = ({
+  onOpened,
+  route,
+}: {
+  readonly route: Route | null;
+  readonly onOpened: () => void;
+}): null => {
+  const navigation = useNavigation<Route>();
+  useEffect(() => {
+    if (route === null) return;
+    navigation.navigate(route);
+    onOpened();
+  }, [navigation, onOpened, route]);
+  return null;
+};
+
 /** A whole program on the engine: app-kit's frame with the program's menu and screens. */
 const MfgProgram: FC<MfgProgramProps> = ({ program, bridge }) => {
   const glyph = program.glyph as ProgramFrameProps<Route>["glyph"];
@@ -230,6 +244,7 @@ const MfgProgram: FC<MfgProgramProps> = ({ program, bridge }) => {
         />
       }
       shortcuts={shortcuts}
+      isWriteRoute={isWriteRoute}
       help={HELP}
       tours={tours}
       helpScreenOf={helpScreenOf}
