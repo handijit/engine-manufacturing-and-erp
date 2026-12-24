@@ -102,6 +102,8 @@ describe("a merge of two cards", () => {
     const merged = () =>
       shop.call("party.contact.merged", { contact: keep.id });
     expect(merged()).toMatchObject({ id: gone.id, name: "Yıldız Mob." });
+    // The day's own work names no firm: it does not stop a merge from being taken back.
+    shop.call("costing.standard.recompute");
     expect(
       shop.call("party.contact.unmerge", { merge: gone.id })
     ).toMatchObject({ id: gone.id, name: "Yıldız Mob." });

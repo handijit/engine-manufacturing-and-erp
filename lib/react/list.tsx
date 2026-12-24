@@ -510,11 +510,6 @@ const RecordList = ({
           <div className="mfg-chosen">
             <AppliedFilters
               className="mfg-chosen__filters"
-              labels={{
-                title: "Süzgeç",
-                remove: (group, value) =>
-                  `${group === "" ? value : `${group}: ${value}`} süzgecini kaldır`,
-              }}
               filters={words.map(({ id, ...word }) => ({
                 key: id,
                 ...word,
