@@ -26,4 +26,4 @@ First release: the whole Üretim program for a workshop that makes to order and 
 - Requires @handijitcom/engine-kit ^2.25.0, @handijitcom/app-kit ^8.18.1, @handijitcom/ui ^4.23.1,
   @handijitcom/electron ^2.7.0, @handijitcom/print ^1.6.0, @handijitcom/document-theme ^1.8.1,
   @handijitcom/doc-template ^1.7.0, @handijitcom/data ^2.18.0, @handijitcom/report ^1.8.0,
-  @handijitcom/domain-commercial-document ^2.24.0 and @handijitcom/domain-party ^1.16.1.
+  @handijitcom/domain-commercial-document ^2.24.1 and @handijitcom/domain-party ^1.16.1.

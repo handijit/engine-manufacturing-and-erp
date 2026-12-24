@@ -26,11 +26,20 @@ ${boxes
   .join("\n")}
 </div>`;
 
-/** A table of a list's rows under its section's bar; nothing when the list is empty. */
+/** Words of their own under a section's bar, in a box as every other value stands. */
+const prose = (title: string, words: string): string =>
+  `<div class="hd-section">${title}</div>
+<div class="hd-boxes"><div class="hd-field hd-field--4"><span class="hd-field__value hd-text">${words}</span></div></div>`;
+
+/**
+ * A table of a list's rows under its section's bar. An empty list says so in `empty`'s words;
+ * without them the section is left out.
+ */
 const table = (
   title: string,
   [list, row]: readonly [list: string, row: string],
-  cells: readonly Cell[]
+  cells: readonly Cell[],
+  empty?: string
 ): string => {
   const numeric = ({ isNumber = false }: Cell): string =>
     isNumber ? ' class="num"' : "";
@@ -42,7 +51,7 @@ const table = (
 {{#each ${list} as ${row}}}<tr>${cells.map((cell) => `<td${numeric(cell)}>${cell.value}</td>`).join("")}</tr>
 {{/each}}</tbody>
 </table>
-{{/if}}`;
+${empty === undefined ? "" : `{{else}}${prose(title, empty)}`}{{/if}}`;
 };
 
 const signs = (...titles: readonly string[]): string =>
@@ -108,4 +117,4 @@ const paperOutput = (
 });
 
 export type { Cell, Field };
-export { fields, headOf, paper, paperOutput, quantity, signs, table };
+export { fields, headOf, paper, paperOutput, prose, quantity, signs, table };

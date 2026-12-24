@@ -14,7 +14,15 @@ import {
 
 import { limitsOf } from "../quality";
 import type { MfgWorld } from "../world";
-import { fields, paper, paperOutput, quantity, signs, table } from "./paper";
+import {
+  fields,
+  paper,
+  paperOutput,
+  prose,
+  quantity,
+  signs,
+  table,
+} from "./paper";
 import type { PaperReader } from "./reader";
 
 type Reading = {
@@ -74,10 +82,11 @@ const FAULT = paper(OUTPUT.nonconformityReport, [
     ["Açıldı", "{{fault.opened_at | datetime}}", 2],
     ["Durum", "{{status}}"]
   ),
-  `<div class="hd-section">AÇIKLAMA</div>
-<p class="hd-text">{{fault.description}}</p>
-<div class="hd-section">KARAR</div>
-{{#if decision}}<p class="hd-text"><strong>{{decision}}</strong> · {{fault.decided_at | datetime}}{{#if fault.paper}} · {{fault.paper}}{{/if}}<br>{{fault.decision_note}}</p>{{else}}<p>Karar bekliyor.</p>{{/if}}`,
+  prose("AÇIKLAMA", '{{fault.description | default:"–"}}'),
+  prose(
+    "KARAR",
+    "{{#if decision}}<strong>{{decision}}</strong> · {{fault.decided_at | datetime}}{{#if fault.paper}} · {{fault.paper}}{{/if}}{{#if fault.decision_note}}<br>{{fault.decision_note}}{{/if}}{{else}}Karar bekliyor.{{/if}}"
+  ),
   table(
     "DÜZELTİCİ FAALİYETLER",
     ["actions", "row"],
@@ -87,7 +96,8 @@ const FAULT = paper(OUTPUT.nonconformityReport, [
       { label: "Sorumlu", value: "{{row.owner}}" },
       { label: "Son gün", value: "{{row.due_on | day}}" },
       { label: "Durum", value: "{{row.status}}" },
-    ]
+    ],
+    "Düzeltici faaliyet açılmadı."
   ),
   signs("Hazırlayan", "Kararı veren"),
 ]);
@@ -107,8 +117,8 @@ const ACTION = paper(OUTPUT.actionForm, [
       ["ETKİNLİK KONTROLÜ", "action.check_note"],
     ] as const
   ).map(
-    ([title, value]) => `<div class="hd-section">${title}</div>
-{{#if ${value}}}<p class="hd-text">{{${value}}}</p>{{else}}<div class="hd-lines"><br><br><br></div>{{/if}}`
+    ([title, value]) =>
+      `{{#if ${value}}}${prose(title, `{{${value}}}`)}{{else}}${prose(title, "<br><br><br>")}{{/if}}`
   ),
   fields(
     ["Tamamlandı", '{{action.done_on | day | default:"–"}}', 2],
@@ -140,7 +150,8 @@ const EQUIPMENT = paper(OUTPUT.equipmentCard, [
         value: '{{plan.nextMeter | number | default:"–"}}',
         isNumber: true,
       },
-    ]
+    ],
+    "Bakım planı yok."
   ),
   table(
     "YAPILAN BAKIMLAR",
@@ -154,7 +165,8 @@ const EQUIPMENT = paper(OUTPUT.equipmentCard, [
         isNumber: true,
       },
       { label: "Yapılan iş", value: "{{done.note}}" },
-    ]
+    ],
+    "Bakım kaydı yok."
   ),
   table(
     "ARIZALAR",
@@ -168,7 +180,8 @@ const EQUIPMENT = paper(OUTPUT.equipmentCard, [
         value: '{{row.fixed_at | datetime | default:"Açık"}}',
       },
       { label: "Yapılan iş", value: "{{row.work_done}}" },
-    ]
+    ],
+    "Arıza kaydı yok."
   ),
 ]);
 

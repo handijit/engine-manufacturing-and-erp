@@ -86,8 +86,18 @@ const GENEALOGY = paper(OUTPUT.genealogy, [
     ["Tedarikçi", '{{lot.supplier_name | default:"–"}}'],
     ["Rapor tarihi", "{{printedOn | day}}"]
   ),
-  table("GERİYE · NELERDEN YAPILDI", ["back", "node"], TREE_CELLS),
-  table("İLERİYE · NEREYE GİTTİ", ["forward", "node"], TREE_CELLS),
+  table(
+    "GERİYE · NELERDEN YAPILDI",
+    ["back", "node"],
+    TREE_CELLS,
+    "Bu lot başka lotlardan yapılmadı."
+  ),
+  table(
+    "İLERİYE · NEREYE GİTTİ",
+    ["forward", "node"],
+    TREE_CELLS,
+    "Bu lot henüz bir üretimde kullanılmadı."
+  ),
   table(
     "SEVKLER",
     ["shipments", "row"],
@@ -101,7 +111,8 @@ const GENEALOGY = paper(OUTPUT.genealogy, [
         value: quantity("row.quantity", "row.unit"),
         isNumber: true,
       },
-    ]
+    ],
+    "Bu lottan sevk yapılmadı."
   ),
 ]);
 

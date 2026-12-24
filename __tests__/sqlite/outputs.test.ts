@@ -234,7 +234,9 @@ describe("the papers goods move with", () => {
     expect(forward.title).toBe("Lot izlenebilirlik raporu T-1");
     expect(forward.words).toMatch(/İLERİYE.*Masa UE-0001 8 adet/u);
     expect(forward.words).toMatch(/SEVKLER.*Yıldız Mobilya.*3 adet/u);
-    expect(forward.words).not.toContain("GERİYE");
+    expect(forward.words).toMatch(
+      /GERİYE.*Bu lot başka lotlardan yapılmadı\./u
+    );
     expect(print(shop, OUTPUT.genealogy, lot).words).toMatch(
       /GERİYE.*T-1 Tabla UE-0001 10 adet.*lotsuz Vida/u
     );
@@ -322,6 +324,9 @@ describe("the papers of quality and machines", () => {
     );
     expect(print(shop, OUTPUT.equipmentCard, idOf("Matkap")).words).toMatch(
       /ARIZALAR.*Motor durdu.*Kömür değişti/u
+    );
+    expect(print(shop, OUTPUT.equipmentCard, idOf("Matkap")).words).toMatch(
+      /Bakım planı yok\..*Bakım kaydı yok\./u
     );
     const mould = shop.save("equipment.equipment", {
       name: "Kapak",
