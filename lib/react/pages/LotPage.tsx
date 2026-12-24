@@ -145,9 +145,12 @@ const Tree = ({
 
 /** The customers lots went to. */
 const SentTable = ({
+  of,
   shipments,
 }: {
   readonly shipments: readonly Sent[];
+  /** The lot whose page this is: its own number is no link. */
+  readonly of?: string;
 }): ReactElement => (
   <Lines<Sent>
     title="Gittiği müşteriler"
@@ -167,9 +170,9 @@ const SentTable = ({
         <Link view="shipment" id={shipment} text={number} />
       )),
       col("date", "Tarih", ({ date }) => day(date)),
-      col("lot", "Lot", ({ lot, lotNo }) => (
-        <Link view="lot" id={lot} text={lotNo} />
-      )),
+      col("lot", "Lot", ({ lot, lotNo }) =>
+        lot === of ? lotNo : <Link view="lot" id={lot} text={lotNo} />
+      ),
       col(
         "quantity",
         "Miktar",
@@ -433,7 +436,7 @@ const LotPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                         nodes={detail.forward.nodes}
                         empty="Bu lot hiçbir üretime çekilmemiş."
                       />
-                      <SentTable shipments={detail.forward.shipments} />
+                      <SentTable of={id} shipments={detail.forward.shipments} />
                     </>
                   ),
                 },
