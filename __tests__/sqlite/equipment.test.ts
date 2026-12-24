@@ -241,6 +241,25 @@ describe("a machine", () => {
     expect(shop.save(CARD, { ...values, code: "TES-1" })["code"]).toBe("TES-1");
   });
 
+  it("keeps what was done when its only plan is renamed", () => {
+    const { mould, shop } = press();
+    const [plan] = detailOf(shop, mould.id).plans;
+    shop.call("equipment.maintenance.complete", {
+      plan: plan?.id,
+      doneOn: TODAY,
+      work: "Yağlandı",
+    });
+    const card = shop.save(
+      CARD,
+      { plans: [{ name: "Genel yağlama", meter_every: 5_000 }] },
+      shop.get(CARD, mould.id)
+    );
+    expect(card["plans"]).toMatchObject([{ name: "Genel yağlama" }]);
+    const detail = detailOf(shop, mould.id);
+    expect(detail.plans.map(({ id }) => id)).toEqual([plan?.id]);
+    expect(detail.completions).toMatchObject([{ note: "Yağlandı" }]);
+  });
+
   it("is found by its state, its kind and its station", () => {
     const { cut, mould, mount, shop } = press();
     shop.save(CARD, { name: "Testere", workcenter: mount.id });

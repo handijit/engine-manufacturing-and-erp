@@ -13,7 +13,7 @@ import type { MfgWorld, ProductHead } from "../world";
 import type { OrderCost } from "./costs";
 import type { OrderFlow } from "./flow";
 import { POSTING_SOURCE } from "./orders";
-import type { OrderRow, PostingRow, Production } from "./orders";
+import type { Need, OrderRow, PostingRow, Production } from "./orders";
 
 const RUNNING: ReadonlySet<string> = new Set([
   "running",
@@ -143,13 +143,13 @@ const createOrderSteps = (
         kind: "production_issue",
       }))
     );
-    const last = production
+    // Materials are taken for goods that came in, so the last entry is there.
+    const { id: output } = production
       .postingsOf(id)
-      .find((row) => row.kind === "output" && row.reversed_at === null);
-    stock.post(
-      post({ order: id, kind: "issue", output: last?.id ?? null }),
-      movements
-    );
+      .find(
+        (row) => row.kind === "output" && row.reversed_at === null
+      ) as PostingRow;
+    stock.post(post({ order: id, kind: "issue", output }), movements);
     production.hold(id);
     return [...warnings, ...toRead];
   };
@@ -196,7 +196,7 @@ const createOrderSteps = (
       if (order.status !== "draft")
         refuse("WRONG_STATUS", `${order.code} zaten başlatıldı.`);
       const recipe = production.recipeOf(order.product_id);
-      const needs = production.needsOf([order]).get(id) ?? [];
+      const needs = production.needsOf([order]).get(id) as readonly Need[];
       const short = needs.filter(({ missing }) => missing > 0);
       for (const { head, operation: seq, required } of needs)
         materials.insert({

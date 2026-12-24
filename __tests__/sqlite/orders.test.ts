@@ -145,6 +145,45 @@ describe("a customer's order", () => {
     expect(refusedStep("vat", said).code).toBe("WRONG_STATUS");
   });
 
+  it("keeps the reason of a line sold without VAT, the line's own or its card's", () => {
+    const { order, shop, step, table } = ordered(1);
+    const sample = shop.product({ name: "Numune", vat_rate: 0 });
+    const service = shop.product({ name: "Montaj hizmeti" });
+    const lines = (quantity: number) => ({
+      lines: [table, sample, service].map(({ id }) => ({
+        product: id,
+        quantity: quantity * ONE,
+        unit_price: 100 * ONE,
+      })),
+    });
+    shop.save(ORDER, lines(1), order);
+    const read = () =>
+      (
+        step("totals") as unknown as {
+          draft: {
+            lines: {
+              id: string;
+              vatRate: number;
+              exemptionCode: string | null;
+            }[];
+          };
+        }
+      ).draft.lines;
+    const [first] = read();
+    // Only the first line is said; the others stay as they are.
+    const changed = step("vat", {
+      lines: [{ line: first?.id, vatRate: 0, exemptionCode: "301" }],
+    });
+    const kept = [
+      { vatRate: 0, exemptionCode: "301" },
+      { vatRate: 0, exemptionCode: null },
+      { vatRate: 2_000, exemptionCode: null },
+    ];
+    expect(read()).toMatchObject(kept);
+    shop.save(ORDER, lines(2), changed);
+    expect(read()).toMatchObject(kept);
+  });
+
   it("gets its number when approved; then only its termin changes", () => {
     const { now, order, refusedStep, shop, step } = ordered();
     for (const name of ["cancel", "close"])

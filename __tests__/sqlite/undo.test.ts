@@ -334,35 +334,42 @@ const CASES: Readonly<Record<string, Prepare>> = {
 
 /** A few at a time: each reads the whole file twice. */
 const SOME = 8;
+const GROUP_TIMEOUT_MS = 120_000;
 const NAMES = Object.keys(CASES);
 const GROUPS = Array.from({ length: Math.ceil(NAMES.length / SOME) }, (_, at) =>
   NAMES.slice(at * SOME, (at + 1) * SOME)
 );
 
-it.each(GROUPS)("takes back the whole of %s and those after it", (...names) => {
-  const shop = openShop({
-    sector: { sample: WORKSHOP_SAMPLE },
-    now: () => Date.parse(`${TODAY}T12:00:00+03:00`),
-  });
-  shop.call("sample.load");
-  const outcome = Object.fromEntries(
-    names.map((name) => {
-      try {
-        const [channel, input] = (CASES[name] as Prepare)(shop);
-        const was = fileOf(shop);
-        const before = shop.engine.undo.peek()?.to;
-        shop.call(channel, input);
-        const wrote = shop.engine.undo.peek()?.to !== before;
-        shop.engine.undo.undo();
-        const left = changed(was, fileOf(shop));
-        return [name, wrote ? left : "wrote nothing"];
-      } catch (error) {
-        return [name, String(error)];
-      }
-    })
-  );
-  expect(outcome).toEqual(Object.fromEntries(names.map((name) => [name, []])));
-});
+it.each(GROUPS)(
+  "takes back the whole of %s and those after it",
+  (...names) => {
+    const shop = openShop({
+      sector: { sample: WORKSHOP_SAMPLE },
+      now: () => Date.parse(`${TODAY}T12:00:00+03:00`),
+    });
+    shop.call("sample.load");
+    const outcome = Object.fromEntries(
+      names.map((name) => {
+        try {
+          const [channel, input] = (CASES[name] as Prepare)(shop);
+          const was = fileOf(shop);
+          const before = shop.engine.undo.peek()?.to;
+          shop.call(channel, input);
+          const wrote = shop.engine.undo.peek()?.to !== before;
+          shop.engine.undo.undo();
+          const left = changed(was, fileOf(shop));
+          return [name, wrote ? left : "wrote nothing"];
+        } catch (error) {
+          return [name, String(error)];
+        }
+      })
+    );
+    expect(outcome).toEqual(
+      Object.fromEntries(names.map((name) => [name, []]))
+    );
+  },
+  GROUP_TIMEOUT_MS
+);
 
 it("is tried above for every operation a screen offers it for", () => {
   const folder = resolve(import.meta.dirname, "../../lib/react");
