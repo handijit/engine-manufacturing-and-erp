@@ -13,6 +13,8 @@ import type {
 } from "@handijitcom/data/node";
 import { COMPANY_CHANNELS } from "@handijitcom/engine-kit";
 import type { Refusal } from "@handijitcom/engine-kit";
+import { watchTransactions } from "@handijitcom/engine-kit/testing";
+import type { TransactionWatch } from "@handijitcom/engine-kit/testing";
 import { defineMfgProgram } from "@handijitcom/engine-manufacturing-and-erp";
 import { createMfgDataHost } from "@handijitcom/engine-manufacturing-and-erp/sqlite";
 import type { MfgDataHostOptions } from "@handijitcom/engine-manufacturing-and-erp/sqlite";
@@ -66,6 +68,7 @@ type TestWorld = {
 const createTestWorld = ({
   company = "Örnek İşletme",
   program = TEST_PROGRAM,
+  sector = {},
   stylesheet = "",
   ...options
 }: TestWorldOptions = {}): TestWorld => {
@@ -73,8 +76,21 @@ const createTestWorld = ({
     join(tmpdir(), "engine-manufacturing-and-erp-")
   );
   let id = 0;
+  /** No operation writes outside one transaction: a fault halfway leaves nothing of it. */
+  let watch: TransactionWatch | undefined;
   const open = (): DataHost => {
-    const host = createMfgDataHost({ program, stylesheet, ...options });
+    const host = createMfgDataHost({
+      program,
+      stylesheet,
+      ...options,
+      sector: {
+        ...sector,
+        operations: (world) => {
+          watch = watchTransactions(world.db.raw);
+          return sector.operations?.(world) ?? {};
+        },
+      },
+    });
     const ready = host.answer(++id, {
       type: "init",
       dataDirectory: join(directory, "data"),
@@ -96,7 +112,10 @@ const createTestWorld = ({
   const answer = <T = Record<string, unknown>>(
     channel: string,
     input?: unknown
-  ): T => ask({ type: "op", channel, input, actorId: null }) as T;
+  ): T =>
+    (watch as TransactionWatch).measure(channel, () =>
+      ask({ type: "op", channel, input, actorId: null })
+    ) as T;
   const call = <T = Record<string, unknown>>(
     channel: string,
     input?: unknown

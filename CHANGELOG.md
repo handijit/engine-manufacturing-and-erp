@@ -23,4 +23,4 @@ First release: the whole Üretim program for a workshop that makes to order and 
 - Ayarlar › Belge seçenekleri: the logo, the phone, a note, and the signature boxes, prices' VAT and pictures
   where no rule wants them. A paper is kept as it was issued; a look at it keeps nothing.
 - "Bugün", the tours and the help, moving data in and out, a workshop's sample and its removal, "Geri al".
-- Requires @handijitcom/app-kit ^8.17.0, @handijitcom/engine-kit ^2.23.0, @handijitcom/data ^2.18.0, @handijitcom/ui ^4.23.0, @handijitcom/domain-commercial-document ^2.24.0, @handijitcom/doc-template ^1.7.0 and @handijitcom/report ^1.8.0.
+- Requires @handijitcom/app-kit ^8.17.0, @handijitcom/engine-kit ^2.25.0, @handijitcom/data ^2.18.0, @handijitcom/ui ^4.23.0, @handijitcom/domain-commercial-document ^2.24.0, @handijitcom/doc-template ^1.7.0 and @handijitcom/report ^1.8.0.
