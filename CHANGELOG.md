@@ -26,6 +26,8 @@ First release: the whole Üretim program for a workshop that makes to order and 
   service and breakdowns. Purchasing and work done outside.
 - What a product should cost and what an order did; the reports, the papers and the labels. The orders' progress, the
   corrective actions and the work done outside always show today.
+- Üretim emri maliyeti stays quick with hundreds of open orders, and Sevk's list with thousands of shipments made for
+  orders.
 - Ayarlar › Belge seçenekleri: the logo, the phone, a note, and the signature boxes, prices' VAT and pictures
   where no rule wants them. A paper is kept as it was issued; a look at it keeps nothing.
 - "Bugün", the tours and the help, moving data in and out, a workshop's sample and its removal, "Geri al".

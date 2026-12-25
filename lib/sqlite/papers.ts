@@ -329,9 +329,9 @@ const PAPER_SQL = {
   left: "MAX(0, x.quantity - IFNULL(g.delivered_quantity, 0))",
   /** The order a shipment or a receipt fulfils. */
   orderNumber: `(SELECT o.number FROM commercialdocument_line x JOIN commercialdocument_line s ON s.id = x.source_line_id
-    JOIN commercialdocument_document o ON o.id = s.document_id WHERE x.document_id = t.id LIMIT 1)`,
+    JOIN commercialdocument_document o ON o.id = s.document_id WHERE x.document_id = t.id AND x.deleted_at IS NULL LIMIT 1)`,
   orderId: `(SELECT s.document_id FROM commercialdocument_line x JOIN commercialdocument_line s ON s.id = x.source_line_id
-    WHERE x.document_id = t.id LIMIT 1)`,
+    WHERE x.document_id = t.id AND x.deleted_at IS NULL LIMIT 1)`,
   /** The number of the irsaliye the goods left with, an e-İrsaliye's or a printed form's. */
   dispatchNo: "COALESCE(t.edocument_number, t.form_number)",
 } as const;

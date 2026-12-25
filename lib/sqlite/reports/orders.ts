@@ -91,15 +91,18 @@ const orderReports = ({
       "Her emrin gerçekleşen malzeme, dönüşüm ve genel gideri, standarttan farkı. Açık emirde bugüne kadarki.",
     keywords: "gerçekleşen standart fark birim",
     source: () => ({
-      sql: `SELECT id, code, status, status_name, day, product_code, product, product_sort, product_search, unit,
+      // Read out of the list once: its text would be gone through again for every order and amount.
+      sql: `WITH open_cost AS MATERIALIZED (SELECT key, value FROM json_each(?))
+      SELECT id, code, status, status_name, day, product_code, product, product_sort, product_search, unit,
         json_extract(cost, '$.good') AS good, ${cost("actual", "material")} AS material,
         ${cost("actual", "conversion")} AS conversion, ${cost("actual", "overhead")} AS overhead,
         ${cost("actual", "total")} AS total, ${cost("standard", "total")} AS standard,
         ${cost("difference", "total")} AS difference, json_extract(cost, '$.unit') AS unit_cost
       FROM (SELECT t.id, t.code, t.status, ${labelSql("t.status", WORK_ORDER_STATUS_OPTIONS)} AS status_name,
           report_day(t.closed_at) AS day, ${PRODUCT_SQL},
-          CASE t.status WHEN 'closed' THEN t.cost_json ELSE (SELECT n.value FROM json_each(?) n WHERE n.key = t.id) END AS cost
+          CASE t.status WHEN 'closed' THEN t.cost_json ELSE n.value END AS cost
         FROM mfg_work_order t JOIN product_product p ON p.id = t.product_id ${UNIT_JOIN}
+        LEFT JOIN open_cost n ON n.key = t.id
         WHERE t.deleted_at IS NULL AND t.status IN ('in_progress', 'completed', 'closed'))`,
       params: [JSON.stringify(openCosts())],
     }),

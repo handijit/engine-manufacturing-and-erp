@@ -16,6 +16,8 @@ const TODAY = "2026-12-22";
 const LEVELS = 4;
 const OPERATIONS = 5;
 const RAWS = 5;
+/** Of the customers' orders, one in so many is still open: its part at a firm, its fault not put right. */
+const STILL_OPEN = 10;
 
 describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
   it("answers in time (S13)", { timeout: 60 * 60_000 }, () => {
@@ -117,12 +119,101 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
         ],
       });
     };
+    const wood = shop.product();
+    const part = shop.product({ name: "Boyalı ayak", type: "finished" });
+    shop.recipe({
+      product: part.id,
+      components: [{ product: wood.id, quantity: ONE, operation: 1 }],
+      operations: [
+        { name: "Boya", workcenter: stations[0]?.id, unit_seconds: 30 },
+      ],
+    });
+    const painter = shop.firm("Boya Ltd.", "subcontractor");
+    /** A customer's order whose part is worked at a firm, and a fault of it to put right. */
+    const sale = (isOpen: boolean) => (): void => {
+      shop.stockIn(wood, 10);
+      const order = shop.save("orders.order", {
+        contact: customer.id,
+        date: "2026-12-01",
+        due_on: "2026-12-20",
+        lines: [{ product: part.id, quantity: 10 * ONE }],
+      });
+      const [work] = shop.call<{ orders: { id: string }[] }>(
+        "orders.order.createWorkOrders",
+        { order: order.id }
+      ).orders as [{ id: string }];
+      shop.call("workorders.release", { order: work.id, reason: "Hacim" });
+      shop.call("workorders.issue", {
+        order: work.id,
+        lines: detail(work.id).materials.map(({ material }) => ({
+          material,
+          quantity: 10 * ONE,
+        })),
+      });
+      const sent = shop.call<Row>("outsourcing.send", {
+        operation: detail(work.id).operations[0]?.id,
+        contact: painter.id,
+        quantity: 10 * ONE,
+        sentOn: "2026-12-10",
+        expectedOn: "2026-12-18",
+      });
+      shop.call("outsourcing.return", {
+        job: sent.id,
+        good: (isOpen ? 4 : 10) * ONE,
+        scrap: 0,
+        on: TODAY,
+      });
+      const fault = shop.save("quality.nonconformity", {
+        origin: "customer",
+        product: part.id,
+        quantity: ONE,
+        description: "Boya aktı",
+      });
+      const action = shop.save("quality.action", {
+        subject: "Boya akıyor",
+        nonconformity: fault.id,
+        owner: staff.id,
+        due_on: "2026-12-20",
+      });
+      if (isOpen) return;
+      shop.call("quality.action.complete", {
+        action: action.id,
+        cause: "Boya ince",
+        work: "Karışım değişti",
+        doneOn: TODAY,
+      });
+      shop.call("workorders.receiveOutput", {
+        order: work.id,
+        quantity: 10 * ONE,
+      });
+      shop.call("orders.shipment.post", {
+        contact: customer.id,
+        order: order.id,
+        date: TODAY,
+        lines: [{ product: part.id, quantity: 10 * ONE }],
+      });
+    };
+    const sales = ORDERS / LEVELS;
+    /** What the reports of these have to look through. */
+    const LEAST: Readonly<Record<string, number>> = {
+      "orders.progress": sales / STILL_OPEN,
+      "quality.actions": sales,
+      "outsourcing.jobs": sales,
+    };
+    // Before the jobs: the whole file is read each time.
+    for (const [isOpen, count] of [
+      [true, sales / STILL_OPEN],
+      [false, sales],
+    ] as const) {
+      sale(isOpen)();
+      multiply(shop.directory, count, sale(isOpen));
+    }
     // The first one opens the rows every job only adds to.
     job();
     const rows = multiply(shop.directory, ORDERS / LEVELS, job);
     expect(
       shop.call<{ total: number }>("workorders.order:list", {}).total
-    ).toBe(ORDERS + 2 * LEVELS);
+    ).toBe(ORDERS + 2 * LEVELS + sales + sales / STILL_OPEN + 4);
     const waiting = shop.save("workorders.order", {
       product: last.id,
       planned_qty: 1_000 * ONE,
@@ -167,7 +258,7 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
       for (const read of ["CMD-SAGLAM", "NUM-5", "NUM-ONAY"]) card(read);
     });
     time("a code read", 100, (turn) =>
-      shop.call("shell.scan.route", { code: `UE-0005X${String(turn * 37)}` })
+      shop.call("shell.scan.route", { code: `UE-0009X${String(turn * 37)}` })
     );
     const some = shop.rows("stock.lot", {
       filters: { product: [last.id] },
@@ -198,7 +289,7 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
     );
     time("Bugün", 1_000, () => shop.call("dashboard.today"));
     time("search box", 150, (turn) =>
-      shop.call("shell.search", { text: `ue-0005x${String(turn)}` })
+      shop.call("shell.search", { text: `ue-0009x${String(turn)}` })
     );
     for (const list of [
       "workorders.order",
@@ -224,6 +315,14 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
         { id }
       );
       const filters = initialValues(definition, TODAY);
+      const least = LEAST[id];
+      if (least !== undefined)
+        expect(
+          shop.call<{ total: number }>("dashboard.report.page", {
+            id,
+            request: { filters, limit: 50, grouping: null },
+          }).total
+        ).toBeGreaterThan(least);
       time(`report ${definition.title}`, 1_000, () =>
         shop.call("dashboard.report.page", {
           id,
