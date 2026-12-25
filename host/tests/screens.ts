@@ -72,6 +72,13 @@ const dialog = (name: string, button: string | RegExp = name) => ({
 /** A dialog under the page's "Diğer işlemler". */
 const more = (name: string) => ({ name, open: steps(pickMore(name)) });
 
+/** Reports of what stands open now: they have no day to pick. */
+const OPEN_REPORTS = [
+  "Sipariş ilerlemesi ve termin",
+  "Düzeltici faaliyetler",
+  "Fasondaki işler",
+] as const;
+
 /** Pages that write a new paper: a button opens them. */
 const WRITTEN_ON: readonly string[] = ["Sevk et", "Yeni mal kabul"];
 
@@ -349,6 +356,10 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
         { name: "Belge serisi", open: steps(row()) },
       ],
     },
+    ...OPEN_REPORTS.map((title) => ({
+      name: `Rapor: ${title}`,
+      open: steps(at("Raporlar"), press(new RegExp(`^${title}`))),
+    })),
   ]
     .filter(({ name }) => hasDialogs || !WRITTEN_ON.includes(name))
     .map((route) => (hasDialogs ? route : { ...route, dialogs: [] }));
