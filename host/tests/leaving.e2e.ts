@@ -10,7 +10,7 @@ test("a page left while it was writing does not come back", async () => {
   await passFirstStart(page, { company: "Demir Makina", isSample: true });
   await menu(page, "Siparişler");
   await openRow(page, /SIP2026000000007/);
-  const open = button(page, "Üretim emri aç");
+  const open = button(page, "Üretim emri aç ve başlat");
   await open.waitFor();
   // Both presses in one breath: the answer comes once the other page is open.
   await open.evaluate((node) => {
