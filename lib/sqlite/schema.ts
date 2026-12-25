@@ -20,6 +20,8 @@ import {
   WORK_ORDER_STATUSES,
 } from "@handijitcom/engine-manufacturing-and-erp";
 
+import { wordsOf } from "./kit";
+
 /** The engine's catalog short name and its tables' prefix (engine document section 1). */
 const ENGINE = Object.freeze({ name: "mfg", prefix: "mfg_" });
 
@@ -111,6 +113,10 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       ["product_id"],
       ["bom_revision_id"],
       ["output_lot_id"],
+    ],
+    // The search reads every order's words: from here, not from the wide rows.
+    raw: [
+      "CREATE INDEX $_search_idx ON $ (product_id, search) WHERE deleted_at IS NULL",
     ],
   },
   wo_material: {
@@ -485,7 +491,11 @@ const MFG_TABLE = SCHEMA.table;
 /** A table of the engine by its name without the prefix. */
 type MfgTableName = keyof typeof MFG_TABLE;
 
-const MFG_SCHEMA_V1_SQL = SCHEMA.sql;
+/** The words the search reads of every lot, kept as they are read. */
+const LOT_SEARCH_SQL = `CREATE INDEX mfg_lot_search_idx ON stock_lot
+  (product_id, ${wordsOf("lot_key")}) WHERE deleted_at IS NULL;`;
+const MFG_SCHEMA_V1_SQL = `${SCHEMA.sql}
+${LOT_SEARCH_SQL}`;
 /** The declarations of the tables, for the undo stack, the sample and the backup. */
 const MFG_TABLES = SCHEMA.tables;
 const SETTING_TABLE = MFG_TABLE.setting;

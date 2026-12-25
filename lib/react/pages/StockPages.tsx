@@ -59,6 +59,7 @@ const StockPage: FC<{
   });
   const receive = {
     label: "Mal kabul",
+    isNew: true,
     isWrite: true,
     onClick: () => navigation.navigate({ view: "new-receipt" }),
   };
@@ -204,6 +205,7 @@ const StockPage: FC<{
           empty={{ title: "Henüz tedarikçiye iade yok." }}
           add={{
             label: "Tedarikçiye iade et",
+            isNew: true,
             isWrite: true,
             onClick: () => giveBack(steps, navigation.navigate),
           }}

@@ -191,6 +191,7 @@ const DueList = ({
         {...frame}
         primaryAction={{
           label: "Arıza bildir",
+          isNew: true,
           isWrite: true,
           onClick: () => reportBreakdown(steps),
         }}
@@ -397,6 +398,7 @@ const BreakdownList = ({
       isAddElsewhere
       add={{
         label: "Arıza bildir",
+        isNew: true,
         isWrite: true,
         onClick: () => reportBreakdown(steps),
       }}

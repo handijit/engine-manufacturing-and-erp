@@ -26,8 +26,8 @@ First release: the whole Üretim program for a workshop that makes to order and 
   service and breakdowns. Purchasing and work done outside.
 - What a product should cost and what an order did; the reports, the papers and the labels. The orders' progress, the
   corrective actions and the work done outside always show today.
-- Üretim emri maliyeti stays quick with hundreds of open orders, and Sevk's list with thousands of shipments made for
-  orders.
+- Üretim emri maliyeti stays quick with hundreds of open orders, Sevk's list with thousands of shipments made for
+  orders, and the search box with 45,000 lots and 25,000 work orders.
 - Ayarlar › Belge seçenekleri: the logo, the phone, a note, and the signature boxes, prices' VAT and pictures
   where no rule wants them. A paper is kept as it was issued; a look at it keeps nothing.
 - "Bugün", the tours and the help, moving data in and out, a workshop's sample and its removal, "Geri al".
@@ -35,7 +35,8 @@ First release: the whole Üretim program for a workshop that makes to order and 
   end, where it is changed. An approved order keeps what it was written with.
 - A firm written twice becomes one, and "Birleştirmeyi geri al" makes them two again until something new is written for
   the one that stayed. A control names the receipt, the order or the nonconformity it was opened for as a link.
-- Requires @handijitcom/engine-kit ^2.27.0, @handijitcom/app-kit ^8.22.4, @handijitcom/ui ^4.25.0,
+- Ctrl+N opens what a list's button opens, a fault, a shipment or a goods receipt too.
+- Requires @handijitcom/engine-kit ^2.27.0, @handijitcom/app-kit ^8.23.1, @handijitcom/ui ^4.25.0,
   @handijitcom/data ^2.19.0, @handijitcom/domain-product ^4.0.0, @handijitcom/domain-stock ^2.8.0,
   @handijitcom/domain-party ^1.23.4, @handijitcom/domain-attachment ^2.0.0, @handijitcom/domain-commercial-document ^2.25.0,
   @handijitcom/electron ^2.7.0, @handijitcom/print ^1.6.0, @handijitcom/document-theme ^1.8.1,

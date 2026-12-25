@@ -127,6 +127,7 @@ const OrdersPage: FC<{
         }}
         add={{
           label: "Sevk et",
+          isNew: true,
           isWrite: true,
           onClick: () => navigation.navigate({ view: "new-shipment" }),
         }}

@@ -72,11 +72,12 @@ const dialog = (name: string, button: string | RegExp = name) => ({
 /** A dialog under the page's "Diğer işlemler". */
 const more = (name: string) => ({ name, open: steps(pickMore(name)) });
 
-/** Reports of what stands open now: they have no day to pick. */
+/** Reports of what stands open now: they have no day to pick, or work out what is open. */
 const OPEN_REPORTS = [
   "Sipariş ilerlemesi ve termin",
   "Düzeltici faaliyetler",
   "Fasondaki işler",
+  "Üretim emri maliyeti",
 ] as const;
 
 /** Pages that write a new paper: a button opens them. */

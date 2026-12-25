@@ -159,6 +159,7 @@ const QualityPage: FC<{
           isAddElsewhere
           add={{
             label: "Kontrol başlat",
+            isNew: true,
             isWrite: true,
             onClick: () =>
               startInspection(steps, (id) =>
@@ -202,6 +203,7 @@ const QualityPage: FC<{
           isAddElsewhere
           add={{
             label: "Uygunsuzluk aç",
+            isNew: true,
             isWrite: true,
             onClick: () =>
               openNonconformity(steps, (id) =>
@@ -232,6 +234,7 @@ const QualityPage: FC<{
           }}
           add={{
             label: "Düzeltici faaliyet aç",
+            isNew: true,
             isWrite: true,
             onClick: () =>
               newAction(steps, (id) =>

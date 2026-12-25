@@ -148,6 +148,7 @@ const NeedList = ({ frame }: { readonly frame: Frame }): ReactElement => {
         {...frame}
         primaryAction={{
           label: "Sipariş oluştur",
+          isNew: true,
           isWrite: true,
           onClick: () => order(chosen.length > 0 ? chosen : rows),
         }}
