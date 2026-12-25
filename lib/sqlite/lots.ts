@@ -13,6 +13,13 @@ const STATE_WORDS: Readonly<Partial<Record<LotStatus, string>>> = {
   blocked: "bloke: kullanılamaz ve sevk edilemez",
 };
 
+/** How much of a lot is in the firm's own warehouses; `<> ''` lets the lots' own index be read. */
+const heldOf = (
+  lot: string
+): string => `(SELECT IFNULL(SUM(b.quantity), 0) FROM stock_balance b
+    JOIN stock_warehouse w ON w.id = b.warehouse_id AND w.kind <> 'virtual'
+    WHERE b.lot_key = ${lot} AND b.lot_key <> '')`;
+
 type LotUse = {
   readonly head: ProductHead;
   readonly lot: string;
@@ -153,4 +160,4 @@ const createLotRules = ({
 };
 
 export type { LotRules, LotSource };
-export { createLotRules, dayWords };
+export { createLotRules, dayWords, heldOf };

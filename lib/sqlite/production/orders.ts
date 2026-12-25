@@ -20,6 +20,12 @@ import type { OrderFlow } from "./flow";
 
 /** Who the movements of an order name as their source. */
 const POSTING_SOURCE = "mfg.posting";
+/**
+ * The postings (`g`) of an order with their movements (`m`). The order's postings are read first:
+ * left to choose, SQLite walks every movement a posting ever wrote.
+ */
+const POSTED = `mfg_posting g CROSS JOIN stock_movement m
+    ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = g.id`;
 /** Who holds a material for an order. */
 const MATERIAL_SOURCE = "mfg.wo_material";
 
@@ -191,8 +197,8 @@ const createProduction = (
       cost: number;
     }>(
       `SELECT m.source_line_id AS material, m.quantity, m.unit_cost AS cost
-        FROM mfg_posting p JOIN stock_movement m ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = p.id
-        WHERE p.work_order_id IN (SELECT value FROM json_each(?)) AND p.kind = 'issue' AND p.reversed_at IS NULL`,
+        FROM ${POSTED}
+        WHERE g.work_order_id IN (SELECT value FROM json_each(?)) AND g.kind = 'issue' AND g.reversed_at IS NULL`,
       JSON.stringify(ids)
     )) {
       const before = issued.get(material) ?? { quantity: 0, cost: 0 };
@@ -206,9 +212,8 @@ const createProduction = (
   const receivedOf: Production["receivedOf"] = (id) =>
     (
       read.one<{ quantity: number }>(
-        `SELECT IFNULL(SUM(m.quantity), 0) AS quantity FROM mfg_posting p
-          JOIN stock_movement m ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = p.id
-          WHERE p.work_order_id = ? AND p.kind = 'output' AND p.reversed_at IS NULL`,
+        `SELECT IFNULL(SUM(m.quantity), 0) AS quantity FROM ${POSTED}
+          WHERE g.work_order_id = ? AND g.kind = 'output' AND g.reversed_at IS NULL`,
         id
       ) as { quantity: number }
     ).quantity;
@@ -453,4 +458,4 @@ export type {
   PostingRow,
   Production,
 };
-export { createProduction, POSTING_SOURCE };
+export { createProduction, POSTED, POSTING_SOURCE };

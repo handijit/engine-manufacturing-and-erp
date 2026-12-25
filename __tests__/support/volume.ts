@@ -114,7 +114,7 @@ const multiply = (
       }
     }
   }
-  db.exec("COMMIT; ANALYZE");
+  db.exec("COMMIT");
   db.close();
   return written;
 };

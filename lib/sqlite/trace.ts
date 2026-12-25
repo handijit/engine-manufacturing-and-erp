@@ -1,5 +1,5 @@
 import { PAPER_SOURCE, PAPER_SQL } from "./papers";
-import { POSTING_SOURCE } from "./production/orders";
+import { POSTED, POSTING_SOURCE } from "./production/orders";
 import type { MfgWorld } from "./world";
 
 /** Backwards: what a lot was made of. Forwards: what it went into. */
@@ -51,28 +51,28 @@ type Trace = {
 /** As deep as a recipe may go: a recipe that holds itself is refused, so a tree always ends. */
 const DEEPEST = 50;
 
-const TAKEN = `mfg_posting g JOIN stock_movement m ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = g.id`;
+/** The lots asked for (`q`), read first: each step goes from a lot to what stands beside it. */
+const ASKED = `(SELECT DISTINCT value AS lot FROM json_each(?)) q`;
 const CARD = `p.id AS product, p.name, u.symbol AS unit`;
 const CARD_JOIN = `JOIN product_unit u ON u.id = p.base_unit_id`;
 /** The lots asked for with, for each, what stands beside it on the other side of an order. */
 const NEXT: Readonly<Record<Direction, string>> = {
   back: `SELECT m.lot_id AS lot, l.lot_no AS lotNo, l.status AS state, w.output_lot_id AS beside,
       w.id AS "order", w.code AS orderCode, ${CARD}, SUM(m.quantity) AS quantity
-    FROM mfg_work_order w JOIN ${TAKEN} AND g.work_order_id = w.id
+    FROM ${ASKED} CROSS JOIN mfg_work_order w ON w.output_lot_id = q.lot CROSS JOIN ${POSTED} AND g.work_order_id = w.id
     JOIN product_variant v ON v.id = m.variant_id JOIN product_product p ON p.id = v.product_id
     ${CARD_JOIN} LEFT JOIN stock_lot l ON l.id = m.lot_id
-    WHERE w.output_lot_id IN (SELECT value FROM json_each(?)) AND w.deleted_at IS NULL
+    WHERE w.deleted_at IS NULL
       AND g.kind = 'issue' AND g.reversed_at IS NULL
     GROUP BY w.id, v.id, m.lot_id ORDER BY w.code, p.name_sort, l.lot_key`,
   forward: `SELECT w.output_lot_id AS lot, l.lot_no AS lotNo, l.status AS state, m.lot_id AS beside,
       w.id AS "order", w.code AS orderCode, ${CARD},
-      (SELECT SUM(o.quantity) FROM mfg_posting h JOIN stock_movement o
-        ON o.source_type = '${POSTING_SOURCE}' AND o.source_id = h.id
-        WHERE h.work_order_id = w.id AND h.kind = 'output' AND h.reversed_at IS NULL) AS quantity
-    FROM stock_movement m JOIN mfg_posting g ON g.id = m.source_id AND g.kind = 'issue' AND g.reversed_at IS NULL
+      (SELECT SUM(m.quantity) FROM ${POSTED}
+        WHERE g.work_order_id = w.id AND g.kind = 'output' AND g.reversed_at IS NULL) AS quantity
+    FROM ${ASKED} CROSS JOIN stock_movement m ON m.lot_id = q.lot AND +m.source_type = '${POSTING_SOURCE}'
+    JOIN mfg_posting g ON g.id = m.source_id AND g.kind = 'issue' AND g.reversed_at IS NULL
     JOIN mfg_work_order w ON w.id = g.work_order_id JOIN product_product p ON p.id = w.product_id
     ${CARD_JOIN} LEFT JOIN stock_lot l ON l.id = w.output_lot_id
-    WHERE m.lot_id IN (SELECT value FROM json_each(?)) AND m.source_type = '${POSTING_SOURCE}'
     GROUP BY w.id, m.lot_id ORDER BY w.code`,
 };
 
@@ -126,11 +126,11 @@ const createTrace = ({ read }: Pick<MfgWorld, "read">): Trace => {
       read.all<TraceShipment>(
         `SELECT m.lot_id AS lot, l.lot_no AS lotNo, t.id AS shipment, t.number, t.date, c.id AS contact,
             c.name AS contactName, SUM(m.quantity) AS quantity, u.symbol AS unit
-          FROM stock_movement m JOIN commercialdocument_document t ON t.id = m.source_id AND t.type = 'sales_dispatch'
+          FROM ${ASKED} CROSS JOIN stock_movement m ON m.lot_id = q.lot AND +m.source_type = '${PAPER_SOURCE}'
+          JOIN commercialdocument_document t ON t.id = m.source_id AND t.type = 'sales_dispatch'
           JOIN party_account a ON a.id = t.account_id JOIN party_contact c ON c.id = a.contact_id
           JOIN stock_lot l ON l.id = m.lot_id JOIN product_product p ON p.id = l.product_id ${CARD_JOIN}
-          WHERE m.lot_id IN (SELECT value FROM json_each(?)) AND m.source_type = '${PAPER_SOURCE}'
-            AND m.reverses_id IS NULL AND NOT ${PAPER_SQL.isCancelled}
+          WHERE m.reverses_id IS NULL AND NOT ${PAPER_SQL.isCancelled}
           GROUP BY m.lot_id, t.id ORDER BY t.date DESC, t.number DESC, l.lot_key`,
         JSON.stringify(lots)
       ),

@@ -38,6 +38,7 @@ import { z } from "zod";
 import { IN, labelsOn, refuse, stepsOnly, wordsOf } from "../kit";
 import type { Labels } from "../labels";
 import type { Leavings } from "../leaving";
+import { heldOf } from "../lots";
 import type { LotRules } from "../lots";
 import { why } from "../order-form";
 import { PAPER_SOURCE, PAPER_SQL, paperView } from "../papers";
@@ -53,8 +54,7 @@ const dispatchNo = z.string().trim().max(40);
 const oneOf = (values: readonly string[]) =>
   z.enum(values as [string, ...string[]], "Nedenini seçin.");
 
-const LOT_QUANTITY = `(SELECT IFNULL(SUM(b.quantity), 0) FROM stock_balance b
-    JOIN stock_warehouse w ON w.id = b.warehouse_id AND w.kind <> 'virtual' WHERE b.lot_key = t.id)`;
+const LOT_QUANTITY = heldOf("t.id");
 /** A lot with nothing left says so, whatever its state was. */
 const LOT_STATE = `CASE WHEN ${LOT_QUANTITY} = 0 THEN 'empty'
     WHEN t.status IN ('quarantine', 'blocked') THEN t.status ELSE 'released' END`;
@@ -536,7 +536,7 @@ const stockModule = (
             places: read.all(
               `SELECT w.id AS warehouse, w.name, SUM(b.quantity) AS quantity FROM stock_balance b
                 JOIN stock_warehouse w ON w.id = b.warehouse_id AND w.kind <> 'virtual'
-                WHERE b.lot_key = ? GROUP BY w.id HAVING SUM(b.quantity) <> 0 ORDER BY w.name_sort`,
+                WHERE b.lot_key = ? AND b.lot_key <> '' GROUP BY w.id HAVING SUM(b.quantity) <> 0 ORDER BY w.name_sort`,
               lot
             ),
             decisions: read.all(

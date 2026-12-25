@@ -21,12 +21,13 @@ import type { Costing } from "../costing";
 import type { Goods } from "../goods";
 import { said } from "../goods";
 import { IN, refuse } from "../kit";
+import { heldOf } from "../lots";
 import type { LotRules } from "../lots";
 import type { OrderCost } from "../production/costs";
 import { STANDS } from "../production/events";
 import type { OrderFlow } from "../production/flow";
 import type { OrderSteps } from "../production/steps";
-import { POSTING_SOURCE } from "../production/orders";
+import { POSTED, POSTING_SOURCE } from "../production/orders";
 import type {
   Need,
   OperationRow,
@@ -47,8 +48,7 @@ const reason = z.string().trim().min(1, "Nedenini yazın.").max(300);
 const LAST_GOOD = `(SELECT IFNULL(x.good_qty, 0) FROM mfg_wo_operation o
     LEFT JOIN mfg_operation_total x ON x.operation_id = o.id
     WHERE o.work_order_id = t.id AND o.deleted_at IS NULL ORDER BY o.seq DESC LIMIT 1)`;
-const RECEIVED = `(SELECT IFNULL(SUM(m.quantity), 0) FROM mfg_posting g
-    JOIN stock_movement m ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = g.id
+const RECEIVED = `(SELECT IFNULL(SUM(m.quantity), 0) FROM ${POSTED}
     WHERE g.work_order_id = t.id AND g.kind = 'output' AND g.reversed_at IS NULL)`;
 
 /** Whether an operation (`o`) stands still now: the last thing its clock was told. */
@@ -275,8 +275,7 @@ const workordersModule = (
   const lotStock = (lot: string): number =>
     (
       read.one<{ quantity: number }>(
-        `SELECT IFNULL(SUM(b.quantity), 0) AS quantity FROM stock_balance b
-          JOIN stock_warehouse w ON w.id = b.warehouse_id AND w.kind <> 'virtual' WHERE b.lot_key = ?`,
+        `SELECT ${heldOf("?")} AS quantity`,
         lot
       ) as { quantity: number }
     ).quantity;
@@ -284,7 +283,7 @@ const workordersModule = (
     const lines = read.all<{ posting: string }>(
       `SELECT m.source_id AS posting, p.name, u.symbol AS unit, m.quantity, l.lot_no AS lotNo, m.lot_id AS lot,
           m.unit_cost AS unitCost
-        FROM mfg_posting g JOIN stock_movement m ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = g.id
+        FROM ${POSTED}
         JOIN product_variant v ON v.id = m.variant_id JOIN product_product p ON p.id = v.product_id
         JOIN product_unit u ON u.id = p.base_unit_id LEFT JOIN stock_lot l ON l.id = m.lot_id
         WHERE g.work_order_id = ? AND m.reverses_id IS NULL ORDER BY m.id`,

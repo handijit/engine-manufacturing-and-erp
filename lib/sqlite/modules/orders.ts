@@ -25,7 +25,7 @@ import {
   rateOf,
 } from "../papers";
 import type { Papers } from "../papers";
-import { POSTING_SOURCE } from "../production/orders";
+import { POSTED } from "../production/orders";
 import type { OrderSteps } from "../production/steps";
 import type { Production } from "../production/orders";
 import { productRef } from "../recipes";
@@ -35,10 +35,9 @@ import type { MfgWorld } from "../world";
 const inShipment = z.object({ shipment: IN.id });
 
 /** What an order's work orders brought into the stock, by the order's line (`x`). */
-const MADE = `(SELECT IFNULL(SUM(m.quantity), 0) FROM mfg_work_order w
-    JOIN mfg_posting g ON g.work_order_id = w.id AND g.kind = 'output' AND g.reversed_at IS NULL
-    JOIN stock_movement m ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = g.id
-    WHERE w.order_line_id = x.id AND w.deleted_at IS NULL)`;
+const MADE = `(SELECT IFNULL(SUM(m.quantity), 0) FROM mfg_work_order w CROSS JOIN ${POSTED}
+    WHERE w.order_line_id = x.id AND w.deleted_at IS NULL
+      AND g.work_order_id = w.id AND g.kind = 'output' AND g.reversed_at IS NULL)`;
 /** Of the lines that are made for the order; null while it has none: it is met from the stock. */
 const MADE_RATE = `(SELECT CAST(10000.0 * SUM(MIN(x.quantity, ${MADE}))
     / NULLIF(SUM(x.quantity), 0) AS INTEGER) FROM ${PAPER_SQL.lines}
@@ -139,8 +138,7 @@ const ordersModule = (
   const workOf = (id: string): readonly OrderWork[] =>
     read.all<OrderWork>(
       `SELECT w.id, w.code, w.status, w.order_line_id AS line, w.planned_qty AS planned,
-          (SELECT IFNULL(SUM(m.quantity), 0) FROM mfg_posting g
-            JOIN stock_movement m ON m.source_type = '${POSTING_SOURCE}' AND m.source_id = g.id
+          (SELECT IFNULL(SUM(m.quantity), 0) FROM ${POSTED}
             WHERE g.work_order_id = w.id AND g.kind = 'output' AND g.reversed_at IS NULL) AS made,
           (SELECT o.name FROM mfg_wo_operation o WHERE o.work_order_id = w.id AND o.deleted_at IS NULL
             AND o.status <> 'done' ORDER BY o.seq LIMIT 1) AS operation

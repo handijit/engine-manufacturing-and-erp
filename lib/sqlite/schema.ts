@@ -138,7 +138,11 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       status: choice(OPERATION_STATUSES, "waiting"),
     },
     unique: [["work_order_id", "seq"]],
-    index: [["workcenter_id", "status", "queue_order"]],
+    index: [
+      ["workcenter_id", "status", "queue_order"],
+      // What was written on an order is read with the operations a withdrawal took away.
+      ["work_order_id"],
+    ],
   },
   // What one issue of materials, or one entry of finished goods, moved: the movements name it as
   // their source, an issue's line its material. The family tree of a lot is read through it.

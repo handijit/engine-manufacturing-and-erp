@@ -17,6 +17,7 @@ import { z } from "zod";
 import { said } from "../goods";
 import { IN, labelsOn, refuse, stepsOnly, wordsOf } from "../kit";
 import type { Labels } from "../labels";
+import { heldOf } from "../lots";
 import type { LotRules } from "../lots";
 import { why } from "../order-form";
 import type { PackageRow, Packages } from "../packages";
@@ -180,8 +181,7 @@ const traceModule = (
     return {
       lots: read.all<{ readonly id: string; readonly state: string }>(
         `SELECT l.id, l.lot_no AS lotNo, l.status AS state, p.id AS product, p.name, u.symbol AS unit,
-            (SELECT IFNULL(SUM(b.quantity), 0) FROM stock_balance b JOIN stock_warehouse w ON w.id = b.warehouse_id
-              AND w.kind <> 'virtual' WHERE b.lot_key = l.id) AS quantity
+            ${heldOf("l.id")} AS quantity
           FROM stock_lot l JOIN product_product p ON p.id = l.product_id
           JOIN product_unit u ON u.id = p.base_unit_id
           WHERE l.id IN (SELECT value FROM json_each(?)) ORDER BY l.id <> ?, p.name_sort, l.lot_key`,

@@ -7,6 +7,7 @@ import {
 import type { ReportDefinition } from "@handijitcom/report";
 
 import { WORK_ORDER_STATUS_OPTIONS } from "@handijitcom/engine-manufacturing-and-erp";
+import { POSTED } from "../production/orders";
 import {
   inKurus,
   PRODUCT_COLUMN,
@@ -42,9 +43,9 @@ const orderReports = ({
         FROM (SELECT x.id AS id, d.number, c.name AS customer, c.name_sort AS customer_sort, c.search AS account_search,
             ${PRODUCT_SQL}, COALESCE(d.agreed_delivery_date, d.delivery_date) AS due_on, x.quantity,
             IFNULL(g.delivered_quantity, 0) AS shipped,
-            (SELECT IFNULL(SUM(m.quantity), 0) FROM mfg_work_order w JOIN mfg_posting o ON o.work_order_id = w.id
-              AND o.kind = 'output' AND o.reversed_at IS NULL JOIN stock_movement m ON m.source_id = o.id
-              WHERE w.order_line_id = x.id AND w.deleted_at IS NULL) AS made,
+            (SELECT IFNULL(SUM(m.quantity), 0) FROM mfg_work_order w CROSS JOIN ${POSTED}
+              WHERE w.order_line_id = x.id AND w.deleted_at IS NULL
+                AND g.work_order_id = w.id AND g.kind = 'output' AND g.reversed_at IS NULL) AS made,
             IFNULL((SELECT o.name FROM mfg_work_order w JOIN mfg_wo_operation o ON o.work_order_id = w.id
               WHERE w.order_line_id = x.id AND w.status IN ('released', 'in_progress') AND w.deleted_at IS NULL
                 AND o.deleted_at IS NULL AND o.status <> 'done' ORDER BY w.code, o.seq LIMIT 1), '') AS operation

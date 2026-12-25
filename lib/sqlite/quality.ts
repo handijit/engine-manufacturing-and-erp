@@ -7,6 +7,7 @@ import type {
 } from "@handijitcom/engine-manufacturing-and-erp";
 
 import { refuse } from "./kit";
+import { heldOf } from "./lots";
 import type { LotRules } from "./lots";
 import { PAPER_SOURCE } from "./papers";
 import { POSTING_SOURCE } from "./production/orders";
@@ -233,11 +234,7 @@ const createQuality = (
   const amountOf = (row: InspectionRow, product: string): number => {
     const [sql, id] =
       row.lot_id !== null
-        ? [
-            `SELECT SUM(b.quantity) AS n FROM stock_balance b JOIN stock_warehouse w ON w.id = b.warehouse_id
-              AND w.kind <> 'virtual' WHERE b.lot_key = ?1 AND ?2 <> ''`,
-            row.lot_id,
-          ]
+        ? [`SELECT ${heldOf("?1")} AS n WHERE ?2 <> ''`, row.lot_id]
         : row.source_type === OPERATION_SOURCE
           ? [
               `SELECT t.planned_qty AS n FROM mfg_wo_operation o JOIN mfg_work_order t ON t.id = o.work_order_id
@@ -278,8 +275,7 @@ const createQuality = (
   const receiptLeft = (lot: string): string | undefined =>
     read.one<{ id: string }>(
       `SELECT m.source_id AS id FROM stock_movement m WHERE m.lot_id = ?1 AND ${STANDING_RECEIPT}
-          AND (SELECT SUM(b.quantity) FROM stock_balance b JOIN stock_warehouse w ON w.id = b.warehouse_id
-            AND w.kind <> 'virtual' WHERE b.lot_key = ?1) > 0
+          AND ${heldOf("?1")} > 0
         ORDER BY m.id DESC LIMIT 1`,
       lot
     )?.id;

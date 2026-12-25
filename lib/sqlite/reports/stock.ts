@@ -11,6 +11,8 @@ import {
   OUTSOURCE_STATUS_OPTIONS,
   PRODUCT_TYPE_OPTIONS,
 } from "@handijitcom/engine-manufacturing-and-erp";
+import { heldOf } from "../lots";
+import { POSTED } from "../production/orders";
 import {
   PRODUCT_COLUMN,
   PRODUCT_FILTER,
@@ -33,8 +35,7 @@ const DIFFERENCES = Object.freeze([
   { value: "count_surplus", label: "Sayım fazlası" },
   { value: "scrap", label: "İmha ve hurda" },
 ] as const);
-const LOT_HELD = `(SELECT IFNULL(SUM(b.quantity), 0) FROM stock_balance b JOIN stock_warehouse w
-  ON w.id = b.warehouse_id AND w.kind <> 'virtual' WHERE b.lot_key = l.id)`;
+const LOT_HELD = heldOf("l.id");
 
 /** Stok ve lot: what there is, what is short, where a lot went, what firms hold (R07-R10). */
 const stockReports = ({
@@ -173,7 +174,7 @@ const stockReports = ({
           JOIN party_account a ON a.id = d.account_id JOIN party_contact c ON c.id = a.contact_id
           WHERE s.lot_id = z.id AND s.reverses_id IS NULL
             AND NOT EXISTS (SELECT 1 FROM stock_movement y WHERE y.reverses_id = s.id)), '') AS customers
-      FROM mfg_posting g JOIN stock_movement m ON m.source_id = g.id AND m.kind = 'production_issue'
+      FROM ${POSTED} AND m.kind = 'production_issue'
       JOIN mfg_work_order t ON t.id = g.work_order_id JOIN product_product q ON q.id = t.product_id
       LEFT JOIN stock_lot z ON z.id = t.output_lot_id LEFT JOIN stock_lot l ON l.id = m.lot_id
       JOIN product_variant v ON v.id = m.variant_id JOIN product_product p ON p.id = v.product_id ${UNIT_JOIN}
