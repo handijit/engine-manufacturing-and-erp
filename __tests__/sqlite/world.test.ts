@@ -5,10 +5,15 @@ import type { Invariant, WorldStep } from "@handijitcom/engine-kit/testing";
 import type { MfgWorld } from "@handijitcom/engine-manufacturing-and-erp/sqlite";
 import { createTestWorld } from "@handijitcom/engine-manufacturing-and-erp/testing";
 import type { TestWorld } from "@handijitcom/engine-manufacturing-and-erp/testing";
+import type { ReportDefinition } from "@handijitcom/report";
 import { expect, it } from "vitest";
+
+import { datedReports, reportsOn } from "../support/past";
+import type { Readings } from "../support/past";
 
 const ONE = 10_000;
 const TODAY = "2026-12-22";
+const DAY = 24 * 60 * 60_000;
 
 type Given = { readonly id: string; readonly version: number };
 type World = TestWorld & {
@@ -21,6 +26,12 @@ type World = TestWorld & {
   readonly reasons: { readonly scrap: string; readonly downtime: string };
   /** Rows that may only be added to, as they were first seen. */
   readonly seen: Map<string, string>;
+  readonly today: () => string;
+  /** Keeps the reports of the day that ends, and goes on to the next one. */
+  readonly nextDay: () => void;
+  /** The reports of the days gone by, as they read when each ended. */
+  readonly past: Map<string, Readings>;
+  readonly reports: readonly ReportDefinition[];
 };
 
 const setup = (): World => {
@@ -106,8 +117,18 @@ const setup = (): World => {
   ) as [string, string];
   // The steps of the setting up are no part of the world's own Geri al.
   (engine as MfgWorld).undo.clear();
+  const past: World["past"] = new Map();
+  const reports = datedReports(world);
+  const today = (): string => new Date(now).toISOString().slice(0, 10);
   return {
     ...world,
+    today,
+    past,
+    reports,
+    nextDay: () => {
+      past.set(today(), reportsOn(world, reports, today()));
+      now += DAY;
+    },
     engine: engine as MfgWorld,
     top,
     screw,
@@ -152,7 +173,7 @@ const exec = (world: World, { draws, op }: WorldStep): unknown => {
     case "receive":
       return answer("stock.receipt.post", {
         contact: supplier,
-        date: TODAY,
+        date: world.today(),
         lines: [
           {
             product: top,
@@ -274,7 +295,7 @@ const exec = (world: World, { draws, op }: WorldStep): unknown => {
     case "ship":
       return answer("orders.shipment.post", {
         contact: world.customer,
-        date: TODAY,
+        date: world.today(),
         lines: [
           {
             product: table,
@@ -295,7 +316,7 @@ const exec = (world: World, { draws, op }: WorldStep): unknown => {
     case "service":
       return answer("equipment.maintenance.complete", {
         plan: one("SELECT id FROM asset_plan_rule ORDER BY id"),
-        doneOn: TODAY,
+        doneOn: world.today(),
         work: why,
       });
     case "fault":
@@ -308,9 +329,28 @@ const exec = (world: World, { draws, op }: WorldStep): unknown => {
         breakdown: one("SELECT id FROM mfg_breakdown ORDER BY id"),
         work: why,
       });
+    case "next-day":
+      return world.nextDay();
     default:
       return answer("core.undo");
   }
+};
+/** What is taken back is as if it never was, on the days gone by too. */
+const TAKES_BACK: ReadonlySet<string> = new Set([
+  "cancel-receipt",
+  "cancel-shipment",
+  "finish",
+  "reverse-event",
+  "reverse-posting",
+  "undo",
+  "withdraw",
+]);
+const step = (world: World, taken: WorldStep): unknown => {
+  const answer = exec(world, taken);
+  if (TAKES_BACK.has(taken.op))
+    for (const day of world.past.keys())
+      world.past.set(day, reportsOn(world, world.reports, day));
+  return answer;
 };
 
 /** No row a query finds: each is a broken promise. */
@@ -400,6 +440,15 @@ const INVARIANTS: Readonly<Record<string, (world: World) => string | null>> = {
     `SELECT e.id FROM mfg_equipment e JOIN asset_object o ON o.id = e.object_id WHERE (o.status = 'faulty') <>
       EXISTS (SELECT 1 FROM mfg_breakdown b WHERE b.equipment_id = e.id AND b.fixed_at IS NULL AND b.deleted_at IS NULL)`
   ),
+  "a past day's report knows nothing of the days after it": (world) => {
+    for (const [day, before] of world.past)
+      for (const [id, rows] of Object.entries(
+        reportsOn(world, world.reports, day)
+      ))
+        if (rows !== before[id])
+          return `${id} of ${day}: ${before[id] ?? ""} → ${rows}`;
+    return null;
+  },
   "the journal's chain holds": ({ engine }) =>
     engine.data.journal.verify().ok ? null : "journal",
 };
@@ -443,6 +492,7 @@ const OPS = [
   "service",
   "fault",
   "fix",
+  "next-day",
   "undo",
 ] as const;
 
@@ -460,7 +510,7 @@ it("keeps its promises in random worlds (S14)", { timeout: 120_000 }, () => {
         runWorld<World>({
           steps,
           setup,
-          exec,
+          exec: step,
           invariants,
           teardown: (world) => world.close(),
           ...(log === undefined ? {} : { log }),
