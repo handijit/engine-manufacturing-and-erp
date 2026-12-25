@@ -29,6 +29,7 @@ const cost = (side: string, part: string): string =>
 /** Sipariş ve maliyet: how far each order is, what each work order cost (R02, R05, R06). */
 const orderReports = ({
   openCosts,
+  today,
 }: ReportAnswers): readonly ReportDefinition[] => [
   defineReport({
     id: "orders.progress",
@@ -37,7 +38,7 @@ const orderReports = ({
     description:
       "Açık siparişlerin her satırı: üretilen, sevk edilen, kalan, bulunduğu operasyon ve gecikme.",
     keywords: "termin gecikme müşteri sevk",
-    source: ({ as_of: day }) => ({
+    source: () => ({
       sql: `SELECT *, MAX(0, quantity - shipped) AS open_qty,
           CASE WHEN due_on < ? THEN CAST(julianday(?) - julianday(due_on) AS INTEGER) ELSE 0 END AS late_days
         FROM (SELECT x.id AS id, d.number, c.name AS customer, c.name_sort AS customer_sort, c.search AS account_search,
@@ -57,7 +58,7 @@ const orderReports = ({
             AND ${EVENT_OF("'cancelled'")} IS NULL
             AND IFNULL(${EVENT_OF("'closed', 'reopened'")}, '') <> 'closed')
         WHERE quantity > shipped`,
-      params: [day as string, day as string],
+      params: [today(), today()],
     }),
     rowKey: "id",
     columns: [
@@ -75,7 +76,7 @@ const orderReports = ({
       reportColumn.day("due_on", "Termin"),
       reportColumn.integer("late_days", "Gecikme (gün)", "max"),
     ],
-    filters: [reportFilter.asOf(), reportFilter.account(), PRODUCT_FILTER],
+    filters: [reportFilter.account(), PRODUCT_FILTER],
     groupings: [
       { key: "customer", label: "Müşteriye göre", columns: ["customer"] },
       { key: "product", label: "Ürüne göre", columns: ["product"] },

@@ -40,6 +40,7 @@ const LOT_HELD = heldOf("l.id");
 /** Stok ve lot: what there is, what is short, where a lot went, what firms hold (R07-R10). */
 const stockReports = ({
   needs,
+  today,
 }: ReportAnswers): readonly ReportDefinition[] => [
   defineReport({
     id: "stock.state",
@@ -237,7 +238,7 @@ const stockReports = ({
     description:
       "Firmalara gönderilen işler: dönen, kalan, beklenen gün ve gecikme.",
     keywords: "fason dönüş geciken firma",
-    source: ({ as_of: day }) => ({
+    source: () => ({
       sql: `SELECT *, CASE WHEN status IN ('sent', 'partly_returned') THEN MAX(0, sent - good - scrap) ELSE 0 END AS remaining,
           CASE WHEN status IN ('sent', 'partly_returned') AND expected_on < ?
             THEN CAST(julianday(?) - julianday(expected_on) AS INTEGER) ELSE 0 END AS late_days
@@ -252,7 +253,7 @@ const stockReports = ({
           JOIN mfg_work_order t ON t.id = o.work_order_id JOIN product_product p ON p.id = t.product_id ${UNIT_JOIN}
           JOIN party_account a ON a.id = j.vendor_id JOIN party_contact c ON c.id = a.contact_id
           WHERE j.deleted_at IS NULL)`,
-      params: [day as string, day as string],
+      params: [today(), today()],
     }),
     rowKey: "id",
     columns: [
@@ -271,7 +272,6 @@ const stockReports = ({
       reportColumn.text("status_name", "Durum"),
     ],
     filters: [
-      reportFilter.asOf(),
       reportFilter.choice("status", "Durum", {
         column: "status",
         options: OUTSOURCE_STATUS_OPTIONS,

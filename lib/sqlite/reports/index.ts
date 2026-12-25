@@ -28,7 +28,12 @@ const PLAN_STATUS: Readonly<Record<string, string>> = Object.freeze({
 
 /** The engine's reports (Raporlar): the screen, printout and Excel of each come from it. */
 const createReports = (
-  { ops, read, store }: Pick<MfgWorld, "ops" | "read" | "store">,
+  {
+    clock,
+    ops,
+    read,
+    store,
+  }: Pick<MfgWorld, "clock" | "ops" | "read" | "store">,
   {
     equipment,
     orderCost,
@@ -39,6 +44,7 @@ const createReports = (
 ): readonly ReportDefinition[] => {
   const orders = store<OrderRow>("work_order");
   const answers = {
+    today: clock.today,
     needs: () =>
       (
         ops["purchasing.needs"] as (input: object) => {

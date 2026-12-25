@@ -3,6 +3,8 @@ import type { ReportColumn, ReportFilter } from "@handijitcom/report";
 
 /** What the engine works out itself, read again each time a report is opened. */
 type ReportAnswers = {
+  /** The company's day: a report of what is there now counts to it. */
+  readonly today: () => string;
   /** The rows of Satın alma › İhtiyaçlar. */
   readonly needs: () => unknown;
   /** What each order in the works cost so far, by its id. */

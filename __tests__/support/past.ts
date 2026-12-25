@@ -3,9 +3,6 @@ import type { ReportDefinition } from "@handijitcom/report";
 
 /** Reports that ask for a day and still show what is there now, each with why. */
 const SHOWS_NOW: Readonly<Record<string, string>> = {
-  "orders.progress": "the owner is asked whether the day stays",
-  "quality.actions": "the owner is asked whether the day stays",
-  "outsourcing.jobs": "the owner is asked whether the day stays",
   "quality.nonconformities": "the period picks by the opening, not a day",
   "trace.recalls": "the period picks by the opening, not a day",
   "equipment.breakdowns": "the period picks by the report, not a day",

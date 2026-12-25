@@ -39,6 +39,7 @@ const BY_EQUIPMENT = {
 /** Kalite ve bakım: what was controlled, what was wrong, what is served and broke (R12-R15). */
 const qualityReports = ({
   servicePlans,
+  today,
 }: ReportAnswers): readonly ReportDefinition[] => [
   defineReport({
     id: "quality.controls",
@@ -136,14 +137,14 @@ const qualityReports = ({
     title: "Düzeltici faaliyetler",
     description: "Sorumlusu, son günü, etkinlik kontrolü ve gecikmesiyle.",
     keywords: "döf sorumlu etkinlik geciken",
-    source: ({ as_of: day }) => ({
+    source: () => ({
       sql: `SELECT f.id AS id, f.code, f.subject, IFNULL(n.code, '') AS nonconformity, ${staffName("f.owner_id")} AS owner,
           f.due_on, f.done_on, f.checked_on, f.status, ${labelSql("f.status", ACTION_STATUS_OPTIONS)} AS status_name,
           CASE WHEN f.status = 'open' AND f.due_on < ? THEN CAST(julianday(?) - julianday(f.due_on) AS INTEGER) ELSE 0 END
             AS late_days
         FROM mfg_corrective_action f LEFT JOIN mfg_nonconformity n ON n.id = f.nonconformity_id
         WHERE f.deleted_at IS NULL`,
-      params: [day as string, day as string],
+      params: [today(), today()],
     }),
     rowKey: "id",
     columns: [
@@ -158,7 +159,6 @@ const qualityReports = ({
       reportColumn.integer("late_days", "Gecikme (gün)", "max"),
     ],
     filters: [
-      reportFilter.asOf(),
       reportFilter.choice("status", "Durum", {
         column: "status",
         options: ACTION_STATUS_OPTIONS,

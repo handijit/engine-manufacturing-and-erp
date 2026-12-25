@@ -1,4 +1,5 @@
 // A report opened on a past day says what was so that day, whatever was written since.
+import type { ReportDefinition } from "@handijitcom/report";
 import { expect, it } from "vitest";
 
 import { datedReports, reportsOn, SHOWS_NOW, SINCE } from "../support/past";
@@ -52,6 +53,17 @@ it("a past day keeps what an order cost, what was made and by whom, and what was
   make("T-2", 7);
   expect(reportsOn(shop, reports, FIRST)).toEqual(before);
   expect(reportsOn(shop, reports, LATER)).not.toEqual(before);
+});
+
+it("the reports of what is there now ask for no day", () => {
+  const { shop } = tableShop();
+  for (const id of ["orders.progress", "quality.actions", "outsourcing.jobs"]) {
+    const { filters = [] } = shop.call<{ definition: ReportDefinition }>(
+      "dashboard.report.get",
+      { id }
+    ).definition;
+    expect(filters.map(({ type }) => type)).not.toContain("date");
+  }
 });
 
 it("names only reports there are among those that show today", () => {
