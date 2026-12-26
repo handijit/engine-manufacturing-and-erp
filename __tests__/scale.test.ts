@@ -372,12 +372,34 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
             request: { filters, limit: 50, grouping: null },
           }).total
         ).toBeGreaterThan(least);
-      time(`report ${definition.title}`, 1_000, () =>
-        shop.call("dashboard.report.page", {
-          id,
-          request: { filters, limit: 50, grouping: null },
-        })
+      const ask = (words: string, more: object, limit = 5_000): void =>
+        time(`report ${definition.title}${words}`, limit, () =>
+          shop.call("dashboard.report.page", {
+            id,
+            request: {
+              filters: { ...filters, ...more },
+              limit: 50,
+              grouping: null,
+            },
+          })
+        );
+      ask("", {}, 1_000);
+      // Through each of its filters by itself, over a year: a page is read by the index of
+      // its order, so the few rows a filter keeps may cost all of them.
+      const known = definition.filters ?? [];
+      const wide = Object.fromEntries(
+        known
+          .filter(({ type }) => type === "dateRange")
+          .map(({ key }) => [key, { from: "2025-12-25", to: LATER }])
       );
+      if (Object.keys(wide).length > 0) ask(", a year", wide);
+      for (const filter of known)
+        if (filter.type === "search" || filter.type === "text")
+          // Of nobody's: every row is looked at before it is known.
+          ask(`, one ${filter.label}`, { ...wide, [filter.key]: "Kimsenin" });
+        else if (filter.type === "choice")
+          for (const { label, value } of filter.options ?? [])
+            ask(`, ${label}`, { ...wide, [filter.key]: value });
     }
     process.stdout.write(`${JSON.stringify({ rows, ...taken }, null, 2)}\n`);
     expect(over).toEqual([]);

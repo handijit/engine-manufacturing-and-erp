@@ -179,6 +179,7 @@ const useCells = (
               render: (row, index) => (
                 <RecordLink
                   onOpen={() => {
+                    // eslint-disable-next-line handijit/no-dropped-press -- a link to the record's page: pressed again it opens the same page
                     void onOpen(row);
                   }}
                 >
