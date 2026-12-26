@@ -306,7 +306,7 @@ const LotPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 act(
                   "print",
                   "İzlenebilirlik raporunu yazdır",
-                  () => void print({ output: OUTPUT.genealogy, record: id }),
+                  () => print({ output: OUTPUT.genealogy, record: id }),
                   { isWrite: false }
                 ),
               ]

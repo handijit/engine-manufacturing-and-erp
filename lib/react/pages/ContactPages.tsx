@@ -165,7 +165,7 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
             "remove",
             "Sil",
             () =>
-              void steps.go({
+              steps.go({
                 channel: "party.contact:remove",
                 input: { id, version: row.version },
                 done: `${name} silindi.`,

@@ -247,7 +247,7 @@ const RowsTable = ({
                   {rowActions?.(line)}
                   <RowButton
                     aria-label={`Çıkar: ${String(Number(line.id) + 1)}. satır`}
-                    onClick={() => void remove(line)}
+                    onClick={() => remove(line)}
                   >
                     Çıkar
                   </RowButton>

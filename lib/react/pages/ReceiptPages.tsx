@@ -290,7 +290,7 @@ const ReceiptPage: FC<{ readonly id: string }> = ({ id }) => {
           act(
             "print",
             "Mal kabul fişini yazdır",
-            () => void print({ output: OUTPUT.receiptSlip, record: id }),
+            () => print({ output: OUTPUT.receiptSlip, record: id }),
             { isWrite: false }
           ),
           ...(isLive
@@ -417,7 +417,7 @@ const SupplierReturnPage: FC<{ readonly id: string }> = ({ id }) => {
           act(
             "print",
             "Sevk fişini yazdır",
-            () => void print({ output: OUTPUT.deliveryNote, record: id }),
+            () => print({ output: OUTPUT.deliveryNote, record: id }),
             { isWrite: false }
           ),
           ...(isLive

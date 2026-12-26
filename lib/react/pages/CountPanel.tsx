@@ -228,7 +228,7 @@ const CountPanel = (): ReactElement => {
               <WriteButton
                 type="button"
                 disabled={!isDirty}
-                onClick={() => void save()}
+                onClick={() => save()}
               >
                 Sayımı kaydet
               </WriteButton>

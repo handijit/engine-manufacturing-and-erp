@@ -206,7 +206,7 @@ const OperationButtons = ({
         <RowButton
           aria-label={`${status === "done" ? "Yeniden başlat" : "Başlat"}: ${name}`}
           onClick={() =>
-            void steps.go({
+            steps.go({
               channel: "shopfloor.event",
               input: { operation: id, event: "start" },
               done: `${name} başladı.`,

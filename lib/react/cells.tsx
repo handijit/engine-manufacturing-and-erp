@@ -102,7 +102,7 @@ const useCells = (
     onOpen,
   }: {
     readonly onChanged: () => void;
-    readonly onOpen?: ((row: Row) => void) | undefined;
+    readonly onOpen?: ((row: Row) => void | Promise<void>) | undefined;
   }
 ): ((column: Column) => Column) => {
   const { fields, title } = useDefinition(record);
@@ -177,7 +177,11 @@ const useCells = (
           ? {}
           : {
               render: (row, index) => (
-                <RecordLink onOpen={() => onOpen(row)}>
+                <RecordLink
+                  onOpen={() => {
+                    void onOpen(row);
+                  }}
+                >
                   {render?.(row, index)}
                 </RecordLink>
               ),

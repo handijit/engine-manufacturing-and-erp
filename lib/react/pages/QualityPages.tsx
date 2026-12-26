@@ -301,7 +301,7 @@ const PlanList = ({
       }}
       onOpen={({ id }, reload) =>
         // The list has no points; the form needs the whole plan.
-        void call<Row>("quality.plan:get", id).then((row) => open(row, reload))
+        call<Row>("quality.plan:get", id).then((row) => open(row, reload))
       }
     >
       {() => steps.dialog}
@@ -558,7 +558,7 @@ const InspectionPage: FC<{ readonly id: string }> = ({ id }) => {
               nextStep: {
                 label: "Kontrolü tamamla",
                 isWrite: true,
-                onClick: () => void complete(),
+                onClick: () => complete(),
               },
             }
           : {})}
@@ -569,8 +569,7 @@ const InspectionPage: FC<{ readonly id: string }> = ({ id }) => {
                 act(
                   "print",
                   "Kontrol raporunu yazdır",
-                  () =>
-                    void print({ output: OUTPUT.inspectionReport, record: id }),
+                  () => print({ output: OUTPUT.inspectionReport, record: id }),
                   { isWrite: false }
                 ),
               ]
@@ -752,8 +751,7 @@ const NonconformityPage: FC<{
           act(
             "print",
             "Uygunsuzluk raporunu yazdır",
-            () =>
-              void print({ output: OUTPUT.nonconformityReport, record: id }),
+            () => print({ output: OUTPUT.nonconformityReport, record: id }),
             { isWrite: false }
           ),
           ...(status === "open"
@@ -772,7 +770,7 @@ const NonconformityPage: FC<{
                         "remove",
                         "Sil",
                         () =>
-                          void steps.go({
+                          steps.go({
                             channel: "quality.nonconformity:remove",
                             input: { id, version: row.version },
                             done: `${code} silindi.`,
@@ -1004,7 +1002,7 @@ const ActionPage: FC<{ readonly id: string }> = ({ id }) => {
           act(
             "print",
             "Düzeltici faaliyet formunu yazdır",
-            () => void print({ output: OUTPUT.actionForm, record: id }),
+            () => print({ output: OUTPUT.actionForm, record: id }),
             { isWrite: false }
           ),
           ...(status === "open"
@@ -1020,7 +1018,7 @@ const ActionPage: FC<{ readonly id: string }> = ({ id }) => {
                   "remove",
                   "Sil",
                   () =>
-                    void steps.go({
+                    steps.go({
                       channel: "quality.action:remove",
                       input: { id, version: row.version },
                       done: `${code} silindi.`,

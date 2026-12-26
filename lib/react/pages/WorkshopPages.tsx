@@ -352,8 +352,7 @@ const WorkshopPage: FC<{
       {
         id: "cards",
         label: "Atölye kartlarını yazdır",
-        onSelect: () =>
-          void print({ output: OUTPUT.commandCards, record: "all" }),
+        onSelect: () => print({ output: OUTPUT.commandCards, record: "all" }),
       },
     ],
   };
@@ -514,7 +513,7 @@ const OutsourcePage: FC<{ readonly id: string }> = ({ id }) => {
           act(
             "print",
             "Fason sevk fişini yazdır",
-            () => void print({ output: OUTPUT.outsourceSlip, record: id }),
+            () => print({ output: OUTPUT.outsourceSlip, record: id }),
             { isWrite: false }
           ),
           ...(isLive
@@ -535,7 +534,7 @@ const OutsourcePage: FC<{ readonly id: string }> = ({ id }) => {
                   "cancel",
                   "İptal et",
                   () =>
-                    void steps.go({
+                    steps.go({
                       channel: "outsourcing.cancel",
                       input: { job: id },
                       done: `${code} iptal edildi.`,

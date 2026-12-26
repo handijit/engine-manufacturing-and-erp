@@ -427,7 +427,8 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
     ({ isMade, missing }) => isMade && missing > 0
   );
 
-  const traveler = (): void => void printTraveler(id, row["product"] as string);
+  const traveler = (): Promise<void> =>
+    printTraveler(id, row["product"] as string);
   const start = (): void => {
     const isShort = materials.some(({ missing }) => missing > 0);
     let isToPrint = false;
@@ -457,7 +458,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
       },
       then: () => {
         load.reload();
-        if (isToPrint) traveler();
+        if (isToPrint) void traveler();
       },
     });
   };
@@ -473,8 +474,8 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         }}
       />
     );
-  const receive = (): void =>
-    void call<Row>("catalog.product:get", row["product"]).then((product) =>
+  const receive = (): Promise<void> =>
+    call<Row>("catalog.product:get", row["product"]).then((product) =>
       steps.form({
         channel: "workorders.receiveOutput",
         title: "Mamul gir",
@@ -545,8 +546,8 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         },
       })
     );
-  const close = (): void =>
-    void steps.go({
+  const close = (): Promise<void> =>
+    steps.go({
       channel: "workorders.close",
       input: order,
       done: `${code} kapatıldı.`,
@@ -596,7 +597,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 act(
                   "pick-list",
                   "Çekme listesini yazdır",
-                  () => void print({ output: OUTPUT.pickList, record: id }),
+                  () => print({ output: OUTPUT.pickList, record: id }),
                   { isWrite: false }
                 ),
               ]),
@@ -614,16 +615,13 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
               ]),
           ...(isToMake
             ? [
-                act(
-                  "missing",
-                  "Eksik yarı mamule emir aç",
-                  () =>
-                    void steps.go({
-                      channel: "workorders.createMissing",
-                      input: order,
-                      done: "Eksik yarı mamul emirleri açıldı.",
-                      canUndo: true,
-                    })
+                act("missing", "Eksik yarı mamule emir aç", () =>
+                  steps.go({
+                    channel: "workorders.createMissing",
+                    input: order,
+                    done: "Eksik yarı mamul emirleri açıldı.",
+                    canUndo: true,
+                  })
                 ),
               ]
             : []),
@@ -636,15 +634,12 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             : []),
           ...(status === "released"
             ? [
-                act(
-                  "withdraw",
-                  "Taslağa al",
-                  () =>
-                    void steps.go({
-                      channel: "workorders.withdraw",
-                      input: order,
-                      done: `${code} taslağa alındı.`,
-                    })
+                act("withdraw", "Taslağa al", () =>
+                  steps.go({
+                    channel: "workorders.withdraw",
+                    input: order,
+                    done: `${code} taslağa alındı.`,
+                  })
                 ),
               ]
             : []),
@@ -667,7 +662,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   "remove",
                   "Sil",
                   () =>
-                    void steps.go({
+                    steps.go({
                       channel: "workorders.order:remove",
                       input: { id, version: row.version },
                       done: `${code} silindi.`,

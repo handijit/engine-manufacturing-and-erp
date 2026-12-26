@@ -235,7 +235,7 @@ const StockPage: FC<{
             label: "Yeni koli",
             isWrite: true,
             onClick: () =>
-              void steps.go({
+              steps.go({
                 channel: "trace.package:save",
                 input: { kind: "box" },
                 done: "Koli açıldı.",

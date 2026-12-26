@@ -11,6 +11,8 @@ import type { OrderDetail, Row } from "./support/shop";
 import { multiply } from "./support/volume";
 
 const ORDERS = Number(process.env["SCALE"] ?? 0);
+/** Measures some of the answers only, by a part of their names (`SCALE_ONLY=report`). */
+const ONLY = process.env["SCALE_ONLY"] ?? "";
 const TODAY = "2026-12-22";
 /** The day a part of it is taken back and written again. */
 const LATER = "2026-12-24";
@@ -278,6 +280,10 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
       limit: number,
       ask: (turn: number) => unknown
     ): void => {
+      if (!name.includes(ONLY)) {
+        ask(0);
+        return;
+      }
       const times = Array.from({ length: 10 }, (_, turn) => {
         const start = process.threadCpuUsage();
         ask(turn);

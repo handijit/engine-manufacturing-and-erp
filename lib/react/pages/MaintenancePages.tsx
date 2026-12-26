@@ -608,14 +608,14 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           act(
             "print",
             "Makine kartını yazdır",
-            () => void print({ output: OUTPUT.equipmentCard, record: id }),
+            () => print({ output: OUTPUT.equipmentCard, record: id }),
             { isWrite: false }
           ),
           act(
             "remove",
             "Sil",
             () =>
-              void steps.go({
+              steps.go({
                 channel: "equipment.equipment:remove",
                 input: { id, version: row.version },
                 done: `${name} silindi.`,

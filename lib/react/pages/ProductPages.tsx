@@ -122,7 +122,7 @@ const ProductsPage: FC<{
             label: "Standart maliyetleri yenile",
             isWrite: true,
             onSelect: () =>
-              void run("costing.standard.recompute", undefined, {
+              run("costing.standard.recompute", undefined, {
                 done: "Standart maliyetler yenilendi.",
               }).then(() => setRound((before) => before + 1)),
           },
@@ -457,7 +457,7 @@ const RecipeTab = ({
               <span className="mfg-row__actions">
                 <RowButton
                   onClick={() =>
-                    void steps.go({
+                    steps.go({
                       channel: "bom.bom.activate",
                       input: { id: row.id, version: row.version },
                       done: "Reçete yürürlüğe alındı.",
@@ -469,7 +469,7 @@ const RecipeTab = ({
                 </RowButton>
                 <RowButton
                   onClick={() =>
-                    void call<Row>("bom.bom:get", row.id).then((whole) =>
+                    call<Row>("bom.bom:get", row.id).then((whole) =>
                       steps.record({
                         ...RECIPE_FORM,
                         title: "Reçeteyi düzenle",
@@ -483,7 +483,7 @@ const RecipeTab = ({
                 </RowButton>
                 <RowButton
                   onClick={() =>
-                    void steps.go({
+                    steps.go({
                       channel: "bom.bom:remove",
                       input: { id: row.id, version: row.version },
                       done: "Reçete sürümü silindi.",
@@ -768,8 +768,8 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
       },
     });
   /** A revision that was used never changes: the next one starts from it. */
-  const reviseRecipe = (from: string): void =>
-    void steps.go({
+  const reviseRecipe = (from: string): Promise<void> =>
+    steps.go({
       channel: "bom.bom.newRevision",
       input: { id: from },
       done: "Yeni sürüm taslağı açıldı.",
@@ -823,7 +823,7 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                     label: "Reçeteyi yürürlüğe al",
                     isWrite: true,
                     onClick: () =>
-                      void steps.go({
+                      steps.go({
                         channel: "bom.bom.activate",
                         input: { id: draft.id, version: draft.version },
                         done: "Reçete yürürlüğe alındı.",
@@ -867,7 +867,7 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             "remove",
             "Sil",
             () =>
-              void steps.go({
+              steps.go({
                 channel: "catalog.product:remove",
                 input: { id, version: row.version },
                 done: `${name} silindi.`,

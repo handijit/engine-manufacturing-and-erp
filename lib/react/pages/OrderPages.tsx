@@ -231,8 +231,8 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const order = { order: id };
   const ship = (): void =>
     navigation.navigate({ view: "new-shipment", order: id });
-  const make = (isToStart: boolean): void =>
-    void steps.go({
+  const make = (isToStart: boolean): Promise<void> =>
+    steps.go({
       channel: "orders.order.createWorkOrders",
       input: { ...order, isToStart },
       done: isToStart
@@ -307,21 +307,18 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             : []),
           ...(isDraft
             ? [
-                act(
-                  "confirm",
-                  "Onayla",
-                  () =>
-                    void steps.go({
-                      channel: "orders.order.confirm",
-                      input: order,
-                      done: "Sipariş onaylandı.",
-                    })
+                act("confirm", "Onayla", () =>
+                  steps.go({
+                    channel: "orders.order.confirm",
+                    input: order,
+                    done: "Sipariş onaylandı.",
+                  })
                 ),
                 act(
                   "remove",
                   "Sil",
                   () =>
-                    void steps.go({
+                    steps.go({
                       channel: "orders.order:remove",
                       input: { id, version: row.version },
                       done: "Sipariş taslağı silindi.",
@@ -379,15 +376,12 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             : []),
           ...(status === "closed"
             ? [
-                act(
-                  "reopen",
-                  "Yeniden aç",
-                  () =>
-                    void steps.go({
-                      channel: "orders.order.reopen",
-                      input: order,
-                      done: "Sipariş yeniden açıldı.",
-                    })
+                act("reopen", "Yeniden aç", () =>
+                  steps.go({
+                    channel: "orders.order.reopen",
+                    input: order,
+                    done: "Sipariş yeniden açıldı.",
+                  })
                 ),
               ]
             : []),
@@ -629,7 +623,7 @@ const ShipmentPage: FC<{ readonly id: string }> = ({ id }) => {
           act(
             "print",
             "Sevk fişini yazdır",
-            () => void print({ output: OUTPUT.deliveryNote, record: id }),
+            () => print({ output: OUTPUT.deliveryNote, record: id }),
             { isWrite: false }
           ),
           ...(isLive

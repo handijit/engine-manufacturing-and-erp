@@ -170,7 +170,7 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
                 label: "Kapat",
                 isWrite: true,
                 onClick: () =>
-                  void steps.go({
+                  steps.go({
                     channel: "trace.package.close",
                     input: { package: id },
                     done: `${code} kapatıldı.`,
@@ -209,7 +209,7 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
                   "remove",
                   "Sil",
                   () =>
-                    void steps.go({
+                    steps.go({
                       channel: "trace.package:remove",
                       input: { id, version: row.version },
                       done: `${code} silindi.`,
@@ -222,16 +222,13 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
             : []),
           ...(status === "closed"
             ? [
-                act(
-                  "reopen",
-                  "Yeniden aç",
-                  () =>
-                    void steps.go({
-                      channel: "trace.package.reopen",
-                      input: { package: id },
-                      done: `${code} yeniden açıldı.`,
-                      canUndo: true,
-                    })
+                act("reopen", "Yeniden aç", () =>
+                  steps.go({
+                    channel: "trace.package.reopen",
+                    input: { package: id },
+                    done: `${code} yeniden açıldı.`,
+                    canUndo: true,
+                  })
                 ),
               ]
             : []),
@@ -324,7 +321,7 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
                               </RowButton>
                               <RowButton
                                 onClick={() =>
-                                  void steps.go({
+                                  steps.go({
                                     channel: "trace.package.removeLine",
                                     input: { line: line.id },
                                     done: "Koliden çıkarıldı.",
@@ -437,7 +434,7 @@ const RecallPage: FC<{ readonly id: string }> = ({ id }) => {
                   label: "Lotları bloke et",
                   isWrite: true,
                   onClick: () =>
-                    void steps.go({
+                    steps.go({
                       channel: "trace.recall.blockAll",
                       input: { recall: id },
                       done: `${String(loose)} lot bloke edildi.`,

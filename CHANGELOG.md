@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-26
+
+### Fixed
+
+- A button that writes or prints by the press alone says it is at work until the answer and takes no second press: the
+  next step and the actions of a record's page, the row buttons of operations, recipes, boxes, staff and lines, "Sayımı
+  kaydet", "Yeni koli" and the ⋯ actions of the lists (`@handijitcom/app-kit` 8.25).
+
 ## [1.0.1] - 2026-12-26
 
 ### Added

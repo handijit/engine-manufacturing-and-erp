@@ -61,7 +61,7 @@ const actions = <Line,>(
 const act = (
   id: string,
   label: string,
-  onSelect: () => void,
+  onSelect: () => void | Promise<void>,
   more: { readonly isDanger?: boolean; readonly isWrite?: boolean } = {}
 ): RecordAction => ({ id, label, isWrite: true, onSelect, ...more });
 
@@ -71,7 +71,7 @@ type LineTableProps<Line extends object> = {
   readonly columns: readonly DataTableColumn<Line>[];
   readonly keyOf: (line: Line) => string;
   readonly empty: string;
-  readonly onOpen?: ((line: Line) => void) | undefined;
+  readonly onOpen?: ((line: Line) => void | Promise<void>) | undefined;
   /** The new lines typed in the table itself. */
   readonly draftRows?: DataTableDrafts<Line>;
 };
@@ -224,7 +224,7 @@ const RowButton = ({
   onClick,
   ...button
 }: Omit<ComponentProps<typeof WriteButton>, "onClick" | "size" | "type"> & {
-  readonly onClick: () => void;
+  readonly onClick: () => void | Promise<void>;
 }): ReactElement => (
   <WriteButton
     type="button"
@@ -233,7 +233,7 @@ const RowButton = ({
     {...button}
     onClick={(event) => {
       event.stopPropagation();
-      onClick();
+      return onClick();
     }}
   >
     {children}

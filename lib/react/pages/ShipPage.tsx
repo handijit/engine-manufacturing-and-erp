@@ -326,8 +326,11 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
             keyOf={({ id }) => id}
             empty="Kapalı koli yok."
             onOpen={({ id }) =>
-              void addBox(id).catch((error: unknown) =>
-                toast.error((error as Error).message)
+              addBox(id).then(
+                () => undefined,
+                (error: unknown) => {
+                  toast.error((error as Error).message);
+                }
               )
             }
             columns={[
@@ -341,11 +344,9 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
                 <RowButton
                   aria-label={`Koliyi ekle: ${code as string}`}
                   isWrite={false}
-                  onClick={() =>
-                    void addBox(id).catch((error: unknown) =>
-                      toast.error((error as Error).message)
-                    )
-                  }
+                  onClick={async () => {
+                    await addBox(id);
+                  }}
                 >
                   Ekle
                 </RowButton>

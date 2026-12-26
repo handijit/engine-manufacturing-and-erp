@@ -211,7 +211,7 @@ type TableProps = {
   readonly label: string;
   readonly rows: readonly Row[];
   readonly columns: readonly ColumnSpec[];
-  readonly onOpen?: ((row: Row) => void) | undefined;
+  readonly onOpen?: ((row: Row) => void | Promise<void>) | undefined;
   readonly sort?: Sort | undefined;
   readonly onSort?: (sort: Sort) => void;
   readonly emptyMessage?: string;
@@ -385,7 +385,7 @@ type RecordListProps = {
   readonly add?: Action | undefined;
   /** The empty list does not offer `add` (it is not what makes a row of this list). */
   readonly isAddElsewhere?: boolean;
-  readonly onOpen?: (row: Row, reload: () => void) => void;
+  readonly onOpen?: (row: Row, reload: () => void) => void | Promise<void>;
   /** The filters of the definition this list does not offer. */
   readonly without?: readonly string[];
   /** The last column: what is done with one row. */

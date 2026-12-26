@@ -366,8 +366,8 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const order = { order: id };
   const receive = (): void =>
     navigation.navigate({ view: "new-receipt", order: id });
-  const confirm = (): void =>
-    void steps.go({
+  const confirm = (): Promise<void> =>
+    steps.go({
       channel: "purchasing.order.confirm",
       input: order,
       done: "Sipariş verildi olarak yazıldı.",
@@ -414,7 +414,7 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           act(
             "print",
             "Sipariş formunu yazdır",
-            () => void print({ output: OUTPUT.purchaseOrder, record: id }),
+            () => print({ output: OUTPUT.purchaseOrder, record: id }),
             { isWrite: false }
           ),
           ...(isDraft
@@ -423,7 +423,7 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   "remove",
                   "Sil",
                   () =>
-                    void steps.go({
+                    steps.go({
                       channel: "purchasing.order:remove",
                       input: { id, version: row.version },
                       done: "Sipariş taslağı silindi.",
@@ -481,15 +481,12 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             : []),
           ...(status === "closed"
             ? [
-                act(
-                  "reopen",
-                  "Yeniden aç",
-                  () =>
-                    void steps.go({
-                      channel: "purchasing.order.reopen",
-                      input: order,
-                      done: "Sipariş yeniden açıldı.",
-                    })
+                act("reopen", "Yeniden aç", () =>
+                  steps.go({
+                    channel: "purchasing.order.reopen",
+                    input: order,
+                    done: "Sipariş yeniden açıldı.",
+                  })
                 ),
               ]
             : []),

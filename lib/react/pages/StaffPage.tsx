@@ -47,7 +47,7 @@ const StaffPage: FC<{ readonly tab?: string }> = ({ tab }) => {
             id: "cards",
             label: "Barkod kartı bas",
             onSelect: () =>
-              void print({ output: OUTPUT.commandCards, record: "all" }),
+              print({ output: OUTPUT.commandCards, record: "all" }),
           },
         ],
       }}
@@ -100,7 +100,7 @@ const StaffPage: FC<{ readonly tab?: string }> = ({ tab }) => {
         <RowButton
           aria-label={`Personeli sil: ${name as string}`}
           onClick={() =>
-            void steps.go({
+            steps.go({
               channel: "staff.employee:remove",
               input: { id, version },
               done: "Personel silindi.",
