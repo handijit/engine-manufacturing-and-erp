@@ -19,6 +19,7 @@ const PARTS: NonNullable<SampleKeepOptions["parts"]> = [
   ["mfg_wo_material", "work_order_id"],
   ["mfg_wo_operation", "work_order_id"],
   ["mfg_posting", "work_order_id"],
+  ["mfg_reopening", "work_order_id"],
   ["mfg_operation_log", "operation_id"],
   ["mfg_operation_total", "operation_id"],
   ["mfg_lot_decision", "lot_id"],

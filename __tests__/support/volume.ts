@@ -7,8 +7,8 @@ import type { SQLInputValue } from "node:sqlite";
 
 type Line = Record<string, SQLInputValue>;
 
-/** Kept by triggers, or by the program for itself. */
-const NOT_COPIED = /journal|^data_|_fts|_search_row$|^sqlite_/;
+/** Kept by triggers, or by the program for itself; a day's stock is one row whatever moved it. */
+const NOT_COPIED = /journal|^data_|_fts|_search_row$|^sqlite_|^stock_daily$/;
 /** Days the jobs are spread over. */
 const DAYS = 1_000;
 const DAY_MS = 86_400_000;

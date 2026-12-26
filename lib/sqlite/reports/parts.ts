@@ -38,7 +38,7 @@ const quantity = (key: string, label: string): ReportColumn => ({
   sort: true,
 });
 
-/** A line of the stations' ledger (`g`) that was not taken back and takes none back itself. */
+/** A line of the stations' ledger (`g`) that stands now: neither taken back nor taking one back. */
 const STANDS_SQL = `g.reverses_id IS NULL
   AND NOT EXISTS (SELECT 1 FROM mfg_operation_log r WHERE r.reverses_id = g.id)`;
 /** The operation of a line of the ledger, its order, its station and its product. */
@@ -53,15 +53,11 @@ const staffName = (staff: string): string =>
 /** A `Price4` as money. */
 const inKurus = (price: string): string =>
   `CAST(ROUND(${price} / 100.0) AS INTEGER)`;
-/** Whole minutes from one instant to a later one. */
-const minutesSql = (from: string, to: string): string =>
-  `CAST(ROUND((julianday(${to}) - julianday(${from})) * 1440) AS INTEGER)`;
 
 export type { ReportAnswers };
 export {
   EVENT_JOIN,
   inKurus,
-  minutesSql,
   PRODUCT_COLUMN,
   PRODUCT_FILTER,
   PRODUCT_SQL,

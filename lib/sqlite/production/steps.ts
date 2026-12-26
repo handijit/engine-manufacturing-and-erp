@@ -1,4 +1,5 @@
 import type { Qty4 } from "@handijitcom/decimal";
+import { today } from "@handijitcom/date";
 import { mulDiv } from "@handijitcom/decimal";
 import {
   labelOf,
@@ -63,6 +64,7 @@ const createOrderSteps = (
   const materials = store("wo_material");
   const operations = store("wo_operation");
   const postings = store<PostingRow>("posting");
+  const reopenings = store("reopening");
   const touch = (id: string, patch: Record<string, unknown>): void => {
     orders.update(id, production.order(id).version, patch);
   };
@@ -264,8 +266,16 @@ const createOrderSteps = (
       return true;
     },
     reopen: (id, why) => {
-      production.order(id);
+      const { closed_at: closed, cost_json: cost } = production.order(id);
       flow.move(id, "reopen", why);
+      // The day it was closed on keeps its cost; closed and opened on one day, it never was.
+      if (today({ now: Date.parse(closed as string) }) < clock.today())
+        reopenings.insert({
+          work_order_id: id,
+          closed_at: closed,
+          reopened_at: clock.now(),
+          cost_json: cost,
+        });
       touch(id, { closed_at: null, cost_json: "{}" });
     },
   };

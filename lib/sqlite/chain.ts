@@ -20,7 +20,12 @@ import type {
 } from "@handijitcom/engine-kit/sqlite";
 import { REPORT_MODULE } from "@handijitcom/report/sqlite";
 
-import { ENGINE, MFG_SCHEMA_V1_SQL, MFG_TABLES } from "./schema";
+import {
+  ENGINE,
+  MFG_SCHEMA_V1_SQL,
+  MFG_SCHEMA_V2_SQL,
+  MFG_TABLES,
+} from "./schema";
 
 /** The packages' tables, in the engine document's order (section 3.3). */
 const PACKAGE_MODULES: readonly EngineModuleSpec[] = [
@@ -47,7 +52,7 @@ const MFG_MODULE: EngineModule = defineEngineModule({
   name: ENGINE.name,
   layer: "engine",
   tables: MFG_TABLES,
-  steps: [MFG_SCHEMA_V1_SQL],
+  steps: [MFG_SCHEMA_V1_SQL, MFG_SCHEMA_V2_SQL],
 });
 
 /** The migration chain (engine document section 3.3): it only ever grows. */

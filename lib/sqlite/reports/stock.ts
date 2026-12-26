@@ -23,6 +23,7 @@ import {
   UNIT_JOIN,
 } from "./parts";
 import type { ReportAnswers } from "./parts";
+import { COUNTED_MOVEMENT } from "./taken-back";
 
 const LEVELS = Object.freeze([
   { value: "negative", label: "Eksi stok" },
@@ -88,17 +89,19 @@ const stockReports = ({
     id: "stock.differences",
     group: "stock",
     title: "Sayım farkları ve imhalar",
-    description: "Sayımda eksik ve fazla çıkan, imha edilen mal, değeriyle.",
+    description:
+      "Sayımda eksik ve fazla çıkan, imha edilen mal, değeriyle. Sonraki bir gün geri alınan, o gün ters yazılır.",
     keywords: "sayım eksik fazla hurda imha",
     source: `SELECT m.id AS id, m.date AS day, ${PRODUCT_SQL}, IFNULL(l.lot_no, '') AS lot, w.name AS warehouse,
-        m.kind AS kind, ${labelSql("m.kind", DIFFERENCES)} AS kind_name, IFNULL(r.name, '') AS reason, m.note AS note,
+        m.kind AS kind, ${labelSql("m.kind", DIFFERENCES)} AS kind_name, IFNULL(r.name, '') AS reason,
+        CASE WHEN m.reverses_id IS NULL THEN m.note ELSE 'Geri alındı' END AS note,
         m.direction * m.quantity AS quantity,
         m.direction * CAST(ROUND(1.0 * m.quantity * m.unit_cost / 1000000) AS INTEGER) AS value
       FROM stock_movement m JOIN product_variant v ON v.id = m.variant_id JOIN product_product p ON p.id = v.product_id
       ${UNIT_JOIN} JOIN stock_warehouse w ON w.id = m.warehouse_id LEFT JOIN stock_lot l ON l.id = m.lot_id
       LEFT JOIN stock_reason r ON r.id = m.reason_id
-      WHERE m.kind IN ('scrap', 'count_shortage', 'count_surplus') AND m.reverses_id IS NULL
-        AND NOT EXISTS (SELECT 1 FROM stock_movement x WHERE x.reverses_id = m.id)`,
+      WHERE m.kind IN ('scrap', 'count_shortage', 'count_surplus')
+        AND ${COUNTED_MOVEMENT}`,
     rowKey: "id",
     columns: [
       reportColumn.day("day", "Tarih"),
@@ -166,10 +169,10 @@ const stockReports = ({
     group: "stock",
     title: "Lot izlenebilirliği",
     description:
-      "Hangi lot hangi emirde kullanıldı, hangi mamul lotu oldu ve kime sevk edildi.",
+      "Hangi lot hangi emirde kullanıldı, hangi mamul lotu oldu ve kime sevk edildi. Sonraki bir gün geri alınan, o gün düşülür.",
     keywords: "soy ağacı izleme müşteri hammadde",
     source: `SELECT m.id AS id, m.date AS day, ${PRODUCT_SQL}, IFNULL(l.lot_no, '') AS lot, lower(IFNULL(l.lot_no, '')) AS lot_search,
-        m.quantity, t.code AS order_code, q.name AS made, IFNULL(z.lot_no, '') AS made_lot,
+        -m.direction * m.quantity AS quantity, t.code AS order_code, q.name AS made, IFNULL(z.lot_no, '') AS made_lot,
         IFNULL((SELECT group_concat(DISTINCT c.name) FROM stock_movement s
           JOIN commercialdocument_document d ON d.id = s.source_id AND d.type = 'sales_dispatch'
           JOIN party_account a ON a.id = d.account_id JOIN party_contact c ON c.id = a.contact_id
@@ -179,7 +182,7 @@ const stockReports = ({
       JOIN mfg_work_order t ON t.id = g.work_order_id JOIN product_product q ON q.id = t.product_id
       LEFT JOIN stock_lot z ON z.id = t.output_lot_id LEFT JOIN stock_lot l ON l.id = m.lot_id
       JOIN product_variant v ON v.id = m.variant_id JOIN product_product p ON p.id = v.product_id ${UNIT_JOIN}
-      WHERE g.kind = 'issue' AND g.reversed_at IS NULL`,
+      WHERE g.kind = 'issue' AND ${COUNTED_MOVEMENT}`,
     rowKey: "id",
     columns: [
       reportColumn.day("day", "Çekildi"),

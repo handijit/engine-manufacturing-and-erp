@@ -61,9 +61,8 @@ const optionalFlag = {
 } as const;
 
 /**
- * Section 3.1's tables in its order, by the module that writes them, as one migration step. Until
- * the engine is published this step may change; once a program has shipped, every change is a new
- * step.
+ * Section 3.1's tables in its order, by the module that writes them, as the first migration step.
+ * The engine is published with it: every change is a new step.
  */
 const SCHEMA = defineSchema(ENGINE.prefix, {
   // bom
@@ -485,8 +484,23 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
   },
 });
 
+/** The tables of the second step: the engine was published with the first. */
+const LATER = defineSchema(ENGINE.prefix, {
+  // A closing that a later day took back, with what the order cost then: its report stays.
+  reopening: {
+    class: "ledger",
+    columns: {
+      work_order_id: ref("mfg_work_order"),
+      closed_at: instant,
+      reopened_at: instant,
+      cost_json: object,
+    },
+    index: [["work_order_id"]],
+  },
+});
+
 /** The declarations of the tables by their short name, for the store. */
-const MFG_TABLE = SCHEMA.table;
+const MFG_TABLE = { ...LATER.table, ...SCHEMA.table };
 
 /** A table of the engine by its name without the prefix. */
 type MfgTableName = keyof typeof MFG_TABLE;
@@ -496,9 +510,23 @@ const LOT_SEARCH_SQL = `CREATE INDEX mfg_lot_search_idx ON stock_lot
   (product_id, ${wordsOf("lot_key")}) WHERE deleted_at IS NULL;`;
 const MFG_SCHEMA_V1_SQL = `${SCHEMA.sql}
 ${LOT_SEARCH_SQL}`;
-/** The declarations of the tables, for the undo stack, the sample and the backup. */
-const MFG_TABLES = SCHEMA.tables;
+/** A schema opens with the settings table, which the first step has made. */
+const MFG_SCHEMA_V2_SQL = LATER.sql.slice(
+  defineSchema(ENGINE.prefix, {}).sql.length
+);
 const SETTING_TABLE = MFG_TABLE.setting;
+/** The declarations of the tables, for the undo stack, the sample and the backup. */
+const MFG_TABLES = Object.freeze([
+  ...SCHEMA.tables,
+  ...LATER.tables.filter(({ name }) => name !== SETTING_TABLE.name),
+]);
 
 export type { MfgTableName };
-export { ENGINE, MFG_SCHEMA_V1_SQL, MFG_TABLE, MFG_TABLES, SETTING_TABLE };
+export {
+  ENGINE,
+  MFG_SCHEMA_V1_SQL,
+  MFG_SCHEMA_V2_SQL,
+  MFG_TABLE,
+  MFG_TABLES,
+  SETTING_TABLE,
+};

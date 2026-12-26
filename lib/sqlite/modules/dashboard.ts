@@ -11,6 +11,7 @@ import { IN } from "../kit";
 import type { OrderCost } from "../production/costs";
 import type { OrderRow } from "../production/orders";
 import { createReports, REPORT_GROUPS } from "../reports";
+import { countedEvent, EVENT_TURN } from "../reports/taken-back";
 import type { MfgWorld } from "../world";
 
 const DAY = 86_400_000;
@@ -85,17 +86,16 @@ const dashboardModule = (
         const today = clock.today();
         const from = Date.parse(`${today}T00:00:00+03:00`);
         return {
-          /** What came off the last operations today, taken back lines left out. */
+          /** What came off the last operations today, less what of an earlier day was taken back. */
           produced: read.all(
-            `SELECT p.id AS product, p.name, u.symbol AS unit, SUM(g.qty) AS quantity
+            `SELECT p.id AS product, p.name, u.symbol AS unit, SUM(${EVENT_TURN} * g.qty) AS quantity
               FROM mfg_operation_log g JOIN mfg_wo_operation o ON o.id = g.operation_id
               JOIN mfg_work_order t ON t.id = o.work_order_id JOIN product_product p ON p.id = t.product_id
               JOIN product_unit u ON u.id = p.base_unit_id
-              WHERE g.event = 'good' AND g.at >= ? AND g.at < ? AND g.reverses_id IS NULL
-                AND NOT EXISTS (SELECT 1 FROM mfg_operation_log r WHERE r.reverses_id = g.id)
+              WHERE g.event = 'good' AND g.at >= ? AND g.at < ? AND ${countedEvent("g")}
                 AND NOT EXISTS (SELECT 1 FROM mfg_wo_operation n
                   WHERE n.work_order_id = t.id AND n.seq > o.seq AND n.deleted_at IS NULL)
-              GROUP BY p.id ORDER BY quantity DESC, p.name_sort`,
+              GROUP BY p.id HAVING quantity <> 0 ORDER BY quantity DESC, p.name_sort`,
             new Date(from).toISOString(),
             new Date(from + DAY).toISOString()
           ),

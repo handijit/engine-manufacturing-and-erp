@@ -12,6 +12,8 @@ import { multiply } from "./support/volume";
 
 const ORDERS = Number(process.env["SCALE"] ?? 0);
 const TODAY = "2026-12-22";
+/** The day a part of it is taken back and written again. */
+const LATER = "2026-12-24";
 /** Orders of one job, each making what the next is made of; and the operations of each. */
 const LEVELS = 4;
 const OPERATIONS = 5;
@@ -21,7 +23,8 @@ const STILL_OPEN = 10;
 
 describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
   it("answers in time (S13)", { timeout: 60 * 60_000 }, () => {
-    const shop = openShop();
+    let day = TODAY;
+    const shop = openShop({ now: () => Date.parse(`${day}T09:00:00.000Z`) });
     const stations = Array.from({ length: OPERATIONS }, () => shop.station());
     const tracked = { lot_tracked: true, expiry_kind: "none" };
     const raws = Array.from({ length: RAWS }, () => shop.product(tracked));
@@ -53,6 +56,35 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
     });
     const detail = (order: string): OrderDetail =>
       shop.call<OrderDetail>("workorders.detail", { order });
+    /** The order's entry, its last goods and its end are taken back and written again. */
+    const again = (order: string): string => {
+      const { operations, postings } = detail(order);
+      const reason = "Yanlış";
+      shop.call("workorders.posting.reverse", {
+        posting: postings.find(({ kind }) => kind === "output")?.id,
+        reason,
+      });
+      const operation = (operations.at(-1) as { id: string }).id;
+      const written = shop.engine.read.all<{ id: string; event: string }>(
+        "SELECT id, event FROM mfg_operation_log WHERE operation_id = ? ORDER BY at DESC, id DESC LIMIT 2",
+        operation
+      );
+      for (const { id } of written)
+        shop.call("shopfloor.event.reverse", { event: id, reason });
+      for (const { event } of written.toReversed())
+        shop.call("shopfloor.event", {
+          operation,
+          event,
+          employee: staff.id,
+          ...(event === "good" ? { quantity: 3 * ONE } : {}),
+        });
+      const { lot } = shop.call<{ lot: string }>("workorders.receiveOutput", {
+        order,
+        quantity: 9 * ONE,
+      });
+      shop.call("workorders.close", { order });
+      return lot;
+    };
     let made = 0;
     /** One job: raw lots in, an order for each level, its events, what it made sent. */
     const job = (): void => {
@@ -106,10 +138,13 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
         });
         lots.set(good["name"] as string, output.lot);
         shop.call("workorders.close", { order: id });
+        // The engine's clock never goes back: only the job that is copied goes on on a later day.
+        if (good.id === last.id && made > 1) day = LATER;
+        if (good.id === last.id) lots.set(good["name"] as string, again(id));
       }
       shop.call("orders.shipment.post", {
         contact: customer.id,
-        date: TODAY,
+        date: day,
         lines: [
           {
             product: last.id,
@@ -199,6 +234,8 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
       "orders.progress": sales / STILL_OPEN,
       "quality.actions": sales,
       "outsourcing.jobs": sales,
+      // Each order's cost, and each closing of the last one's that was taken back: on and off.
+      "costing.orders": ORDERS + (2 * ORDERS) / LEVELS,
     };
     // Before the jobs: the whole file is read each time.
     for (const [isOpen, count] of [
@@ -214,6 +251,12 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
     expect(
       shop.call<{ total: number }>("workorders.order:list", {}).total
     ).toBe(ORDERS + 2 * LEVELS + sales + sales / STILL_OPEN + 4);
+    // Each job's last closing was taken back on a later day.
+    expect(
+      shop.engine.read.one<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM mfg_reopening"
+      )?.count
+    ).toBeGreaterThan(ORDERS / LEVELS);
     const waiting = shop.save("workorders.order", {
       product: last.id,
       planned_qty: 1_000 * ONE,
@@ -314,7 +357,7 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
         "dashboard.report.get",
         { id }
       );
-      const filters = initialValues(definition, TODAY);
+      const filters = initialValues(definition, LATER);
       const least = LEAST[id];
       if (least !== undefined)
         expect(

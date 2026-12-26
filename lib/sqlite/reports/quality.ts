@@ -15,7 +15,6 @@ import {
   NONCONFORMITY_STATUS_OPTIONS,
 } from "@handijitcom/engine-manufacturing-and-erp";
 import {
-  minutesSql,
   PRODUCT_COLUMN,
   PRODUCT_FILTER,
   PRODUCT_SQL,
@@ -24,12 +23,16 @@ import {
   UNIT_JOIN,
 } from "./parts";
 import type { ReportAnswers } from "./parts";
+import { minutesSql } from "./taken-back";
 
 const EQUIPMENT_COLUMN = reportColumn.text("equipment", "Makine ya da kalıp", {
   sort: "equipment",
   width: 26,
 });
 const STATION = reportColumn.text("station", "İstasyon");
+/** The day a service was written, or the later one it was written for. */
+const writtenOn = (row: string): string =>
+  `MAX(${row}.done_on, report_day(${row}.created_at))`;
 const BY_EQUIPMENT = {
   key: "equipment",
   label: "Makineye göre",
@@ -198,13 +201,16 @@ const qualityReports = ({
     id: "equipment.services",
     group: "equipment",
     title: "Yapılan bakımlar",
-    description: "Hangi makineye ne zaman, hangi sayaçta ne yapıldı.",
+    description:
+      "Hangi makineye ne zaman, hangi sayaçta ne yapıldı. Sonraki bir gün geri alınan, o gün de yazılır.",
     keywords: "bakım geçmişi",
-    source: `SELECT x.id AS id, x.done_on AS day, o.name AS equipment, IFNULL(w.name, '') AS station, r.name AS plan,
-        x.meter, x.note AS work, 1 AS count
+    source: `SELECT x.id AS id, CASE x.kind WHEN 'done' THEN x.done_on ELSE report_day(x.created_at) END AS day, o.name AS equipment, IFNULL(w.name, '') AS station, r.name AS plan,
+        x.meter, CASE x.kind WHEN 'done' THEN x.note ELSE 'Geri alındı: ' || x.note END AS work
       FROM asset_plan_completion x JOIN asset_plan_rule r ON r.id = x.rule_id JOIN asset_object o ON o.id = x.object_id
       JOIN mfg_equipment e ON e.object_id = o.id LEFT JOIN mfg_workcenter w ON w.id = e.workcenter_id
-      WHERE x.kind = 'done' AND x.voided_by IS NULL`,
+      LEFT JOIN asset_plan_completion y ON y.id = CASE x.kind WHEN 'done' THEN x.voided_by ELSE x.target_id END
+      WHERE y.id IS NULL OR CASE x.kind WHEN 'done' THEN report_day(y.created_at) > ${writtenOn("x")}
+        ELSE report_day(x.created_at) > ${writtenOn("y")} END`,
     rowKey: "id",
     columns: [
       reportColumn.day("day", "Tarih"),

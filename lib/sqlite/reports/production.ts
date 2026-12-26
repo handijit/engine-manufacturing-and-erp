@@ -1,3 +1,4 @@
+import { zonedTimeToInstant } from "@handijitcom/date";
 import {
   defineReport,
   periodDays,
@@ -8,14 +9,13 @@ import type { FilterValues, ReportDefinition } from "@handijitcom/report";
 
 import {
   EVENT_JOIN,
-  minutesSql,
   PRODUCT_COLUMN,
   PRODUCT_FILTER,
   PRODUCT_SQL,
   quantity,
   staffName,
-  STANDS_SQL,
 } from "./parts";
+import { countedEvent, EVENT_TURN, spansOf } from "./taken-back";
 
 const DAY = reportColumn.day("day", "Tarih");
 const ORDER = reportColumn.code("order_code", "Üretim emri");
@@ -31,20 +31,25 @@ const BY_STATION = {
   columns: ["station"],
 } as const;
 
-/** The lines of the ledger in the report's period; their instants are indexed, their days not. */
-const IN_PERIOD = `report_day(g.at) BETWEEN ? AND ?
-  AND g.at >= date(?, '-1 day') AND g.at < date(?, '+2 days')`;
+/**
+ * The lines of the ledger in the report's period, by the instants it begins and ends at: the day
+ * of every line would take longer to read than the report.
+ */
+const inPeriod = (at: string): string => `${at} >= ? AND ${at} < ?`;
+const IN_PERIOD = inPeriod("g.at");
 const periodParams = (values: FilterValues): string[] => {
-  const days = periodDays(values);
-  return [...days, ...days];
+  const [from, to] = periodDays(values);
+  return [
+    new Date(zonedTimeToInstant(from, "00:00")).toISOString(),
+    new Date(zonedTimeToInstant(to, "23:59:59") + 1_000).toISOString(),
+  ];
 };
-
-/** From each line that sets a station to work (or stops it) to the next that changes it. */
-const spans = (events: string, where = "1"): string =>
-  `(SELECT g.*, (SELECT MIN(n.at) FROM mfg_operation_log n WHERE n.operation_id = g.operation_id
-      AND n.event NOT IN ('good', 'scrap') AND (n.at, n.id) > (g.at, g.id) AND n.reverses_id IS NULL
-      AND NOT EXISTS (SELECT 1 FROM mfg_operation_log r WHERE r.reverses_id = n.id)) AS until
-    FROM mfg_operation_log g WHERE g.event IN (${events}) AND ${STANDS_SQL} AND ${where})`;
+/** Of the goods made or spoilt (`g`): a quantity, or what a later day took off. */
+const COUNTED = `g.event IN ('good', 'scrap') AND ${countedEvent("g")}`;
+const quantityOf = (event: "good" | "scrap"): string =>
+  `CASE g.event WHEN '${event}' THEN ${EVENT_TURN} * g.qty ELSE 0 END`;
+/** Said by every report that takes off on a later day. */
+const LATER = "Sonraki bir gün geri alınan, geri alındığı günden düşülür.";
 
 /** Üretim: what the stations made, lost and waited for (R01, R03, R04, R11). */
 const PRODUCTION_REPORTS: readonly ReportDefinition[] = [
@@ -52,14 +57,14 @@ const PRODUCTION_REPORTS: readonly ReportDefinition[] = [
     id: "shopfloor.daily",
     group: "shopfloor",
     title: "Günlük üretim",
-    description: "Her gün, emir ve istasyon için sağlam ve fire adedi.",
+    description: `Her gün, emir ve istasyon için sağlam ve fire adedi. ${LATER}`,
     keywords: "adet sağlam fire atölye",
     source: (values) => ({
       sql: `SELECT report_day(g.at) || o.id AS id, report_day(g.at) AS day, t.code AS order_code, ${PRODUCT_SQL},
-        o.name AS operation, w.name AS station, SUM(CASE g.event WHEN 'good' THEN g.qty ELSE 0 END) AS good,
-        SUM(CASE g.event WHEN 'scrap' THEN g.qty ELSE 0 END) AS scrap
+        o.name AS operation, w.name AS station, SUM(${quantityOf("good")}) AS good,
+        SUM(${quantityOf("scrap")}) AS scrap
       FROM mfg_operation_log g ${EVENT_JOIN}
-      WHERE g.event IN ('good', 'scrap') AND ${STANDS_SQL} AND ${IN_PERIOD} GROUP BY 1`,
+      WHERE ${COUNTED} AND ${IN_PERIOD} GROUP BY 1`,
       params: periodParams(values),
     }),
     rowKey: "id",
@@ -83,12 +88,12 @@ const PRODUCTION_REPORTS: readonly ReportDefinition[] = [
     id: "shopfloor.downtime",
     group: "shopfloor",
     title: "Duruşlar",
-    description: "Hangi istasyon, ne zaman, neden ve kaç dakika durdu.",
+    description: `Hangi istasyon, ne zaman, neden ve kaç dakika durdu. ${LATER}`,
     keywords: "duruş neden süre bekleme",
     source: `SELECT g.id AS id, report_day(g.at) AS day, w.name AS station, o.name AS operation, t.code AS order_code,
-        n.name AS reason, n.planned AS planned, ${staffName("g.employee_id")} AS person, 1 AS count,
-        ${minutesSql("g.at", "g.until")} AS minutes
-      FROM ${spans("'down_start'")} g ${EVENT_JOIN} JOIN mfg_reason n ON n.id = g.reason_id`,
+        n.name AS reason, n.planned AS planned, ${staffName("g.employee_id")} AS person, g.turn AS count,
+        g.minutes
+      FROM ${spansOf("'down_start'")} g ${EVENT_JOIN} JOIN mfg_reason n ON n.id = g.reason_id`,
     rowKey: "id",
     columns: [
       DAY,
@@ -112,19 +117,22 @@ const PRODUCTION_REPORTS: readonly ReportDefinition[] = [
     id: "shopfloor.scrap",
     group: "shopfloor",
     title: "Fire nedenleri ve oranı",
-    description: "Ürün ve operasyon başına fire, nedeni ve üretilene oranı.",
+    description: `Ürün ve operasyon başına fire, nedeni ve üretilene oranı. ${LATER}`,
     keywords: "fire hurda neden oran",
     source: (values) => ({
-      sql: `WITH made AS (SELECT t.product_id, o.name AS operation, g.event, g.reason_id, g.qty
+      sql: `WITH made AS (SELECT t.product_id, o.name AS operation, g.event, g.reason_id, ${EVENT_TURN} * g.qty AS qty
             FROM mfg_operation_log g JOIN mfg_wo_operation o ON o.id = g.operation_id
             JOIN mfg_work_order t ON t.id = o.work_order_id
-            WHERE g.event IN ('good', 'scrap') AND ${STANDS_SQL} AND ${IN_PERIOD})
+            WHERE ${COUNTED} AND ${IN_PERIOD})
           SELECT m.product_id || m.operation || m.reason_id AS id, ${PRODUCT_SQL}, m.operation, n.name AS reason,
-            SUM(m.qty) AS scrap, CAST(ROUND(10000.0 * SUM(m.qty) / (SELECT SUM(a.qty) FROM made a
-              WHERE a.product_id = m.product_id AND a.operation = m.operation)) AS INTEGER) AS rate
+            SUM(m.qty) AS scrap,
+            -- Of a period that only takes off there is no rate.
+            CASE WHEN SUM(m.qty) > 0 THEN (SELECT CASE WHEN SUM(a.qty) > 0
+              THEN CAST(ROUND(10000.0 * SUM(m.qty) / SUM(a.qty)) AS INTEGER) END FROM made a
+              WHERE a.product_id = m.product_id AND a.operation = m.operation) END AS rate
           FROM made m JOIN mfg_reason n ON n.id = m.reason_id JOIN product_product p ON p.id = m.product_id
           JOIN product_unit u ON u.id = p.base_unit_id
-          WHERE m.event = 'scrap' GROUP BY m.product_id, m.operation, m.reason_id`,
+          WHERE m.event = 'scrap' GROUP BY m.product_id, m.operation, m.reason_id HAVING SUM(m.qty) <> 0`,
       params: periodParams(values),
     }),
     rowKey: "id",
@@ -146,22 +154,21 @@ const PRODUCTION_REPORTS: readonly ReportDefinition[] = [
     id: "shopfloor.staff",
     group: "shopfloor",
     title: "Personel üretimi",
-    description:
-      "Kim, hangi gün, kaç sağlam ve fire yazdı, kaç dakika çalıştı.",
+    description: `Kim, hangi gün, kaç sağlam ve fire yazdı, kaç dakika çalıştı. ${LATER}`,
     keywords: "çalışan işçi adet süre",
     source: (values) => ({
       sql: `SELECT day || person || unit AS id, day, person, unit, SUM(good) AS good, SUM(scrap) AS scrap,
         SUM(minutes) AS minutes
       FROM (SELECT report_day(g.at) AS day, ${staffName("g.employee_id")} AS person, u.symbol AS unit,
-          CASE g.event WHEN 'good' THEN g.qty ELSE 0 END AS good,
-          CASE g.event WHEN 'scrap' THEN g.qty ELSE 0 END AS scrap, 0 AS minutes
+          ${quantityOf("good")} AS good, ${quantityOf("scrap")} AS scrap, 0 AS minutes
         FROM mfg_operation_log g ${EVENT_JOIN}
-        WHERE g.event IN ('good', 'scrap') AND g.employee_id IS NOT NULL AND ${STANDS_SQL} AND ${IN_PERIOD}
+        WHERE ${COUNTED} AND g.employee_id IS NOT NULL AND ${IN_PERIOD}
         UNION ALL SELECT report_day(g.at), ${staffName("g.employee_id")}, u.symbol, 0, 0,
-          IFNULL(${minutesSql("g.at", "g.until")}, 0)
-        FROM ${spans("'start', 'resume', 'down_end'", IN_PERIOD)} g ${EVENT_JOIN} WHERE g.employee_id IS NOT NULL)
+          IFNULL(g.minutes, 0)
+        FROM ${spansOf("'start', 'resume', 'down_end'", inPeriod)} g ${EVENT_JOIN} WHERE g.employee_id IS NOT NULL)
       GROUP BY day, person, unit`,
-      params: [...periodParams(values), ...periodParams(values)],
+      // The goods' once, the minutes' three times.
+      params: Array.from({ length: 4 }, () => periodParams(values)).flat(),
     }),
     rowKey: "id",
     columns: [

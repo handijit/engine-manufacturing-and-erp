@@ -24,7 +24,7 @@ const EVENT_OF = (kinds: string): string =>
     ORDER BY e.created_at DESC, e.id DESC LIMIT 1)`;
 /** The parts of a cost, as `CostJson` keeps them. */
 const cost = (side: string, part: string): string =>
-  inKurus(`json_extract(cost, '$.${side}.${part}')`);
+  `turn * ${inKurus(`json_extract(cost, '$.${side}.${part}')`)}`;
 
 /** Sipariş ve maliyet: how far each order is, what each work order cost (R02, R05, R06). */
 const orderReports = ({
@@ -88,22 +88,30 @@ const orderReports = ({
     group: "costing",
     title: "Üretim emri maliyeti",
     description:
-      "Her emrin gerçekleşen malzeme, dönüşüm ve genel gideri, standarttan farkı. Açık emirde bugüne kadarki.",
+      "Her emrin gerçekleşen malzeme, dönüşüm ve genel gideri, standarttan farkı. Açık emirde bugüne kadarki. Sonraki bir gün yeniden açılan, o gün düşülür.",
     keywords: "gerçekleşen standart fark birim",
     source: () => ({
       // Read out of the list once: its text would be gone through again for every order and amount.
       sql: `WITH open_cost AS MATERIALIZED (SELECT key, value FROM json_each(?))
-      SELECT id, code, status, status_name, day, product_code, product, product_sort, product_search, unit,
-        json_extract(cost, '$.good') AS good, ${cost("actual", "material")} AS material,
+      SELECT id, code, status, status_name, report_day(at) AS day, product_code, product, product_sort, product_search, unit,
+        turn * json_extract(cost, '$.good') AS good, ${cost("actual", "material")} AS material,
         ${cost("actual", "conversion")} AS conversion, ${cost("actual", "overhead")} AS overhead,
         ${cost("actual", "total")} AS total, ${cost("standard", "total")} AS standard,
-        ${cost("difference", "total")} AS difference, json_extract(cost, '$.unit') AS unit_cost
-      FROM (SELECT t.id, t.code, t.status, ${labelSql("t.status", WORK_ORDER_STATUS_OPTIONS)} AS status_name,
-          report_day(t.closed_at) AS day, ${PRODUCT_SQL},
+        ${cost("difference", "total")} AS difference, CASE turn WHEN 1 THEN json_extract(cost, '$.unit') END AS unit_cost
+      FROM (SELECT 1 AS turn, t.id, t.code, t.status, ${labelSql("t.status", WORK_ORDER_STATUS_OPTIONS)} AS status_name,
+          t.closed_at AS at, ${PRODUCT_SQL},
           CASE t.status WHEN 'closed' THEN t.cost_json ELSE n.value END AS cost
         FROM mfg_work_order t JOIN product_product p ON p.id = t.product_id ${UNIT_JOIN}
         LEFT JOIN open_cost n ON n.key = t.id
-        WHERE t.deleted_at IS NULL AND t.status IN ('in_progress', 'completed', 'closed'))`,
+        WHERE t.deleted_at IS NULL AND t.status IN ('in_progress', 'completed', 'closed')
+        -- A closing taken back on a later day: whole on its own day, off on the day of the reopening.
+        UNION ALL SELECT w.turn, r.id || w.turn, t.code, 'closed', w.status_name,
+          CASE w.turn WHEN 1 THEN r.closed_at ELSE r.reopened_at END, ${PRODUCT_SQL}, r.cost_json
+        FROM mfg_reopening r
+        JOIN (SELECT 1 AS turn, ${labelSql("'closed'", WORK_ORDER_STATUS_OPTIONS)} AS status_name
+          UNION ALL SELECT -1, 'Yeniden açıldı') w
+        JOIN mfg_work_order t ON t.id = r.work_order_id AND t.deleted_at IS NULL
+        JOIN product_product p ON p.id = t.product_id ${UNIT_JOIN})`,
       params: [JSON.stringify(openCosts())],
     }),
     rowKey: "id",

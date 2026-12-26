@@ -6,6 +6,21 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
+### Added
+
+- `MFG_SCHEMA_V2_SQL`, the second migration step: `mfg_reopening` keeps what an order cost at a closing that a later
+  day took back. A file of 1.0.0 takes it when it is opened.
+
+### Fixed
+
+- A past day's report no longer changes when something of it is taken back later: it stays on its own day and comes off
+  on the day it was taken back. So do the goods and scrap made, the stops, the reasons for scrap, the staff's goods and
+  minutes, the materials an order took, an order's cost, count differences and disposals, and services. What is taken
+  back the day it was written is in no report, as before.
+- "Bugün üretilen" agrees with Günlük üretim: goods of an earlier day taken back today come off it.
+
 ## [1.0.0] - 2026-12-25
 
 First release: the whole Üretim program for a workshop that makes to order and to stock.

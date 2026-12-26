@@ -38,6 +38,9 @@ type OrderRow = StoredRow & {
   readonly order_document_id: string | null;
   readonly output_lot_id: string | null;
   readonly output_warehouse_id: string | null;
+  readonly closed_at: string | null;
+  /** What it cost when it was closed; empty while it is not. */
+  readonly cost_json: string;
   readonly status: WorkOrderStatus;
 };
 type OperationRow = StoredRow & {
