@@ -1,15 +1,14 @@
+import { ProgramRefusalError } from "@handijitcom/app-kit";
 import { sayError, useEngine } from "@handijitcom/app-kit/program-react";
 import { useReadOnly, WriteButton } from "@handijitcom/app-kit/react";
 import {
   createRecordClient,
   recordTerms,
-  rowOf,
   useRecordCells,
   valuesToSave,
 } from "@handijitcom/app-kit/records";
 import type {
   AnyRecordDefinition,
-  RecordRow,
   RefOption,
 } from "@handijitcom/app-kit/records";
 import { UISize, UIVariant } from "@handijitcom/ui";
@@ -18,7 +17,7 @@ import { useDraftRows } from "@handijitcom/ui/table-cells";
 import type { ReactElement, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 
-import { useDefinition } from "./kit";
+import { refusal, useDefinition } from "./kit";
 import type { Row } from "./kit";
 import { actions, Lines, RowButton } from "./parts";
 
@@ -34,6 +33,17 @@ const lineOf = (values: Values, index: number): Line => ({
   ...values,
   id: String(index),
 });
+
+/** A cell's client answers with its refusal, whose sentence and field the cell then says. */
+const answered = async (work: () => Promise<Values>): Promise<never> => {
+  try {
+    return { ok: true, row: await work() } as never;
+  } catch (error) {
+    if (!(error instanceof ProgramRefusalError)) throw error;
+    const { code, fields, message } = error;
+    return { ok: false, code, fields, message } as never;
+  }
+};
 
 type RowsTableProps = {
   readonly record: string;
@@ -74,13 +84,13 @@ const RowsTable = ({
   rowActions,
   title,
 }: RowsTableProps): ReactElement => {
-  const { client, recordOf, terms } = useEngine();
+  const { call, client, recordOf, terms } = useEngine();
   const definition = useDefinition(record);
   const lines = definition.fields[field];
   if (lines?.kind !== "rows")
     throw new Error(`"${field}" is not a table of "${record}"`);
   const isReadOnly = useReadOnly() !== null;
-  const records = createRecordClient(definition, client.answer);
+  const { channel } = definition;
 
   // What was just saved stands on the page until the record is read again.
   const [saved, setSaved] = useState<{
@@ -102,21 +112,19 @@ const RowsTable = ({
   const last = useRef<Promise<unknown>>(Promise.resolve());
   const write = (
     change: (before: readonly Values[]) => readonly Values[]
-  ): Promise<RecordRow> => {
+  ): Promise<Row> => {
     const turn = last.current.then(async () => {
-      const now = rowOf(await records.get(row.id));
+      const now = await call<Row>(`${channel}:get`, row.id);
       if (now.version !== seen.current.version) {
         onChanged();
-        throw new Error(MOVED_ON);
+        throw refusal(MOVED_ON);
       }
       const next = change(now[field] as readonly Values[]);
-      const answer = rowOf(
-        await records.save({
-          ...valuesToSave(definition, { ...now, [field]: next }),
-          id: now.id,
-          version: now.version,
-        })
-      );
+      const answer = await call<Row>(`${channel}:save`, {
+        ...valuesToSave(definition, { ...now, [field]: next }),
+        id: now.id,
+        version: now.version,
+      });
       seen.current = { ...seen.current, version: answer.version };
       setSaved({ over: seen.current.row, lines: next });
       onChanged();
@@ -150,23 +158,22 @@ const RowsTable = ({
     } as unknown as AnyRecordDefinition,
     terms: recordTerms(definition, terms),
     client: {
-      get: async (id) => {
-        const now = rowOf(await records.get(row.id));
-        const line = (now[field] as readonly Values[])[Number(id)] ?? {};
-        return { ok: true, row: named(lineOf(line, Number(id))) } as never;
-      },
-      save: async (values) => {
-        const typed = picked(values);
-        await write((before) =>
-          before.map((line, index) =>
-            String(index) === values.id ? { ...line, ...typed } : line
-          )
-        );
-        return {
-          ok: true,
-          row: { ...typed, id: values.id, version: 0 },
-        } as never;
-      },
+      get: (id) =>
+        answered(async () => {
+          const now = await call<Row>(`${channel}:get`, row.id);
+          const line = (now[field] as readonly Values[])[Number(id)] ?? {};
+          return named(lineOf(line, Number(id)));
+        }),
+      save: (values) =>
+        answered(async () => {
+          const typed = picked(values);
+          await write((before) =>
+            before.map((line, index) =>
+              String(index) === values.id ? { ...line, ...typed } : line
+            )
+          );
+          return { ...typed, id: values.id, version: 0 };
+        }),
     },
     options: async (target, search): Promise<RefOption[]> => {
       const definitionOf = recordOf(target) as AnyRecordDefinition;

@@ -1,7 +1,13 @@
 // TASARIM §6 "Hücre yerinde düzenlenir": every table of the program says how each column is edited
 // or why it is not, and the lines of a record open to change are typed in their own table.
 import { undeclaredCells } from "@handijitcom/qa";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { WORKSHOP_SAMPLE } from "@handijitcom/engine-manufacturing-and-erp/sqlite";
@@ -116,6 +122,68 @@ describe("the lines of a draft order", () => {
     await press("button", "Ürün ekle");
     fireEvent.click(await screen.findByRole("option", { name: "Sandalye" }));
     expect(linesOf(shop, order)).toHaveLength(1);
+  });
+
+  /** The order's page, its next save answered with a refusal, or the order saved elsewhere. */
+  const refusing = async (how: "refused" | "moved"): Promise<void> => {
+    const { order, shop } = draftOrder();
+    const answers = {
+      ...shop,
+      answer: (channel: string, input?: unknown) =>
+        channel === "orders.order:save"
+          ? { ok: false, code: "INVALID", message: WHY, fields: [] }
+          : shop.answer(channel, input),
+    } as Shop;
+    await openLines(how === "refused" ? answers : shop);
+    if (how === "moved")
+      shop.save(
+        "orders.order",
+        { note: "Acele" },
+        shop.get("orders.order", order.id)
+      );
+  };
+  const WHY = "Bu siparişin satırı değişmez.";
+  const MOVED = "Satırlar bu arada değişti. Yeniden deneyin.";
+
+  it.each([
+    ["refused", WHY],
+    ["moved", MOVED],
+  ] as const)("say why a line is not taken away: %s", async (how, why) => {
+    await refusing(how);
+    await press("button", "Çıkar: 1. satır");
+    expect(await screen.findByText(why)).toBeTruthy();
+  });
+
+  it.each([
+    ["refused", WHY],
+    ["moved", MOVED],
+  ] as const)("say why a line is not added: %s", async (how, why) => {
+    await refusing(how);
+    await press("button", "Ürün ekle");
+    fireEvent.click(await screen.findByRole("option", { name: "Sandalye" }));
+    await settled();
+    const box = await screen.findByRole("textbox", { name: "Miktar" });
+    fireEvent.change(box, { target: { value: "3" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await settled();
+    // The row is written when it is left.
+    act(() => screen.getByRole("button", { name: "Ürün ekle" }).focus());
+    expect(await screen.findByText(why)).toBeTruthy();
+  });
+
+  it.each([
+    ["refused", WHY],
+    ["moved", MOVED],
+  ] as const)("say why a cell is not changed: %s", async (how, why) => {
+    await refusing(how);
+    const [line] = await rowsIn("Satırlar");
+    fireEvent.click(
+      within(line as HTMLElement).getByRole("button", { name: /Miktar/ })
+    );
+    const box = await within(line as HTMLElement).findByRole("textbox");
+    fireEvent.change(box, { target: { value: "5" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(await screen.findByText(new RegExp(why))).toBeTruthy();
   });
 
   it("are read once the order is approved", async () => {

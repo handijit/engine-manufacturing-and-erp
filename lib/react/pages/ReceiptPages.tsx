@@ -21,7 +21,15 @@ import { useState } from "react";
 import { useFields } from "../form";
 import type { ActionValues } from "../form";
 import { askDispatchNo, LabelsDialog } from "../goods";
-import { day, Facts, loadingRecord, price, quantity, statusOf } from "../kit";
+import {
+  day,
+  Facts,
+  loadingRecord,
+  price,
+  quantity,
+  refusal,
+  statusOf,
+} from "../kit";
 import type { Row } from "../kit";
 import { act, col, FIXED, Lines, Link, MOVED, Related } from "../parts";
 import { supplierOnly } from "../refs";
@@ -145,7 +153,7 @@ const ReceiptForm = ({
           land({ view: "receipt", id: answer.id }, "replace");
         } catch (failure) {
           const said = form.refuse(failure);
-          throw said === null ? new Error("İşaretli alanı düzeltin.") : failure;
+          throw said === null ? refusal("İşaretli alanı düzeltin.") : failure;
         }
       }}
       reads={[...reads, ...form.reads]}

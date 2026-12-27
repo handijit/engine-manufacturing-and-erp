@@ -3,7 +3,7 @@ import {
   ALL_RECORDS,
   isImported,
 } from "@handijitcom/engine-manufacturing-and-erp";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { minute, ONE, tableShop } from "../support/shop";
 import type { Row, Shop } from "../support/shop";
@@ -278,6 +278,42 @@ it("removes a station once the recipe, the order and the machine that named it a
   drop("equipment.equipment", saw.id);
   drop("bom.workcenter", station.id);
   expect(shop.refusal("bom.workcenter:get", station.id)).toBe("NOT_FOUND");
+});
+
+it("finds what names a record by an index, however many papers there are", () => {
+  const { shop } = tableShop();
+  const { db } = shop.engine.data;
+  const cards = [
+    ["party.contact", shop.firm("Demir A.Ş.")],
+    ["staff.employee", shop.save("staff.employee", { name: "Ali" })],
+    ["catalog.product", shop.product()],
+    ["bom.workcenter", shop.station()],
+  ] as const;
+  const asked = new Set<string>();
+  const { prepare } = db;
+  const watch = vi.spyOn(db, "prepare").mockImplementation((sql) => {
+    if (sql.startsWith("SELECT 1 FROM")) asked.add(sql);
+    return prepare.call(db, sql);
+  });
+  for (const [channel, { id, version }] of cards)
+    shop.call(`${channel}:remove`, { id, version });
+  watch.mockRestore();
+  expect(asked.size).toBeGreaterThan(10);
+  const scanned = [...asked].flatMap((sql) =>
+    (
+      db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all("x") as { detail: string }[]
+    ).flatMap(({ detail }) => /^SCAN (\S+)/u.exec(detail)?.[1] ?? [])
+  );
+  // Only what a workshop has a few thousand of at most is read whole: its recipes with their lines
+  // (l) and operations (p), its control plans, its breakdowns and its controls.
+  expect(scanned.toSorted()).toEqual([
+    "l",
+    "manufacturing_recipe",
+    "mfg_breakdown",
+    "mfg_control_plan",
+    "mfg_inspection",
+    "p",
+  ]);
 });
 
 it("opens what an older version left without its firm or its person, by the name they had", () => {

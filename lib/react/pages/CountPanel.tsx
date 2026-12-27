@@ -9,7 +9,7 @@ import { Input, Field, ScaledInput, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { NONE, quantity, RecordPicker, useRun, without } from "../kit";
+import { NONE, quantity, RecordPicker, refusal, useRun, without } from "../kit";
 import { col, FIXED, Lines, NUMERIC, openField } from "../parts";
 import { ScanBox } from "../scan";
 
@@ -66,10 +66,10 @@ const CountPanel = (): ReactElement => {
   );
   const scan = async (code: string): Promise<string> => {
     if (read === null)
-      throw new Error("Deponun listesi okunuyor. Birazdan yeniden okutun.");
+      throw refusal("Deponun listesi okunuyor. Birazdan yeniden okutun.");
     const found = await call<Scanned>("shell.scan.route", { code });
     if (found === null || !["lot", "product"].includes(found.kind))
-      throw new Error("Lot etiketini ya da ürünün barkodunu okutun.");
+      throw refusal("Lot etiketini ya da ürünün barkodunu okutun.");
     const isLot = found.kind === "lot";
     const line = sheet.find(({ lot, product }) =>
       isLot ? lot === found.id : product === found.id && lot === null
@@ -92,9 +92,7 @@ const CountPanel = (): ReactElement => {
       readonly lot_tracked: boolean;
     }>("catalog.product:get", lot?.product ?? found.id);
     if (card.lot_tracked && lot === null)
-      throw new Error(
-        `${card.name} lot lot sayılır, lotunun etiketini okutun.`
-      );
+      throw refusal(`${card.name} lot lot sayılır, lotunun etiketini okutun.`);
     setAdded((before) => [
       {
         warehouse,

@@ -17,17 +17,17 @@ const PAPERS = [
   {
     name: "sipariş ya da sevk",
     sql: `SELECT 1 FROM commercialdocument_document d JOIN party_account a ON a.id = d.account_id
-      WHERE a.contact_id = ? AND d.deleted_at IS NULL`,
+      WHERE a.contact_id = ? AND a.deleted_at IS NULL AND d.deleted_at IS NULL`,
   },
   {
     name: "fason gönderimi",
     sql: `SELECT 1 FROM mfg_outsource o JOIN party_account a ON a.id = o.vendor_id
-      WHERE a.contact_id = ? AND o.deleted_at IS NULL`,
+      WHERE a.contact_id = ? AND a.deleted_at IS NULL AND o.deleted_at IS NULL`,
   },
   {
     name: "uygunsuzluk",
     sql: `SELECT 1 FROM mfg_nonconformity n JOIN party_account a ON a.id = n.account_id
-      WHERE a.contact_id = ? AND n.deleted_at IS NULL`,
+      WHERE a.contact_id = ? AND a.deleted_at IS NULL AND n.deleted_at IS NULL`,
   },
 ] as const;
 

@@ -16,6 +16,7 @@ import {
   quantity,
   statusOf,
   useWrite,
+  refusal,
 } from "../kit";
 import type { Row } from "../kit";
 import {
@@ -83,7 +84,7 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
       readonly id: string;
     } | null>("shell.scan.route", { code: text });
     if (found?.kind === "package") {
-      if (!isPallet) throw new Error("Koli yalnız palete konur.");
+      if (!isPallet) throw refusal("Koli yalnız palete konur.");
       const box = await call<Row>("trace.package:get", found.id);
       const moved = await call<Row>("trace.package:save", {
         id: box.id,

@@ -1,3 +1,4 @@
+import { ProgramRefusalError } from "@handijitcom/app-kit";
 import {
   sayError,
   useEngine,
@@ -28,6 +29,10 @@ import { useRef, useState } from "react";
 /** 1 in `Qty4` and one lira in `Price4`. */
 const ONE = 10_000;
 const NONE = "–";
+
+/** A page's own "no", said in its words: `sayError` keeps the sentence of a refusal alone. */
+const refusal = (message: string): ProgramRefusalError =>
+  new ProgramRefusalError({ ok: false, code: "INVALID", message });
 
 type Row = Readonly<Record<string, unknown>> & {
   readonly id: string;
@@ -521,6 +526,7 @@ export {
   quantity,
   RecordBox,
   RecordPicker,
+  refusal,
   sayWarnings,
   statusOf,
   SUBCONTRACTORS,

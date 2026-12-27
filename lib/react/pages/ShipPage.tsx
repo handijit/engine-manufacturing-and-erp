@@ -14,7 +14,13 @@ import type { FC } from "react";
 import { useState } from "react";
 
 import { useFields } from "../form";
-import { CUSTOMERS, everyRow, RecordPicker, sayWarnings } from "../kit";
+import {
+  CUSTOMERS,
+  everyRow,
+  RecordPicker,
+  refusal,
+  sayWarnings,
+} from "../kit";
 import type { Row } from "../kit";
 import { actions, col, FIXED, Lines, RowButton } from "../parts";
 import type { Route } from "../routes";
@@ -114,7 +120,7 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
     ]);
     const code = row["code"] as string;
     if (row["status"] !== "closed")
-      throw new Error(
+      throw refusal(
         row["status"] === "open"
           ? `${code} henüz kapatılmadı. Önce kapatın.`
           : `${code} zaten sevk edilmiş.`
@@ -206,7 +212,7 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
     const found = await call<Scanned>("shell.scan.route", { code });
     if (found?.kind === "package") return addBox(found.id);
     if (found?.kind === "lot") return addLot(found.id);
-    throw new Error(
+    throw refusal(
       found === null
         ? "Bu kod kayıtlı değil."
         : "Lot etiketini ya da koliyi okutun."
@@ -261,7 +267,7 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
           land({ view: "shipment", id: answer.id }, "replace");
         } catch (failure) {
           const said = form.refuse(failure);
-          throw said === null ? new Error("İşaretli alanı düzeltin.") : failure;
+          throw said === null ? refusal("İşaretli alanı düzeltin.") : failure;
         }
       }}
       reads={[load]}
