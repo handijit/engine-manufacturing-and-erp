@@ -110,6 +110,7 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
     case "new-shipment":
       return (
         <ShipPage
+          key={`${route.order ?? ""}-${route.box ?? ""}`}
           {...(route.order === undefined ? {} : { order: route.order })}
           {...(route.box === undefined ? {} : { box: route.box })}
         />
@@ -133,6 +134,7 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
     case "new-receipt":
       return (
         <NewReceiptPage
+          key={route.order ?? ""}
           {...(route.order === undefined ? {} : { order: route.order })}
         />
       );

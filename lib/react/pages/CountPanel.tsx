@@ -31,17 +31,28 @@ const CountPanel = (): ReactElement => {
   const run = useRun();
   const [warehouse, setWarehouse] = useState<string | null>(null);
   const [typed, setTyped] = useState<Readonly<Record<string, number>>>({});
-  const [added, setAdded] = useState<readonly Counted[]>([]);
+  // Found by its label beside the sheet, in the warehouse it was read in.
+  const [added, setAdded] = useState<
+    readonly (Counted & { readonly warehouse: string | null })[]
+  >([]);
   const [note, setNote] = useState("");
   const [search, setSearch] = useState("");
   const load = useLoad(
-    () =>
-      warehouse === null
-        ? Promise.resolve([])
-        : call<readonly Counted[]>("stock.count.sheet", { warehouse }),
+    async () => ({
+      warehouse,
+      lines:
+        warehouse === null
+          ? []
+          : await call<readonly Counted[]>("stock.count.sheet", { warehouse }),
+    }),
     [warehouse]
   );
-  const sheet = [...added, ...(load.data ?? [])];
+  // The last warehouse's sheet stays with the load meanwhile: nothing is counted on it.
+  const read = load.data?.warehouse === warehouse ? load.data.lines : null;
+  const sheet = [
+    ...added.filter((line) => line.warehouse === warehouse),
+    ...(read ?? []),
+  ];
   const isDirty = Object.keys(typed).length > 0;
   useUnsavedWork(isDirty);
   const clear = (): void => {
@@ -53,7 +64,9 @@ const CountPanel = (): ReactElement => {
   const rows = sheet.filter(({ code, lotNo, name }) =>
     `${code} ${name} ${lotNo ?? ""}`.toLocaleLowerCase("tr-TR").includes(wanted)
   );
-  const read = async (code: string): Promise<string> => {
+  const scan = async (code: string): Promise<string> => {
+    if (read === null)
+      throw new Error("Deponun listesi okunuyor. Birazdan yeniden okutun.");
     const found = await call<Scanned>("shell.scan.route", { code });
     if (found === null || !["lot", "product"].includes(found.kind))
       throw new Error("Lot etiketini ya da ürünün barkodunu okutun.");
@@ -84,6 +97,7 @@ const CountPanel = (): ReactElement => {
       );
     setAdded((before) => [
       {
+        warehouse,
         product: card.id,
         code: card.code,
         name: card.name,
@@ -137,7 +151,7 @@ const CountPanel = (): ReactElement => {
           />
           {warehouse === null ? null : (
             <>
-              <ScanBox label="Lot ya da ürün okutun" onCode={read} />
+              <ScanBox label="Lot ya da ürün okutun" onCode={scan} />
               <Field label="Listede ara">
                 {(control) => (
                   <Input
@@ -154,7 +168,7 @@ const CountPanel = (): ReactElement => {
       </ContentCard>
       {warehouse === null ? null : (
         <PatternState
-          isLoading={load.isLoading && load.data === null}
+          isLoading={load.isLoading && read === null}
           error={load.error}
           onRetry={load.reload}
         >

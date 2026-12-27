@@ -372,7 +372,7 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
             request: { filters, limit: 50, grouping: null },
           }).total
         ).toBeGreaterThan(least);
-      const ask = (words: string, more: object, limit = 5_000): void =>
+      const ask = (words: string, more: object, limit = 1_000): void =>
         time(`report ${definition.title}${words}`, limit, () =>
           shop.call("dashboard.report.page", {
             id,
@@ -383,7 +383,7 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
             },
           })
         );
-      ask("", {}, 1_000);
+      ask("", {});
       // Through each of its filters by itself, over a year: a page is read by the index of
       // its order, so the few rows a filter keeps may cost all of them.
       const known = definition.filters ?? [];
@@ -392,7 +392,7 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
           .filter(({ type }) => type === "dateRange")
           .map(({ key }) => [key, { from: "2025-12-25", to: LATER }])
       );
-      if (Object.keys(wide).length > 0) ask(", a year", wide);
+      if (Object.keys(wide).length > 0) ask(", a year", wide, 3_000);
       for (const filter of known)
         if (filter.type === "search" || filter.type === "text")
           // Of nobody's: every row is looked at before it is known.

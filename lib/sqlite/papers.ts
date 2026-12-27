@@ -108,7 +108,7 @@ type Papers = {
     order: CommercialDocument | null,
     lines: readonly L[]
   ) => Chained<L>[];
-  /** What an order still waits for, by its line. */
+  /** What an order still waits for, by its line: nothing once it is cancelled. */
   readonly remaining: (
     order: CommercialDocument
   ) => ReadonlyMap<string, number>;
@@ -165,16 +165,18 @@ const createPapers = ({
   };
   const remaining: Papers["remaining"] = (order) =>
     new Map(
-      order.storedStatus === "final"
-        ? documents
-            .remaining(
-              order.id,
-              order.type === "sales_order"
-                ? "sales_dispatch"
-                : "purchase_dispatch"
-            )
-            .map(({ lineId, remaining: left }) => [lineId, left as number])
-        : order.lines.map(({ id, quantity }) => [id, quantity])
+      order.status === "cancelled"
+        ? order.lines.map(({ id }) => [id, 0])
+        : order.storedStatus === "final"
+          ? documents
+              .remaining(
+                order.id,
+                order.type === "sales_order"
+                  ? "sales_dispatch"
+                  : "purchase_dispatch"
+              )
+              .map(({ lineId, remaining: left }) => [lineId, left as number])
+          : order.lines.map(({ id, quantity }) => [id, quantity])
     );
   const issue: Papers["issue"] = ({ id, type }) => {
     outputs.render({

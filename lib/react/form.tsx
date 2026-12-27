@@ -4,6 +4,7 @@ import {
   useEngine,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
+import type { Load } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import {
   fieldProblem,
@@ -80,7 +81,7 @@ const useRefOptions = (): RefOptions => {
 const useRowNames = (
   fields: ActionFormProps["fields"],
   initial: ActionValues
-): Readonly<Record<string, string>> => {
+): Load<Readonly<Record<string, string>>> => {
   const { call, recordOf } = useEngine();
   const asked = Object.entries(fields).flatMap(([key, field]) =>
     field.kind === "rows"
@@ -96,7 +97,7 @@ const useRowNames = (
         )
       : []
   );
-  const names = useLoad(
+  return useLoad(
     async () =>
       Object.fromEntries(
         await Promise.all(
@@ -109,10 +110,11 @@ const useRowNames = (
       ),
     [JSON.stringify(asked)]
   );
-  return names.data ?? {};
 };
 
 type Fields = {
+  /** What the form shows is read from: nothing is written before the names of its rows. */
+  readonly reads: readonly Load<unknown>[];
   readonly values: ActionValues;
   readonly set: (values: ActionValues) => void;
   /** Checks the fields named (all when none is): whether they are as they should be. */
@@ -140,7 +142,7 @@ const useFields = ({
   const { validation } = useRecordTexts();
   const { recordOf } = useEngine();
   const options = useRefOptions();
-  const displays = useRowNames(fields, initial);
+  const names = useRowNames(fields, initial);
   const [values, setValues] = useState<ActionValues>(initial);
   const [problems, setProblems] = useState<Problems>({});
   const shown = Object.entries(fields).filter(([, field]) =>
@@ -149,6 +151,7 @@ const useFields = ({
   const only = (keys: readonly string[] | undefined) =>
     shown.filter(([key]) => keys?.includes(key) !== false);
   return {
+    reads: [names],
     values,
     set: (changed) => setValues((before) => ({ ...before, ...changed })),
     isValid: (keys) => {
@@ -220,7 +223,7 @@ const useFields = ({
               }}
               resolve={own}
               options={options}
-              displays={displays}
+              displays={names.data ?? {}}
               {...(problem === undefined ? {} : { error: problem })}
               {...(render === undefined ? {} : { render })}
             />
@@ -281,6 +284,7 @@ const ActionForm = ({
       error={error}
       onClose={onClose}
       onSubmit={submit}
+      reads={form.reads}
       size={size ?? width}
       {...(isDirty === undefined ? {} : { isDirty })}
       {...(description === undefined ? {} : { description })}

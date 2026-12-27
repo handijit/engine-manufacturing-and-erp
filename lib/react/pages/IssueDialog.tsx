@@ -174,6 +174,7 @@ const IssueDialog = ({
       isDirty={Object.keys(typed).length > 0}
       onClose={onClose}
       onSubmit={submit}
+      reads={[load]}
       testId="issue"
     >
       <div className="mfg-cards">

@@ -1,5 +1,9 @@
 import { today } from "@handijitcom/date";
-import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
+import {
+  sayError,
+  useEngine,
+  useLoad,
+} from "@handijitcom/app-kit/program-react";
 import {
   NewRecordPage,
   useLanding,
@@ -127,13 +131,13 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
     const closed = await everyRow<Row>(call, "trace.package", {
       filters: { status: ["closed"] },
     });
-    if (opened !== undefined) setBoxes([await boxOf(opened)]);
-    if (order === undefined) return { closed, lines: [], stands: [] };
+    const box = opened === undefined ? null : await boxOf(opened);
+    if (order === undefined)
+      return { box, closed, contact: null, lines: [], stands: [] };
     const [row, lines] = await Promise.all([
       call<Row>("orders.order:get", order),
       call<readonly OrderLine[]>("orders.progress", { order }),
     ]);
-    form.set({ contact: row["contact"] });
     const waiting = lines.filter(({ left }) => left > 0);
     const stands = await standsOf(
       call,
@@ -148,8 +152,16 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
         })
       )
     );
-    return { closed, lines: waiting, stands };
+    return { box, closed, contact: row["contact"], lines: waiting, stands };
   }, [order, opened]);
+  // Once: read again after a restore, it does not write over what is being typed.
+  const [isStarted, setStarted] = useState(false);
+  if (!isStarted && load.data !== null) {
+    const { box, contact } = load.data;
+    setStarted(true);
+    if (box !== null) setBoxes([box]);
+    if (contact !== null) form.set({ contact });
+  }
   const lines = load.data?.lines ?? [];
   const stands = [...(load.data?.stands ?? []), ...added];
   const boxed = boxes.flatMap((box) => box.lines);
@@ -252,6 +264,7 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
           throw said === null ? new Error("İşaretli alanı düzeltin.") : failure;
         }
       }}
+      reads={[load]}
       validate={() =>
         !form.isValid()
           ? "İşaretli alanları düzeltin."
@@ -292,7 +305,10 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
             filters={{ state: ["released"] }}
             value={null}
             onChange={(id) => {
-              if (id !== null) void addLot(id);
+              if (id !== null)
+                addLot(id).catch((error: unknown) => {
+                  toast.error(sayError(error));
+                });
             }}
           />
         ) : null}

@@ -150,6 +150,9 @@ const purchasingModule = (
           const left = papers.remaining(paper);
           return papers.linesOf(paper).map(({ head, line }) => {
             const waiting = left.get(line.id) as number;
+            // Only an order nothing came of is cancelled.
+            const received =
+              paper.status === "cancelled" ? 0 : line.quantity - waiting;
             return {
               line: line.id,
               product: head.productId,
@@ -159,8 +162,8 @@ const purchasingModule = (
               isLotTracked: head.isLotTracked,
               expiryKind: head.expiryKind,
               ordered: line.quantity,
-              received: line.quantity - waiting,
-              receivedRate: rateOf(line.quantity - waiting, line.quantity),
+              received,
+              receivedRate: rateOf(received, line.quantity),
               left: waiting,
               unitPrice: line.unitPrice,
             };

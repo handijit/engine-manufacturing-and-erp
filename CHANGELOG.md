@@ -15,6 +15,11 @@ All notable changes to this package are documented here. The format follows
   kaydet", "Yeni koli" and the ⋯ actions of the lists (`@handijitcom/app-kit` 8.25).
 - The reports by the day answer sooner over a long period: the day of an instant is worked out once a day, not once a
   row (`@handijitcom/report` 1.8.3).
+- The page of a cancelled order opens again, a customer's and a supplier's: it said "Belge zaten iptal edilmiş." and
+  showed nothing. Its lines say that nothing was sent or came and nothing is waited for.
+- A form writes nothing before what it shows is read, and nothing of the one chosen before: the count of another
+  warehouse, a receipt and a shipment of another order, "Malzeme çek" and every form with a table of rows. A read that
+  fails is said with "Yeniden dene" (`reads` of `@handijitcom/app-kit` 8.27).
 
 ## [1.0.1] - 2026-12-26
 

@@ -285,7 +285,9 @@ const ordersModule = (
               planned: live.reduce((sum, each) => sum + each.planned, 0),
               made,
               madeRate: live.length === 0 ? null : rateOf(made, line.quantity),
-              shipped: line.quantity - waiting,
+              // Only an order nothing left for is cancelled.
+              shipped:
+                paper.status === "cancelled" ? 0 : line.quantity - waiting,
               left: waiting,
               inStock: usable.get(head.variantId) ?? 0,
               toMake,

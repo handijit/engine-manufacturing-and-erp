@@ -1,5 +1,6 @@
 import { today } from "@handijitcom/date";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
+import type { Load } from "@handijitcom/app-kit/program-react";
 import {
   ContentCard,
   NewRecordPage,
@@ -36,12 +37,16 @@ const PAPER = ["contact", "date", "dispatchNo", "lines"] as const;
 const MORE = ["note"] as const;
 
 const ReceiptForm = ({
-  initial,
+  initial: read,
   order,
+  reads,
 }: {
   readonly order: string | undefined;
   readonly initial: ActionValues;
+  readonly reads: readonly Load<unknown>[];
 }): ReactElement => {
+  // Read again after a restore, the order does not write over what is being typed.
+  const [initial] = useState(read);
   const navigation = useNavigation<Route>();
   const land = useLanding<Route>();
   const { call } = useEngine();
@@ -143,6 +148,7 @@ const ReceiptForm = ({
           throw said === null ? new Error("İşaretli alanı düzeltin.") : failure;
         }
       }}
+      reads={[...reads, ...form.reads]}
       validate={() => (form.isValid() ? null : "İşaretli alanları düzeltin.")}
       hasMoreProblem={form.hasProblem(MORE)}
       more={<FormGrid>{form.draw({ keys: MORE })}</FormGrid>}
@@ -180,7 +186,7 @@ const NewReceiptPage: FC<{ readonly order?: string }> = ({ order }) => {
       onRetry={load.reload}
     >
       {load.data === null ? null : (
-        <ReceiptForm order={order} initial={load.data} />
+        <ReceiptForm order={order} initial={load.data} reads={[load]} />
       )}
     </PatternState>
   );

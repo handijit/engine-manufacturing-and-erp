@@ -60,11 +60,12 @@ const PRODUCTION_REPORTS: readonly ReportDefinition[] = [
     description: `Her gün, emir ve istasyon için sağlam ve fire adedi. ${LATER}`,
     keywords: "adet sağlam fire atölye",
     source: (values) => ({
-      sql: `SELECT report_day(g.at) || o.id AS id, report_day(g.at) AS day, t.code AS order_code, ${PRODUCT_SQL},
-        o.name AS operation, w.name AS station, SUM(${quantityOf("good")}) AS good,
-        SUM(${quantityOf("scrap")}) AS scrap
-      FROM mfg_operation_log g ${EVENT_JOIN}
-      WHERE ${COUNTED} AND ${IN_PERIOD} GROUP BY 1`,
+      // Added up first, so that the order and the product are looked up once a line of the report.
+      sql: `SELECT g.day || o.id AS id, g.day AS day, t.code AS order_code, ${PRODUCT_SQL},
+        o.name AS operation, w.name AS station, g.good AS good, g.scrap AS scrap
+      FROM (SELECT report_day(g.at) AS day, g.operation_id, SUM(${quantityOf("good")}) AS good,
+          SUM(${quantityOf("scrap")}) AS scrap
+        FROM mfg_operation_log g WHERE ${COUNTED} AND ${IN_PERIOD} GROUP BY 1, 2) g ${EVENT_JOIN}`,
       params: periodParams(values),
     }),
     rowKey: "id",
@@ -159,13 +160,17 @@ const PRODUCTION_REPORTS: readonly ReportDefinition[] = [
     source: (values) => ({
       sql: `SELECT day || person || unit AS id, day, person, unit, SUM(good) AS good, SUM(scrap) AS scrap,
         SUM(minutes) AS minutes
-      FROM (SELECT report_day(g.at) AS day, ${staffName("g.employee_id")} AS person, u.symbol AS unit,
-          ${quantityOf("good")} AS good, ${quantityOf("scrap")} AS scrap, 0 AS minutes
-        FROM mfg_operation_log g ${EVENT_JOIN}
-        WHERE ${COUNTED} AND g.employee_id IS NOT NULL AND ${IN_PERIOD}
-        UNION ALL SELECT report_day(g.at), ${staffName("g.employee_id")}, u.symbol, 0, 0,
-          IFNULL(g.minutes, 0)
-        FROM ${spansOf("'start', 'resume', 'down_end'", inPeriod)} g ${EVENT_JOIN} WHERE g.employee_id IS NOT NULL)
+      FROM (SELECT g.day, ${staffName("g.employee_id")} AS person, u.symbol AS unit, g.good, g.scrap, g.minutes
+        FROM (SELECT day, employee_id, operation_id, SUM(good) AS good, SUM(scrap) AS scrap,
+            SUM(minutes) AS minutes
+          FROM (SELECT report_day(g.at) AS day, g.employee_id, g.operation_id, ${quantityOf("good")} AS good,
+              ${quantityOf("scrap")} AS scrap, 0 AS minutes
+            FROM mfg_operation_log g
+            WHERE ${COUNTED} AND g.employee_id IS NOT NULL AND ${IN_PERIOD}
+            UNION ALL SELECT report_day(g.at), g.employee_id, g.operation_id, 0, 0, IFNULL(g.minutes, 0)
+            FROM ${spansOf("'start', 'resume', 'down_end'", inPeriod)} g
+            WHERE g.employee_id IS NOT NULL)
+          GROUP BY day, employee_id, operation_id) g ${EVENT_JOIN})
       GROUP BY day, person, unit`,
       // The goods' once, the minutes' three times.
       params: Array.from({ length: 4 }, () => periodParams(values)).flat(),
