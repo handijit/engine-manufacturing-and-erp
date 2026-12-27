@@ -35,8 +35,10 @@ const PAPERS = [
   },
   {
     name: "sipariş ya da sevk",
-    sql: `SELECT 1 FROM commercialdocument_line l JOIN product_variant v ON v.id = l.item_id
-      WHERE v.product_id = ?1 AND l.deleted_at IS NULL`,
+    // A draft that was removed leaves its lines: only a document that is there names a card.
+    sql: `SELECT 1 FROM product_variant v CROSS JOIN commercialdocument_line l ON l.item_id = v.id
+      JOIN commercialdocument_document d ON d.id = l.document_id
+      WHERE v.product_id = ?1 AND l.item_type = 'product.variant' AND l.deleted_at IS NULL AND d.deleted_at IS NULL`,
   },
   {
     name: "kontrol planı",

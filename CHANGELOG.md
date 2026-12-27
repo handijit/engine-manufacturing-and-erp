@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-27
+
+### Fixed
+
+- "Geri al" of a file asks of each record what "Sil" asks: a firm named in an order, an outsourced operation or a
+  nonconformity and an employee named in a production record stay, with the reason. They were removed.
+- A product and a station can be removed once the draft, the recipe or the order that named them is removed.
+- Giving goods back to a supplier who is gone, in a file of an older version, is refused in words.
+
 ## [1.0.2] - 2026-12-26
 
 ### Fixed

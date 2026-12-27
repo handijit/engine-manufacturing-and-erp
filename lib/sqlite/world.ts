@@ -14,12 +14,7 @@ import { createEmployeeService } from "@handijitcom/domain-employee/sqlite";
 import type { EmployeeService } from "@handijitcom/domain-employee/sqlite";
 import type { ManufacturingService } from "@handijitcom/domain-manufacturing";
 import { createManufacturingService } from "@handijitcom/domain-manufacturing/sqlite";
-import type {
-  Account,
-  AccountId,
-  Contact,
-  ContactId,
-} from "@handijitcom/domain-party";
+import type { AccountId, Contact, ContactId } from "@handijitcom/domain-party";
 import { contactRecordService } from "@handijitcom/domain-party/sqlite";
 import type {
   ContactRecordService,
@@ -263,8 +258,11 @@ const createWorld = (
   const employee = createEmployeeService(data, { contacts: party.contacts });
   const asset = createAssetService(data);
   const holderOf = (account: string): Contact => {
-    const { contactId } = party.accounts.get(account as AccountId) as Account;
-    return party.contacts.get(contactId) as Contact;
+    const owner = party.accounts.get(account as AccountId);
+    // A file of an older version may name a firm that is gone.
+    return owner === null
+      ? refuse("NOT_FOUND", "Firma bulunamadı; silinmiş olabilir.")
+      : (party.contacts.get(owner.contactId) as Contact);
   };
   const documents = createCommercialDocumentService(data, {
     types: [SUPPLIER_RETURN],

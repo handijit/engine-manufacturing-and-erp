@@ -61,8 +61,11 @@ const bomModule = (world: MfgWorld): OperationTable => {
     canRemove: ({ id }) => {
       if (
         read.one(
-          `SELECT 1 FROM manufacturing_operation WHERE work_center_id = ?1 AND deleted_at IS NULL
-            UNION ALL SELECT 1 FROM mfg_wo_operation WHERE workcenter_id = ?1 AND deleted_at IS NULL
+          // A recipe or a draft that was removed leaves its operations: only one that is there counts.
+          `SELECT 1 FROM manufacturing_operation p JOIN manufacturing_recipe r ON r.id = p.recipe_id
+              WHERE p.work_center_id = ?1 AND p.deleted_at IS NULL AND r.deleted_at IS NULL
+            UNION ALL SELECT 1 FROM mfg_wo_operation p JOIN mfg_work_order o ON o.id = p.work_order_id
+              WHERE p.workcenter_id = ?1 AND p.deleted_at IS NULL AND o.deleted_at IS NULL
             UNION ALL SELECT 1 FROM mfg_equipment WHERE workcenter_id = ?1 AND deleted_at IS NULL
             LIMIT 1`,
           id

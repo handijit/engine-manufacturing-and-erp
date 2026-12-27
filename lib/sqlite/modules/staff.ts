@@ -39,20 +39,24 @@ const staffModule = ({
           employee.staff.save({ id, version: card.version, code });
       },
     },
-  }) as unknown as RecordService;
+  }) as unknown as Required<Pick<RecordService, "undoInsert">> & RecordService;
+  const checkUnused = (id: string): void => {
+    if (MENTIONS.some((sql) => read.one(`${sql} LIMIT 1`, id) !== undefined))
+      refuse(
+        "WRONG_STATUS",
+        "Üretim kaydında adı geçen çalışan silinmez; Çalışıyor işaretini kaldırın."
+      );
+  };
   return record(EMPLOYEE as never, {
     ...service,
     remove: (item, previous) => {
-      if (
-        MENTIONS.some(
-          (sql) => read.one(`${sql} LIMIT 1`, item.id) !== undefined
-        )
-      )
-        refuse(
-          "WRONG_STATUS",
-          "Üretim kaydında adı geçen çalışan silinmez; Çalışıyor işaretini kaldırın."
-        );
+      checkUnused(item.id);
       service.remove(item, previous);
+    },
+    // A file taken back asks what "Sil" asks: a person a production record names stays.
+    undoInsert: (item, previous) => {
+      checkUnused(item.id);
+      service.undoInsert(item, previous);
     },
   });
 };

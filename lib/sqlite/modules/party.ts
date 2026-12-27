@@ -64,19 +64,27 @@ const partyModule = ({
           )
         ),
   });
+  const checkUnused = (id: string): void => {
+    const used = PAPERS.find(
+      ({ sql }) => read.one(`${sql} LIMIT 1`, id) !== undefined
+    );
+    if (used !== undefined)
+      refuse(
+        "WRONG_STATUS",
+        `Bu firma silinemez: ${used.name} içinde geçiyor.`
+      );
+  };
   return {
     ...record(CONTACT as never, {
       ...contacts,
       remove: (row, previous) => {
-        const used = PAPERS.find(
-          ({ sql }) => read.one(`${sql} LIMIT 1`, row.id) !== undefined
-        );
-        if (used !== undefined)
-          refuse(
-            "WRONG_STATUS",
-            `Bu firma silinemez: ${used.name} içinde geçiyor.`
-          );
+        checkUnused(row.id);
         contacts.remove(row, previous);
+      },
+      // A file taken back asks what "Sil" asks: a firm a paper names stays.
+      undoInsert: (row, previous) => {
+        checkUnused(row.id);
+        contacts.undoInsert(row, previous);
       },
     }),
     ...operationTable(operations, "party", {
