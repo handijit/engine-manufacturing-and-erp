@@ -80,6 +80,30 @@ describe("a choice with nothing in it", () => {
   });
 });
 
+describe("a card there already is", () => {
+  it.each([
+    ["Siparişler", /^Müşteriler/, "Yeni müşteri", "Yıldız Mobilya"],
+    ["Ürünler ve reçeteler", /^Tümü/, "Yeni ürün", "Meşe masa"],
+  ])("is opened from the name typed on %s", async (page, tab, add, name) => {
+    const shop = openShop();
+    shop.firm("Yıldız Mobilya");
+    shop.product({ name: "Meşe masa", type: "finished" });
+    show(shop);
+    await press("link", page);
+    await press("tab", tab);
+    await press("button", add);
+    const card = await last(add);
+    const field = within(card).getByRole("combobox", { name: /^Ad/ });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: name.slice(0, 3) } });
+    fireEvent.click(
+      await screen.findByRole("option", { name: new RegExp(name) })
+    );
+    await screen.findByRole("heading", { name: new RegExp(name) });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("a question before what is likely a slip", () => {
   it("is asked of goods over the order's plan", async () => {
     const shop = openShop();

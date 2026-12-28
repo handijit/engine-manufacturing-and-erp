@@ -39,6 +39,7 @@ import {
 } from "../kit";
 import type { ActionField } from "../form";
 import type { Page, Row } from "../kit";
+import { knownBy } from "../known";
 import { RecordList } from "../list";
 import { Movements } from "../movements";
 import { PapersCard } from "../papers";
@@ -210,6 +211,10 @@ const ProductsPage: FC<{
             ...form,
             title: "Yeni ürün",
             initial: current === "all" ? {} : { type: current },
+            renderField: knownBy("catalog.product", ["name"], (id) => {
+              steps.close();
+              navigation.navigate({ view: "product", id });
+            }),
             onSaved: ({ id, name }) => {
               void sayTwin(id, name as string);
               navigation.navigate({ view: "product", id });

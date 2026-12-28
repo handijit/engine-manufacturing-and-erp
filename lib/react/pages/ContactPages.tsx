@@ -5,6 +5,7 @@ import { ConfirmDialog } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 
 import { CUSTOMERS, Facts, loadingRecord, SUPPLIERS } from "../kit";
+import { knownBy } from "../known";
 import { RecordList } from "../list";
 import type { Frame } from "../list";
 import { act, Related, useTab } from "../parts";
@@ -66,6 +67,10 @@ const ContactList = ({
             title: `Yeni ${word}`,
             size: "standard",
             initial: { kind: side },
+            renderField: knownBy("party.contact", ["name", "phone"], (id) => {
+              steps.close();
+              navigation.navigate({ view: "contact", id });
+            }),
             onSaved: ({ id }) => navigation.navigate({ view: "contact", id }),
           }),
       }}
