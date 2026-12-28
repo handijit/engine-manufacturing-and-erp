@@ -167,10 +167,18 @@ const ReceiptForm = ({
 };
 
 /** Mal kabul: what a supplier brought, with its lots; of an order it starts from what is left. */
-const NewReceiptPage: FC<{ readonly order?: string }> = ({ order }) => {
+const NewReceiptPage: FC<{
+  readonly order?: string;
+  readonly contact?: string;
+}> = ({ contact, order }) => {
   const { call } = useEngine();
   const load = useLoad(async (): Promise<ActionValues> => {
-    if (order === undefined) return { date: today(), lines: [{}] };
+    if (order === undefined)
+      return {
+        ...(contact === undefined ? {} : { contact }),
+        date: today(),
+        lines: [{}],
+      };
     const [row, lines] = await Promise.all([
       call<Row>("purchasing.order:get", order),
       call<readonly OrderLine[]>("purchasing.order.detail", { order }),
@@ -186,7 +194,7 @@ const NewReceiptPage: FC<{ readonly order?: string }> = ({ order }) => {
           unitPrice,
         })),
     };
-  }, [order]);
+  }, [contact, order]);
   return (
     <PatternState
       isLoading={load.isLoading && load.data === null}
@@ -339,7 +347,9 @@ const ReceiptPage: FC<{ readonly id: string }> = ({ id }) => {
                     row={row}
                     fields={[
                       "contact_name",
+                      "contact_phone",
                       "date",
+                      "total",
                       "dispatch_no",
                       "order_number",
                       "note",
@@ -374,11 +384,13 @@ const ReceiptPage: FC<{ readonly id: string }> = ({ id }) => {
                       title="Kontroller"
                       filters={{ lot: lots }}
                       columns={[
-                        "code",
                         "product_name",
                         "lot_no",
-                        "opened_at",
                         "result",
+                        "opened_at",
+                        "completed_at",
+                        "inspector_name",
+                        "code",
                       ]}
                       empty="Gelen ürünlerin kontrol planı yok."
                     />
@@ -472,7 +484,13 @@ const SupplierReturnPage: FC<{ readonly id: string }> = ({ id }) => {
                   <Facts
                     record="supplier_return"
                     row={row}
-                    fields={["contact_name", "date", "dispatch_no", "note"]}
+                    fields={[
+                      "contact_name",
+                      "contact_phone",
+                      "date",
+                      "dispatch_no",
+                      "note",
+                    ]}
                     links={{
                       contact_name: () =>
                         navigation.navigate({

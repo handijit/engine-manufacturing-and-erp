@@ -167,7 +167,6 @@ const ProductsPage: FC<{
       fixed={fixed}
       filters={filters}
       columns={[
-        "code",
         "name",
         ...(current === "all" ? ["type"] : []),
         {
@@ -177,7 +176,11 @@ const ProductsPage: FC<{
           render: ({ on_hand: there, unit }: Row) =>
             quantity(there as number, unit),
         },
-        current === "raw" ? "purchase_price" : "standard_cost",
+        ...(current === "raw"
+          ? ["purchase_price"]
+          : current === "all"
+            ? ["sale_price", "standard_cost", "purchase_price"]
+            : ["sale_price", "standard_cost"]),
         {
           key: "state",
           label: "Durum",
@@ -191,6 +194,7 @@ const ProductsPage: FC<{
               NONE
             ),
         },
+        "code",
       ]}
       placeholder="Ürün adı, kodu ya da barkodu"
       empty={{

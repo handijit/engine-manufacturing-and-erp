@@ -330,13 +330,13 @@ const MaintenancePage: FC<{
           label="Makineler ve kalıplar"
           filters={filters}
           columns={[
-            "code",
             "name",
+            "state",
             "kind",
             "workcenter_name",
-            "meter",
             "next_on",
-            "state",
+            "meter",
+            "code",
           ]}
           placeholder="Makine ya da kalıp"
           empty={{
@@ -386,12 +386,16 @@ const BreakdownList = ({
       label="Arızalar"
       filters={filters}
       columns={[
-        "code",
         "equipment_name",
-        "workcenter_name",
         "description",
-        "reported_at",
         FIXED_COLUMN,
+        "work_done",
+        "fixed_by",
+        "workcenter_name",
+        "reported_at",
+        "reported_by",
+        "fixed_at",
+        "code",
       ]}
       placeholder="Makine ya da ne olduğu"
       empty={{ title: "Arıza yok." }}

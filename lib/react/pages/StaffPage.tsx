@@ -56,7 +56,6 @@ const StaffPage: FC<{ readonly tab?: string }> = ({ tab }) => {
       fixed={filters}
       columns={[
         "name",
-        "code",
         "title",
         "phone",
         // The other tabs are of one state: a click on it there would take the person off the list.
@@ -75,6 +74,7 @@ const StaffPage: FC<{ readonly tab?: string }> = ({ tab }) => {
               },
             ]
           : []),
+        "code",
       ]}
       placeholder="Ad, kod ya da telefon"
       empty={{

@@ -49,7 +49,8 @@ const outsourcingModule = (
     select:
       () => `t.code, a.contact_id AS vendor, c.name AS vendor_name, w.code AS order_code, o.name AS operation_name,
       p.name AS product_name, u.symbol AS unit, w.id AS "order", t.sent_qty, ${cameBack("good")} AS good_qty, ${cameBack("scrap")} AS scrap_qty,
-      t.sent_on, t.expected_on, t.returned_on, t.unit_price, NULLIF(t.dispatch_no, '') AS dispatch_no,
+      t.sent_on, t.expected_on, t.returned_on, t.unit_price,
+      NULLIF(CAST(ROUND(t.unit_price * t.sent_qty / 10000.0) AS INTEGER), 0) AS amount, NULLIF(t.dispatch_no, '') AS dispatch_no,
       NULLIF(t.note, '') AS note, t.status, ${isLate()} AS is_late`,
     joins: `JOIN party_account a ON a.id = t.vendor_id JOIN party_contact c ON c.id = a.contact_id
       JOIN mfg_wo_operation o ON o.id = t.operation_id JOIN mfg_work_order w ON w.id = o.work_order_id

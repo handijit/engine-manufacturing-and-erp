@@ -112,8 +112,10 @@ const workordersModule = (
       IFNULL(${LAST_GOOD}, ${RECEIVED}) AS good_qty,
       (SELECT IFNULL(SUM(x.scrap_qty), 0) FROM mfg_wo_operation o
         JOIN mfg_operation_total x ON x.operation_id = o.id
-        WHERE o.work_order_id = t.id AND o.deleted_at IS NULL) AS scrap_qty,
-      r.revision, d.number AS order_number, t.order_document_id AS customer_order, l.lot_no, t.output_lot_id AS lot,
+        WHERE o.work_order_id = t.id AND o.deleted_at IS NULL)
+        + (SELECT IFNULL(SUM(g.scrap_qty), 0) FROM mfg_posting g
+          WHERE g.work_order_id = t.id AND g.reversed_at IS NULL) AS scrap_qty,
+      r.revision, d.number AS order_number, c.name AS contact_name, t.order_document_id AS customer_order, l.lot_no, t.output_lot_id AS lot,
       (SELECT o.workcenter_id FROM mfg_wo_operation o WHERE o.work_order_id = t.id
         AND o.deleted_at IS NULL AND o.status <> 'done' ORDER BY o.seq LIMIT 1) AS workcenter,
       NULLIF(t.release_note, '') AS release_note, t.released_at, t.closed_at, ${isLate()} AS is_late,
@@ -121,6 +123,7 @@ const workordersModule = (
     joins: `JOIN product_product p ON p.id = t.product_id
       JOIN product_unit u ON u.id = p.base_unit_id JOIN manufacturing_recipe r ON r.id = t.bom_revision_id
       LEFT JOIN commercialdocument_document d ON d.id = t.order_document_id
+      LEFT JOIN party_account a ON a.id = d.account_id LEFT JOIN party_contact c ON c.id = a.contact_id
       LEFT JOIN stock_lot l ON l.id = t.output_lot_id`,
     booleans: ["is_late"],
     search: "(t.search || ' ' || p.search)",
@@ -195,6 +198,13 @@ const workordersModule = (
     );
     return rows.map((row) => ({
       ...row,
+      // Nothing more is made of an order that ended.
+      left_qty: ["closed", "cancelled"].includes(row["status"] as string)
+        ? null
+        : Math.max(
+            0,
+            (row["planned_qty"] as number) - (row["good_qty"] as number)
+          ),
       is_short: (needs.get(row.id) ?? []).some(({ missing }) => missing > 0),
     }));
   };
@@ -289,6 +299,11 @@ const workordersModule = (
         WHERE g.work_order_id = ? AND m.reverses_id IS NULL ORDER BY m.id`,
       order
     );
+    const reasons = new Map(
+      read
+        .all<{ id: string; name: string }>("SELECT id, name FROM mfg_reason")
+        .map(({ id, name }) => [id, name])
+    );
     return production.postingsOf(order).map((row) => ({
       id: row.id,
       kind: row.kind,
@@ -296,6 +311,8 @@ const workordersModule = (
       note: row.note,
       isReversed: row.reversed_at !== null,
       reverseReason: row["reverse_reason"],
+      scrap: row["scrap_qty"] as number,
+      scrapReason: reasons.get(row["scrap_reason_id"] as string) ?? null,
       /** Taken by itself for an entry: the two are taken back together. */
       isOfEntry: row.output_id !== null,
       lines: lines.filter(({ posting }) => posting === row.id),
@@ -376,6 +393,7 @@ const workordersModule = (
             log: logOf(id),
             postings: postingRows(id),
             received: production.receivedOf(id),
+            spoilt: production.spoiltOf(id),
             history: flow
               .history(id)
               .map(({ createdAt, reason: why, toState }) => ({
@@ -544,17 +562,39 @@ const workordersModule = (
       }),
       "workorders.receiveOutput": operation({
         input: inOrder.extend({
-          quantity: IN.quantity,
+          /** None: all of it was spoilt. */
+          quantity: IN.quantity.nullable().default(null),
+          /** What was spoilt, of an order without operations: they say their own. */
+          scrap: IN.quantity.nullable().default(null),
+          scrapReason: IN.id.nullable().default(null),
           warehouse: IN.id.nullable().default(null),
           expiresOn: IN.day.nullable().default(null),
           lotNo: z.string().trim().max(60).default(""),
           note: IN.note,
         }),
         write: true,
-        run: ({ expiresOn, lotNo, note, order: id, quantity, warehouse }) => {
+        run: ({
+          expiresOn,
+          lotNo,
+          note,
+          order: id,
+          quantity: entered,
+          scrap,
+          scrapReason,
+          warehouse,
+        }) => {
+          const quantity = entered ?? 0;
           const order = production.openOrder(id);
           const head = headOf(order.product_id);
+          if (quantity + (scrap ?? 0) === 0)
+            refuse("INVALID", "Giren miktarı ya da fireyi yazın.", {
+              field: "quantity",
+            });
           if (production.operationsOf(id).length > 0) {
+            if (scrap !== null)
+              refuse("INVALID", "Bu emrin firesi operasyon kaydında yazılır.", {
+                field: "scrap",
+              });
             const left = production.goodOf(id) - production.receivedOf(id);
             if (quantity > left)
               refuse(
@@ -563,34 +603,64 @@ const workordersModule = (
                 { field: "quantity", details: { left } }
               );
           }
-          const lot = outputLot(order, { expiresOn, lotNo });
+          if (
+            scrapReason !== null &&
+            read.one(
+              "SELECT 1 FROM mfg_reason WHERE id = ? AND kind = 'scrap' AND deleted_at IS NULL",
+              scrapReason
+            ) === undefined
+          )
+            refuse(
+              "INVALID",
+              "Bu neden fire nedeni değil; başka neden seçin.",
+              {
+                field: "scrapReason",
+              }
+            );
+          // What was spoilt is in no lot and on no shelf.
+          const lot =
+            quantity === 0
+              ? order.output_lot_id
+              : outputLot(order, { expiresOn, lotNo });
           if (lot !== order.output_lot_id) touch(id, { output_lot_id: lot });
-          const source = steps.post({ order: id, kind: "output", note });
-          stock.post(source, [
-            {
-              variantId: head.variantId,
-              warehouseId: (warehouse ??
-                order.output_warehouse_id ??
-                homeOf(head)) as WarehouseId,
-              lotId: lot as never,
-              direction: 1,
-              quantity: quantity as Qty4,
-              unitCost: costing.unitCostOf(head.productId) as Price4,
-              kind: "production_output",
+          const source = steps.post({
+            order: id,
+            kind: "output",
+            note,
+            scrap: {
+              quantity: scrap ?? 0,
+              reason: scrap === null ? null : scrapReason,
             },
-          ]);
+          });
+          if (quantity > 0)
+            stock.post(source, [
+              {
+                variantId: head.variantId,
+                warehouseId: (warehouse ??
+                  order.output_warehouse_id ??
+                  homeOf(head)) as WarehouseId,
+                lotId: lot as never,
+                direction: 1,
+                quantity: quantity as Qty4,
+                unitCost: costing.unitCostOf(head.productId) as Price4,
+                kind: "production_output",
+              },
+            ]);
           production.refresh(id);
           const warnings = steps.consume(id);
           return {
             posting: source.id,
             lot,
             lotNo: lot === null ? null : lots.require(lot).lotNo,
-            inspection: quality.expect({
-              product: head.productId,
-              stage: "final",
-              source: { type: ORDER_SOURCE, id },
-              lot,
-            }),
+            inspection:
+              quantity === 0
+                ? null
+                : quality.expect({
+                    product: head.productId,
+                    stage: "final",
+                    source: { type: ORDER_SOURCE, id },
+                    lot,
+                  }),
             warnings,
             isClosed: steps.settle(id),
           };

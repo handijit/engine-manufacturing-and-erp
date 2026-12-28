@@ -14,15 +14,31 @@ All notable changes to this package are documented here. The format follows
 - "Yeni müşteri", "Yeni tedarikçi", "Yeni ürün" and "Yeni çalışan" stand in the form that asks for one.
 - A past due date, more than planned, more than ordered and more than in stock are asked about, not refused.
 
+- "Mamul gir" of an order without operations takes what was spoilt ("Fire") and, if known, why: its material leaves the
+  stock, the order closes once good and spoilt are the plan, and "Fire nedenleri ve oranı" has it as "Mamul girişi". All
+  of it may be spoilt. `mfg_posting.scrap_qty` and `scrap_reason_id` (schema step 3).
+
+- `orders.order.discount` and `purchasing.order.discount`: a discount of the whole order, an amount or a rate. The totals
+  say subtotal, "İskonto (%10)" and total; an approved order's does not change, and says why.
+- A firm's page starts its order, its purchase order and its goods receipt with the firm filled in.
+
 ### Changed
 
+- The lists tell the work without the record being opened: whose, which goods, the amount, the discount, what is left and
+  the state first, then days, numbers and telephones; so do the tables on the records' pages. New fields: `work`,
+  `contact_phone`, `discount`, `discount_rate` of the papers, `contact_name` and `left_qty` of a work order, `last_work`,
+  `last_on` and `open_orders` of a firm, `amount` of an outsourced job, `contact_name` of a box.
+- Purchase orders and outsourced jobs open with all of them; the state is a filter to choose.
+- `total` of a paper without prices is null, not 0,00.
+- A paper leaves out a box nothing is written in; the föy and the picking list name the customer.
+- "Günlük çalışma (dakika)" of a station is asked no more; nothing read it. What was written stays in the file.
 - A saved PDF is named after the product, the firm or the machine, the paper and its number.
 - "Emri aç" instead of "Emri aç ve başlat". "Onayla" of a customer's order is a button on its page.
 - A new product is asked for less; the rest is on its page. A product with another's name is told.
-- Requires @handijitcom/app-kit ^8.30.0 and @handijitcom/ui ^4.29.0. `react-dom` is a peer dependency: the form of a new
+- Requires @handijitcom/app-kit ^8.31.1, @handijitcom/engine-kit ^2.33.0 and @handijitcom/ui ^4.31.0. `react-dom` is a peer dependency: the form of a new
   record opens over the one that asks for it.
-- Requires @handijitcom/domain-commercial-document ^2.29.0, @handijitcom/domain-party ^1.26.0,
-  @handijitcom/domain-employee ^1.9.0 and @handijitcom/domain-stock ^2.9.0.
+- Requires @handijitcom/domain-commercial-document ^2.30.0, @handijitcom/domain-party ^1.26.0,
+  @handijitcom/domain-employee ^1.10.0 and @handijitcom/domain-stock ^2.9.0.
 
 ### Fixed
 

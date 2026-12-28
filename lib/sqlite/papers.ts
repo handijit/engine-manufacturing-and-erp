@@ -14,12 +14,16 @@ import {
 } from "@handijitcom/engine-manufacturing-and-erp";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
+  columnReader,
   flagClause,
   inClause,
   rangeClause,
   tableView,
+  withColumns,
+  workText,
 } from "@handijitcom/engine-kit/sqlite";
 
+import { said as quantityText } from "./goods";
 import { refuse } from "./kit";
 import type { MfgWorld, ProductHead } from "./world";
 
@@ -318,6 +322,9 @@ const createPapers = ({
 const EVENT = (kinds: string): string =>
   `(SELECT e.kind FROM commercialdocument_event e WHERE e.document_id = t.id AND e.kind IN (${kinds})
     ORDER BY e.created_at DESC, e.id DESC LIMIT 1)`;
+const LINES = `commercialdocument_line x LEFT JOIN commercialdocument_line_progress g ON g.line_id = x.id
+    WHERE x.document_id = t.id AND x.deleted_at IS NULL`;
+const LEFT = "MAX(0, x.quantity - IFNULL(g.delivered_quantity, 0))";
 /** What a list says of any paper: whether it was cancelled, closed by hand, or is a draft. */
 const PAPER_SQL = {
   isCancelled: `${EVENT("'cancelled'")} IS NOT NULL`,
@@ -326,14 +333,15 @@ const PAPER_SQL = {
   /** The day the goods are due: as agreed since, else the order's own. */
   dueOn: "COALESCE(t.agreed_delivery_date, t.delivery_date)",
   /** The lines of a paper with what has moved of each, for a `FROM`. */
-  lines: `commercialdocument_line x LEFT JOIN commercialdocument_line_progress g ON g.line_id = x.id
-    WHERE x.document_id = t.id AND x.deleted_at IS NULL`,
-  left: "MAX(0, x.quantity - IFNULL(g.delivered_quantity, 0))",
+  lines: LINES,
+  left: LEFT,
+  isLeft: `EXISTS (SELECT 1 FROM ${LINES} AND ${LEFT} > 0)`,
   /** The order a shipment or a receipt fulfils. */
   orderNumber: `(SELECT o.number FROM commercialdocument_line x JOIN commercialdocument_line s ON s.id = x.source_line_id
     JOIN commercialdocument_document o ON o.id = s.document_id WHERE x.document_id = t.id AND x.deleted_at IS NULL LIMIT 1)`,
   orderId: `(SELECT s.document_id FROM commercialdocument_line x JOIN commercialdocument_line s ON s.id = x.source_line_id
     WHERE x.document_id = t.id AND x.deleted_at IS NULL LIMIT 1)`,
+  discount: "NULLIF(t.document_discount, 0) AS discount, t.discount_rate",
   /** The number of the irsaliye the goods left with, an e-İrsaliye's or a printed form's. */
   dispatchNo: "COALESCE(t.edocument_number, t.form_number)",
 } as const;
@@ -341,6 +349,21 @@ const PAPER_SQL = {
 /** The share of an order that has moved, line by line, in `Pct2`. */
 const MOVED_RATE = `(SELECT IFNULL(CAST(10000.0 * SUM(MIN(x.quantity, IFNULL(g.delivered_quantity, 0)))
     / NULLIF(SUM(x.quantity), 0) AS INTEGER), 0) FROM ${PAPER_SQL.lines})`;
+
+/** The goods of a paper, in the order they stand on it. */
+const goodsOf = (
+  paper: string
+): string => `SELECT json_group_array(json_array(x.description, x.quantity, u.symbol) ORDER BY x.position)
+    FROM commercialdocument_line x JOIN product_variant v ON v.id = x.item_id
+    JOIN product_product p ON p.id = v.product_id JOIN product_unit u ON u.id = p.base_unit_id
+    WHERE x.document_id = ${paper} AND x.deleted_at IS NULL`;
+/** "Masa 40 adet, Sandalye 160 adet +2" */
+const goodsText = (goods: string): string | null =>
+  workText(
+    (JSON.parse(goods) as [string, number, string][]).map(
+      ([name, quantity, unit]) => `${name} ${quantityText(quantity, { unit })}`
+    )
+  ) || null;
 
 type PaperView = {
   readonly type: PaperType;
@@ -361,10 +384,11 @@ const paperView = (
 ): Required<Pick<RecordService, "find" | "get" | "list">> => {
   const said = (part: string | (() => string)): string =>
     typeof part === "string" ? part : part();
-  return tableView(data, {
+  const view = tableView(data, {
     table: COMMERCIAL_DOCUMENT_TABLES.document,
     select:
       () => `t.number, t.date, t.note, a.contact_id AS contact, c.name AS contact_name,
+      NULLIF(c.phone_e164, '') AS contact_phone, NULLIF(t.subtotal, 0) AS total,
       (SELECT COUNT(*) FROM commercialdocument_line x WHERE x.document_id = t.id AND x.deleted_at IS NULL) AS line_count,
       (${said(status)}) AS status, ${late === undefined ? "" : `(${late()}) AS is_late,`} ${isOfOrder ? `${PAPER_SQL.orderNumber} AS order_number, ${PAPER_SQL.orderId} AS "order",` : ""}
       ${said(select)}`,
@@ -392,6 +416,16 @@ const paperView = (
     },
     ...(read === undefined ? {} : { read }),
   });
+  return withColumns(view, {
+    columns: ["work"],
+    read: columnReader(
+      data,
+      `SELECT value AS id, (${goodsOf("value")}) AS goods FROM json_each(?1)`,
+      ({ goods }) => ({
+        work: goodsText(goods as string),
+      })
+    ),
+  });
 };
 
 /** A share in `Pct2`, never over the whole. */
@@ -400,6 +434,8 @@ const rateOf = (part: number, whole: number): number =>
 
 export type { AskedLine, Papers, PaperType };
 export {
+  goodsOf,
+  goodsText,
   createPapers,
   MOVED_RATE,
   PAPER_SOURCE,

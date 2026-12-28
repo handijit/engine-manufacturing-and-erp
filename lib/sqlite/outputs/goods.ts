@@ -56,7 +56,7 @@ const OUTSOURCE_SLIP = paper(
     fields(
       ["Firma", "{{job.vendor_name}}", 2],
       ["Gönderim", "{{job.sent_on | day}}"],
-      ["Beklenen dönüş", '{{job.expected_on | day | default:"–"}}'],
+      ["Beklenen dönüş", "{{job.expected_on | day}}"],
       ["Üretim emri", "{{job.order_code}}"],
       ["Ürün", "{{product}}", 2],
       ["Yapılacak iş", "{{job.operation_name}}"]
@@ -88,10 +88,10 @@ const GENEALOGY = paper(OUTPUT.genealogy, [
     ["Lot", "{{lot.lot_no}}"],
     ["Ürün", "{{lot.product_name}}", 2],
     ["Durum", "{{state}}"],
-    ["Stoğa giriş", '{{lot.came_on | day | default:"–"}}'],
-    ["Üretim", '{{lot.produced_on | day | default:"–"}}'],
-    ["{{expiryName}}", '{{lot.expires_on | day | default:"–"}}'],
-    ["Tedarikçi", '{{lot.supplier_name | default:"–"}}'],
+    ["Stoğa giriş", "{{lot.came_on | day}}"],
+    ["Üretim", "{{lot.produced_on | day}}"],
+    ["{{expiryName}}", "{{lot.expires_on | day}}"],
+    ["Tedarikçi", "{{lot.supplier_name}}"],
     ["Rapor tarihi", "{{printedOn | day}}"]
   ),
   table(

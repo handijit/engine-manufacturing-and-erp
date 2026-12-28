@@ -7,7 +7,7 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import { ContentCard, PatternState } from "@handijitcom/app-kit/react";
-import { FormGrid, formatMoney } from "@handijitcom/ui";
+import { FormGrid, formatMoney, formatPercent } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -18,6 +18,9 @@ type Totals = {
   /** The VAT rate of each card on it, by its variant. */
   readonly cardRates: Readonly<Record<string, Pct2>>;
   readonly subtotal: number;
+  /** What the discount of the whole order comes to, and its rate when it is one. */
+  readonly discount: number;
+  readonly discountRate: number | null;
   readonly vat: number;
   readonly withholding: number;
   readonly payable: number;
@@ -93,7 +96,20 @@ const OrderVat = ({
               isReadOnly={!isDraft}
             />
             <FormGrid>
-              <Fact label="Ara toplam" value={formatMoney(data.subtotal)} />
+              <Fact
+                label="Ara toplam"
+                value={formatMoney(data.subtotal + data.discount)}
+              />
+              {data.discount === 0 ? null : (
+                <Fact
+                  label={
+                    data.discountRate === null
+                      ? "İskonto"
+                      : `İskonto (${formatPercent(data.discountRate / 100)})`
+                  }
+                  value={formatMoney(-data.discount)}
+                />
+              )}
               <Fact label="KDV" value={formatMoney(data.vat)} />
               {data.withholding === 0 ? null : (
                 <Fact

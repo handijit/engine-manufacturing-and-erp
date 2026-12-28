@@ -12,12 +12,11 @@ import type { OrderRow, Production } from "../production/orders";
 import { productRef } from "../recipes";
 import type { MfgWorld } from "../world";
 
-const IS_LEFT = `EXISTS (SELECT 1 FROM ${PAPER_SQL.lines} AND ${PAPER_SQL.left} > 0)`;
 const HAS_COME = `EXISTS (SELECT 1 FROM ${PAPER_SQL.lines} AND IFNULL(g.delivered_quantity, 0) > 0)`;
 const STATUS = `CASE
     WHEN ${PAPER_SQL.isCancelled} THEN 'cancelled'
     WHEN ${PAPER_SQL.isDraft} THEN 'draft'
-    WHEN NOT ${IS_LEFT} THEN 'received'
+    WHEN NOT ${PAPER_SQL.isLeft} THEN 'received'
     WHEN ${PAPER_SQL.isClosed} THEN 'closed'
     WHEN ${HAS_COME} THEN 'partly' ELSE 'waiting' END`;
 
@@ -36,11 +35,11 @@ const purchasingModule = (
 
   const view = paperView(world, {
     type: "purchase_order",
-    select: `${PAPER_SQL.dueOn} AS due_on, t.subtotal AS total, ${MOVED_RATE} AS received_rate`,
+    select: `${PAPER_SQL.dueOn} AS due_on, ${PAPER_SQL.discount}, ${MOVED_RATE} AS received_rate`,
     status: STATUS,
     late: () =>
       `IFNULL(${PAPER_SQL.dueOn} < '${clock.today()}', 0) AND NOT ${PAPER_SQL.isCancelled}
-        AND NOT ${PAPER_SQL.isClosed} AND ${IS_LEFT}`,
+        AND NOT ${PAPER_SQL.isClosed} AND ${PAPER_SQL.isLeft}`,
     read: ({ id }) => ({
       lines: papers
         .linesOf(papers.get(id, "purchase_order"))
@@ -143,6 +142,7 @@ const purchasingModule = (
       "purchasing.order.reopen": steps.reopen,
       "purchasing.order.totals": steps.totals,
       "purchasing.order.vat": steps.vat,
+      "purchasing.order.discount": steps.discount,
       "purchasing.order.detail": operation({
         input: inOrder,
         run: ({ order }) => {
@@ -166,6 +166,7 @@ const purchasingModule = (
               receivedRate: rateOf(received, line.quantity),
               left: waiting,
               unitPrice: line.unitPrice,
+              amount: line.grossAmount - line.lineDiscount,
             };
           });
         },

@@ -58,9 +58,9 @@ const traceModule = (
   const table = tableRecord(data, {
     table: MFG_TABLE.package,
     select:
-      "t.code, t.kind, t.parent_id AS parent, t.status, d.number AS shipment_number",
-    joins:
-      "LEFT JOIN commercialdocument_document d ON d.id = t.shipment_document_id",
+      "t.code, t.kind, t.parent_id AS parent, t.status, d.number AS shipment_number, c.name AS contact_name",
+    joins: `LEFT JOIN commercialdocument_document d ON d.id = t.shipment_document_id
+      LEFT JOIN party_account a ON a.id = d.account_id LEFT JOIN party_contact c ON c.id = a.contact_id`,
     name: "t.code",
     keys: { code: "code_key" },
     sorts: { code: "t.code" },

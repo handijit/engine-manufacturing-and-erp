@@ -16,6 +16,7 @@ import {
   CUSTOMERS,
   Facts,
   loadingRecord,
+  amount,
   NONE,
   quantity,
   statusOf,
@@ -31,6 +32,7 @@ import {
   FIXED,
   Lines,
   Link,
+  MONEY,
   MOVED,
   NUMERIC,
   Related,
@@ -44,13 +46,18 @@ import { customerOnly } from "../refs";
 import { ContactList } from "./ContactPages";
 
 const ORDER_COLUMNS = [
-  "number",
   "contact_name",
-  "due_on",
-  "line_count",
+  "work",
+  "total",
+  "discount",
   "made_rate",
   "shipped_rate",
   "status",
+  "due_on",
+  "number",
+  "date",
+  "contact_phone",
+  "customer_ref",
 ] as const;
 
 /** Siparişler: what customers want, how far each is, what was sent, and the customers. */
@@ -113,13 +120,17 @@ const OrdersPage: FC<{
         record="shipment"
         label="Sevkler"
         columns={[
-          "number",
           "contact_name",
+          "work",
+          "total",
+          "status",
           "date",
+          "number",
           "order_number",
           "package_count",
           "dispatch_no",
-          "status",
+          "plate",
+          "contact_phone",
         ]}
         placeholder="Sevk no, irsaliye no ya da müşteri"
         empty={{
@@ -183,6 +194,8 @@ type Progress = {
   readonly name: string;
   readonly unit: string;
   readonly ordered: number;
+  readonly unitPrice: number;
+  readonly amount: number;
   readonly planned: number;
   readonly made: number;
   /** Null while no work order makes the line. */
@@ -276,7 +289,7 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           CUSTOMER_ORDER_STATUS_OPTIONS,
           status
         )}
-        meta={`Termin ${textOfField(fields["due_on"] as never, row["due_on"], row)}${row["is_late"] === true ? " · termini geçti" : ""}`}
+        meta={`${row["total"] === null ? "" : `${textOfField(fields["total"] as never, row["total"], row)} + KDV · `}Termin ${textOfField(fields["due_on"] as never, row["due_on"], row)}${row["is_late"] === true ? " · termini geçti" : ""}`}
         back={back}
         {...(!isLive
           ? {}
@@ -415,10 +428,12 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 fields={[
                   "number",
                   "contact_name",
+                  "contact_phone",
                   "customer_ref",
                   "date",
                   "due_on",
                   "total",
+                  ...(row["discount"] === null ? [] : ["discount"]),
                   "made_rate",
                   "shipped_rate",
                   "note",
@@ -468,6 +483,18 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                         "Sipariş",
                         ({ ordered, unit }) => quantity(ordered, unit),
                         NUMERIC
+                      ),
+                      col(
+                        "price",
+                        "Birim fiyat (KDV hariç)",
+                        ({ unitPrice }) => amount(unitPrice),
+                        MONEY
+                      ),
+                      col(
+                        "amount",
+                        "Tutar (KDV hariç)",
+                        (line) => amount(line.amount * 100),
+                        MONEY
                       ),
                       col(
                         "made",
@@ -572,7 +599,16 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 record="shipment"
                 title="Sevkler"
                 filters={{ order: [id] }}
-                columns={["number", "date", "dispatch_no", "status"]}
+                columns={[
+                  "work",
+                  "total",
+                  "status",
+                  "date",
+                  "number",
+                  "package_count",
+                  "dispatch_no",
+                  "plate",
+                ]}
                 empty="Bu siparişten sevk yapılmadı."
               />
             ),
@@ -683,8 +719,10 @@ const ShipmentPage: FC<{ readonly id: string }> = ({ id }) => {
                 fields={[
                   "number",
                   "contact_name",
+                  "contact_phone",
                   "date",
                   "order_number",
+                  "total",
                   "dispatch_no",
                   "plate",
                   "driver",

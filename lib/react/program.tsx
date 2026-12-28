@@ -136,6 +136,7 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
         <NewReceiptPage
           key={route.order ?? ""}
           {...(route.order === undefined ? {} : { order: route.order })}
+          {...(route.contact === undefined ? {} : { contact: route.contact })}
         />
       );
     case "supplier-return":

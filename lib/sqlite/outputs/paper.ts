@@ -16,13 +16,15 @@ type Cell = {
   readonly isNumber?: boolean;
 };
 
+/** The boxes of a head; one whose value is empty is left out, never printed as a dash. */
 const fields = (...boxes: readonly Field[]): string =>
   `<div class="hd-boxes">
 ${boxes
-  .map(
-    ([label, value, span]) =>
-      `<div class="hd-field${span === undefined ? "" : ` hd-field--${String(span)}`}"><span class="hd-field__label">${label}</span><span class="hd-field__value">${value}</span></div>`
-  )
+  .map(([label, value, span]) => {
+    const box = `<div class="hd-field${span === undefined ? "" : ` hd-field--${String(span)}`}"><span class="hd-field__label">${label}</span><span class="hd-field__value">${value}</span></div>`;
+    const name = /^\{\{([\w.]+)[^}]*\}\}$/.exec(value)?.[1];
+    return name === undefined ? box : `{{#if ${name}}}${box}{{/if}}`;
+  })
   .join("\n")}
 </div>`;
 

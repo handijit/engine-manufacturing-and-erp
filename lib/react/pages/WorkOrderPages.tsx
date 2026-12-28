@@ -55,14 +55,17 @@ import type { Material } from "./IssueDialog";
 type Filters = Readonly<Record<string, unknown>>;
 
 const COLUMNS = [
-  "code",
   "product_name",
+  "contact_name",
   "planned_qty",
   "good_qty",
+  "left_qty",
   "scrap_qty",
-  "due_on",
   "status",
+  "due_on",
+  "code",
   "order_number",
+  "lot_no",
 ] as const;
 
 /** Prints an order's föy with its product's drawings. */
@@ -216,6 +219,8 @@ type Posting = {
   readonly isReversed: boolean;
   readonly reverseReason: string;
   readonly isOfEntry: boolean;
+  readonly scrap: number;
+  readonly scrapReason: string | null;
   readonly lines: readonly {
     readonly name: string;
     readonly unit: string;
@@ -255,6 +260,8 @@ type Detail = {
   readonly log: readonly LogLine[];
   readonly postings: readonly Posting[];
   readonly received: number;
+  /** What the entries say was spoilt; the operations' scrap is theirs. */
+  readonly spoilt: number;
   readonly history: readonly {
     readonly at: string;
     readonly status: string;
@@ -415,8 +422,16 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
       <RecordPage {...loadingRecord({ title: "Üretim emri", back, load })} />
     );
   const { detail, row } = load.data;
-  const { cost, history, log, materials, operations, postings, received } =
-    detail;
+  const {
+    cost,
+    history,
+    log,
+    materials,
+    operations,
+    postings,
+    received,
+    spoilt,
+  } = detail;
   const code = row["code"] as string;
   const status = row["status"] as string;
   const unit = row["unit"];
@@ -424,7 +439,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const order = { order: id };
   const last = operations.at(-1);
   const toReceive =
-    (last === undefined ? (row["planned_qty"] as number) : last.good) -
+    (last === undefined ? (row["planned_qty"] as number) - spoilt : last.good) -
     received;
   // The rest goes by the recipe as the goods come in.
   const isToIssue = materials.some(
@@ -489,19 +504,40 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         submitLabel: "Mamulü gir",
         done: "Mamul depoya girdi.",
         // With operations the last one says how many there are, and the rest is refused.
-        confirm: ({ quantity: entered }) =>
-          last === undefined && (entered as number) > toReceive
-            ? `Emir ${quantity(row["planned_qty"] as number, unit)} için açıldı, bu girişle ${quantity(received + (entered as number), unit)} olur. Fazlasının malzemesi de stoktan düşer.`
-            : null,
+        confirm: ({ quantity: entered, scrap }) => {
+          const made = ((entered ?? 0) as number) + ((scrap ?? 0) as number);
+          return last === undefined && made > toReceive
+            ? `Emir ${quantity(row["planned_qty"] as number, unit)} için açıldı, bu girişle ${quantity(received + spoilt + made, unit)} olur. Fazlasının malzemesi de stoktan düşer.`
+            : null;
+        },
         more: ["warehouse", "note"],
         fields: {
           quantity: {
             kind: "number",
             label: `Miktar (${unit as string})`,
             scale: "qty4",
-            required: true,
-            min: 1,
+            // All of it may have been spoilt.
+            ...(last === undefined ? { min: 0 } : { required: true, min: 1 }),
           },
+          ...(last === undefined
+            ? {
+                scrap: {
+                  kind: "number",
+                  label: `Fire (${unit as string})`,
+                  scale: "qty4",
+                  min: 0,
+                  help: "Bozuk çıkan. Malzemesi stoktan düşer, depoya girmez.",
+                } as const,
+                scrapReason: {
+                  kind: "ref",
+                  label: "Fire nedeni",
+                  record: "reason",
+                  display: "name",
+                  table: "mfg_reason",
+                  filters: { kind: ["scrap"] },
+                } as const,
+              }
+            : {}),
           ...(product["lot_tracked"] === true && row["lot_no"] === null
             ? {
                 lotNo: {
@@ -538,9 +574,14 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           quantity: toReceive > 0 ? toReceive : null,
           warehouse: row["warehouse"],
         },
-        input: ({ lotNo, note, ...values }) => ({
+        input: ({ lotNo, note, quantity: entered, scrap, ...values }) => ({
           ...order,
           ...values,
+          // Nothing and none are the same here.
+          quantity: entered === 0 ? null : entered,
+          ...(last === undefined
+            ? { scrap: scrap === 0 ? null : (scrap ?? null) }
+            : {}),
           lotNo: lotNo ?? "",
           note: note ?? "",
         }),
@@ -576,7 +617,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             : last === undefined && toReceive > 0
               ? { label: "Mamul gir", onClick: receive }
               : // Less than planned was made and nothing goes on: it is closed by hand.
-                status === "completed" && received > 0
+                status === "completed" && received + spoilt > 0
                 ? { label: "Kapat", onClick: close }
                 : undefined;
 
@@ -588,8 +629,14 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         reference={code}
         status={statusOf("work_order", WORK_ORDER_STATUS_OPTIONS, status)}
         meta={[
+          ...(row["contact_name"] === null
+            ? []
+            : [row["contact_name"] as string]),
           quantity(row["planned_qty"] as number, unit),
           `Sağlam ${quantity(row["good_qty"] as number, unit)}`,
+          ...((row["scrap_qty"] as number) > 0
+            ? [`Fire ${quantity(row["scrap_qty"] as number, unit)}`]
+            : []),
           ...(row["is_late"] === true ? ["Termini geçti"] : []),
           ...(row["is_short"] === true ? ["Eksik malzeme"] : []),
         ].join(" · ")}
@@ -717,9 +764,11 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   "product_name",
                   "planned_qty",
                   "good_qty",
+                  "left_qty",
                   "scrap_qty",
                   "due_on",
                   "priority",
+                  "contact_name",
                   "order_number",
                   "revision",
                   "lot_no",
@@ -776,9 +825,9 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                           ]}
                         />
                       )),
-                      col("lines", "Ürünler", ({ lines }) =>
-                        lines
-                          .map((line) =>
+                      col("lines", "Ürünler", ({ lines, scrap, scrapReason }) =>
+                        [
+                          ...lines.map((line) =>
                             [
                               line.name,
                               line.lotNo,
@@ -786,8 +835,13 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                             ]
                               .filter(Boolean)
                               .join(" · ")
-                          )
-                          .join(", ")
+                          ),
+                          ...(scrap > 0
+                            ? [
+                                `Fire ${quantity(scrap, unit)} (${scrapReason ?? "nedeni yazılmadı"})`,
+                              ]
+                            : []),
+                        ].join(", ")
                       ),
                       col(
                         "note",
@@ -1033,12 +1087,14 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                         title="Kontroller"
                         filters={{ order: [id] }}
                         columns={[
-                          "code",
                           "plan_name",
-                          "stage",
                           "lot_no",
-                          "opened_at",
                           "result",
+                          "stage",
+                          "opened_at",
+                          "completed_at",
+                          "inspector_name",
+                          "code",
                         ]}
                         empty="Bu emirde kontrol yok."
                       />
@@ -1047,11 +1103,14 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                         title="Uygunsuzluklar"
                         filters={{ order: [id] }}
                         columns={[
-                          "code",
-                          "opened_at",
+                          "description",
                           "quantity",
                           "decision",
                           "status",
+                          "origin",
+                          "lot_no",
+                          "opened_at",
+                          "code",
                         ]}
                         empty="Bu emirde uygunsuzluk yok."
                       />

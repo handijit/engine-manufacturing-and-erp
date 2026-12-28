@@ -66,6 +66,13 @@ const WORK_ORDER = defineRecord({
       scale: "qty4",
       readOnly: true,
     },
+    left_qty: {
+      kind: "number",
+      label: "Kalan",
+      scale: "qty4",
+      readOnly: true,
+    },
+    contact_name: { kind: "text", label: "Müşteri", readOnly: true },
     revision: { kind: "integer", label: "Reçete sürümü", readOnly: true },
     workcenter: {
       kind: "ref",
@@ -88,14 +95,17 @@ const WORK_ORDER = defineRecord({
   title: "code",
   list: {
     columns: [
-      { field: "code" },
       { field: "product_name" },
+      { field: "contact_name", sortable: false },
       { field: "planned_qty", sortable: false },
       { field: "good_qty", sortable: false },
+      { field: "left_qty", sortable: false },
       { field: "scrap_qty", sortable: false },
-      { field: "due_on" },
       { field: "status", sortable: false },
+      { field: "due_on" },
+      { field: "code" },
       { field: "order_number", sortable: false },
+      { field: "lot_no", sortable: false },
     ],
     defaultSort: { field: "code", direction: "desc" },
     filters: [
@@ -136,14 +146,18 @@ const WORK_ORDER = defineRecord({
   },
   export: {
     columns: [
-      "code",
       "product_name",
+      "contact_name",
       "planned_qty",
       "good_qty",
+      "left_qty",
       "scrap_qty",
-      "due_on",
       "status",
+      "due_on",
+      "code",
       "order_number",
+      "lot_no",
+      "note",
     ],
   },
 });

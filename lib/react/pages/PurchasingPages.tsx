@@ -15,6 +15,7 @@ import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
 import {
+  amount,
   day,
   Facts,
   loadingRecord,
@@ -273,7 +274,6 @@ const PurchasingPage: FC<{
         id: "orders",
         label: "Siparişler",
         record: "purchasing.order",
-        filters: { status: ["draft", "waiting", "partly"] },
       },
       {
         id: "suppliers",
@@ -292,14 +292,18 @@ const PurchasingPage: FC<{
       frame={frame}
       record="purchase_order"
       label="Alış siparişleri"
-      filters={filters ?? { status: ["draft", "waiting", "partly"] }}
+      filters={filters}
       columns={[
-        "number",
         "contact_name",
-        "due_on",
-        "line_count",
+        "work",
+        "total",
+        "discount",
         "received_rate",
         "status",
+        "due_on",
+        "number",
+        "date",
+        "contact_phone",
       ]}
       placeholder="Sipariş no ya da tedarikçi"
       empty={{
@@ -336,7 +340,8 @@ type Line = {
   readonly received: number;
   readonly receivedRate: number;
   readonly left: number;
-  readonly unitPrice: number | null;
+  readonly unitPrice: number;
+  readonly amount: number;
 };
 
 /** Alış siparişi: what was asked of a supplier and how much of it came. */
@@ -388,11 +393,14 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           PURCHASE_ORDER_STATUS_OPTIONS,
           status
         )}
-        meta={
+        meta={[
+          ...(row["total"] === null
+            ? []
+            : [`${price((row["total"] as number) * 100)} + KDV`]),
           row["due_on"] === null
             ? day(row["date"])
-            : `${day(row["due_on"])} bekleniyor${row["is_late"] === true ? ", gecikti" : ""}`
-        }
+            : `${day(row["due_on"])} bekleniyor${row["is_late"] === true ? ", gecikti" : ""}`,
+        ].join(" · ")}
         back={back}
         {...(isDraft || isLive
           ? {
@@ -510,9 +518,11 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                     row={row}
                     fields={[
                       "contact_name",
+                      "contact_phone",
                       "date",
                       "due_on",
                       "total",
+                      ...(row["discount"] === null ? [] : ["discount"]),
                       "received_rate",
                       "note",
                     ]}
@@ -570,7 +580,13 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       col(
                         "price",
                         "Birim fiyat (KDV hariç)",
-                        ({ unitPrice }) => price(unitPrice),
+                        ({ unitPrice }) => amount(unitPrice),
+                        MONEY
+                      ),
+                      col(
+                        "amount",
+                        "Tutar (KDV hariç)",
+                        (line) => amount(line.amount * 100),
                         MONEY
                       ),
                     ]}
@@ -596,7 +612,14 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 record="receipt"
                 title="Mal kabuller"
                 filters={{ order: [id] }}
-                columns={["number", "date", "dispatch_no", "status"]}
+                columns={[
+                  "work",
+                  "total",
+                  "status",
+                  "date",
+                  "number",
+                  "dispatch_no",
+                ]}
                 empty="Bu siparişten mal gelmedi."
               />
             ),

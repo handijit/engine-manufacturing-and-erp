@@ -181,6 +181,9 @@ const price = (value: number | null | undefined): string =>
   value === null || value === undefined
     ? NONE
     : formatMoney(Math.round(value / 100));
+/** A price as a table shows it: nothing written where none was given. */
+const amount = (value: number | null): string =>
+  value === null || value === 0 ? NONE : price(value);
 /** A day, an instant or a word as the page shows it; "–" for none. */
 const day = (value: unknown): string =>
   typeof value === "string" && value !== "" ? formatDate(value) : NONE;
@@ -663,6 +666,7 @@ const SUBCONTRACTORS = { kind: ["subcontractor"] } as const;
 
 export type { Filters, Page, Row, Status, Tone };
 export {
+  amount,
   Badge,
   Badges,
   CUSTOMERS,

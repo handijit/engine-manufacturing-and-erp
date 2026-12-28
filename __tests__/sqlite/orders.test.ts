@@ -69,7 +69,7 @@ describe("a customer's order", () => {
       made_rate: null,
       shipped_rate: 0,
       is_late: false,
-      total: 0,
+      total: null,
     });
     const changed = shop.save(
       ORDER,

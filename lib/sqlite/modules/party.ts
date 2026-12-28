@@ -3,12 +3,18 @@ import {
   CONTACT_KINDS,
   labelOf,
 } from "@handijitcom/engine-manufacturing-and-erp";
-import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
+import {
+  columnReader,
+  operation,
+  operationTable,
+  withColumns,
+} from "@handijitcom/engine-kit/sqlite";
 import type { Contact } from "@handijitcom/domain-party";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { z } from "zod";
 
 import { IN, refuse } from "../kit";
+import { goodsOf, goodsText, PAPER_SQL } from "../papers";
 import { hit } from "../world";
 import type { MfgWorld } from "../world";
 
@@ -35,9 +41,22 @@ const PAPERS = [
 const sideOf = (kind: unknown): string | undefined =>
   CONTACT_KINDS.find(({ value }) => value === kind)?.side;
 
+/** What was last ordered of or by each firm of a page, when, and how many of its orders wait. */
+const LAST_SQL = `WITH papers AS (
+      SELECT a.contact_id AS id, t.id AS paper, t.date,
+        ROW_NUMBER() OVER (PARTITION BY a.contact_id ORDER BY t.date DESC, t.id DESC) AS place,
+        SUM(NOT (${PAPER_SQL.isCancelled}) AND NOT (${PAPER_SQL.isClosed}) AND ${PAPER_SQL.isLeft})
+          OVER (PARTITION BY a.contact_id) AS open_orders
+      FROM party_account a JOIN commercialdocument_document t ON t.account_id = a.id
+        AND t.type IN ('sales_order', 'purchase_order') AND t.deleted_at IS NULL
+      WHERE a.contact_id IN (SELECT value FROM json_each(?1)))
+    SELECT id, date AS last_on, open_orders, (${goodsOf("papers.paper")}) AS goods
+    FROM papers WHERE place = 1`;
+
 /** `party`: customers, suppliers and subcontractors. */
 const partyModule = ({
   contacts,
+  data,
   operations,
   party,
   read,
@@ -76,7 +95,12 @@ const partyModule = ({
   };
   return {
     ...record(CONTACT as never, {
-      ...contacts,
+      ...withColumns(contacts, {
+        columns: ["last_work", "last_on", "open_orders"],
+        read: columnReader(data, LAST_SQL, ({ goods }) => ({
+          last_work: goodsText(goods as string),
+        })),
+      }),
       remove: (row, previous) => {
         checkUnused(row.id);
         contacts.remove(row, previous);

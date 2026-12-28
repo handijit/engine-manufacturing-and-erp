@@ -19,7 +19,31 @@ const firm = (label: string) =>
       required: true,
     },
     contact_name: { kind: "text", label: `${label} adı`, readOnly: true },
+    contact_phone: { kind: "text", label: "Telefon", readOnly: true },
+    work: { kind: "text", label: "Ürünler", readOnly: true },
   }) as const;
+/** What an amount is in a list: nothing when the paper has none. */
+const TOTAL = {
+  kind: "number",
+  label: "Tutar (KDV hariç)",
+  scale: "kurus",
+  readOnly: true,
+} as const;
+/** The discount of a whole order: what it comes to, and its rate when it was given as one. */
+const DISCOUNT = {
+  discount: {
+    kind: "number",
+    label: "İskonto",
+    scale: "kurus",
+    readOnly: true,
+  },
+  discount_rate: {
+    kind: "number",
+    label: "İskonto (%)",
+    scale: "pct2",
+    readOnly: true,
+  },
+} as const;
 const NUMBER = {
   kind: "code",
   label: "No",
@@ -94,12 +118,8 @@ const CUSTOMER_ORDER = defineRecord({
     },
     note: NOTE,
     line_count: LINE_COUNT,
-    total: {
-      kind: "number",
-      label: "Tutar (KDV hariç)",
-      scale: "kurus",
-      readOnly: true,
-    },
+    total: TOTAL,
+    ...DISCOUNT,
     made_rate: {
       kind: "number",
       label: "Üretilen (%)",
@@ -123,13 +143,18 @@ const CUSTOMER_ORDER = defineRecord({
   title: "number",
   list: {
     columns: [
-      { field: "number" },
       { field: "contact_name" },
-      { field: "due_on" },
-      { field: "line_count", sortable: false },
+      { field: "work", sortable: false },
+      { field: "total", sortable: false },
+      { field: "discount", sortable: false },
       { field: "made_rate", sortable: false },
       { field: "shipped_rate", sortable: false },
       { field: "status", sortable: false },
+      { field: "due_on" },
+      { field: "number" },
+      { field: "date" },
+      { field: "contact_phone", sortable: false },
+      { field: "customer_ref", sortable: false },
     ],
     defaultSort: { field: "due_on", direction: "asc" },
     filters: [
@@ -145,13 +170,19 @@ const CUSTOMER_ORDER = defineRecord({
   },
   export: {
     columns: [
-      "number",
       "contact_name",
-      "date",
-      "due_on",
-      "customer_ref",
+      "work",
       "total",
+      "discount",
+      "made_rate",
+      "shipped_rate",
       "status",
+      "due_on",
+      "number",
+      "date",
+      "contact_phone",
+      "customer_ref",
+      "note",
     ],
   },
 });
@@ -181,12 +212,8 @@ const PURCHASE_ORDER = defineRecord({
     },
     note: NOTE,
     line_count: LINE_COUNT,
-    total: {
-      kind: "number",
-      label: "Tutar (KDV hariç)",
-      scale: "kurus",
-      readOnly: true,
-    },
+    total: TOTAL,
+    ...DISCOUNT,
     received_rate: {
       kind: "number",
       label: "Gelen (%)",
@@ -204,12 +231,16 @@ const PURCHASE_ORDER = defineRecord({
   title: "number",
   list: {
     columns: [
-      { field: "number" },
       { field: "contact_name" },
-      { field: "due_on" },
-      { field: "line_count", sortable: false },
+      { field: "work", sortable: false },
+      { field: "total", sortable: false },
+      { field: "discount", sortable: false },
       { field: "received_rate", sortable: false },
       { field: "status", sortable: false },
+      { field: "due_on" },
+      { field: "number" },
+      { field: "date" },
+      { field: "contact_phone", sortable: false },
     ],
     defaultSort: { field: "number", direction: "desc" },
     filters: [
@@ -219,7 +250,19 @@ const PURCHASE_ORDER = defineRecord({
     ],
   },
   export: {
-    columns: ["number", "contact_name", "date", "due_on", "total", "status"],
+    columns: [
+      "contact_name",
+      "work",
+      "total",
+      "discount",
+      "received_rate",
+      "status",
+      "due_on",
+      "number",
+      "date",
+      "contact_phone",
+      "note",
+    ],
   },
 });
 
@@ -253,6 +296,7 @@ const SHIPMENT = defineRecord({
     driver: { kind: "text", label: "Şoför", readOnly: true },
     note: NOTE,
     line_count: LINE_COUNT,
+    total: TOTAL,
     package_count: { kind: "integer", label: "Koli", readOnly: true },
     status: {
       kind: "choice",
@@ -264,13 +308,17 @@ const SHIPMENT = defineRecord({
   title: "number",
   list: {
     columns: [
-      { field: "number" },
       { field: "contact_name" },
+      { field: "work", sortable: false },
+      { field: "total", sortable: false },
+      { field: "status", sortable: false },
       { field: "date" },
+      { field: "number" },
       { field: "order_number", sortable: false },
       { field: "package_count", sortable: false },
       { field: "dispatch_no", sortable: false },
-      { field: "status", sortable: false },
+      { field: "plate", sortable: false },
+      { field: "contact_phone", sortable: false },
     ],
     defaultSort: { field: "number", direction: "desc" },
     filters: [
@@ -282,12 +330,19 @@ const SHIPMENT = defineRecord({
   },
   export: {
     columns: [
-      "number",
       "contact_name",
-      "date",
-      "order_number",
-      "dispatch_no",
+      "work",
+      "total",
       "status",
+      "date",
+      "number",
+      "order_number",
+      "package_count",
+      "dispatch_no",
+      "plate",
+      "contact_phone",
+      "driver",
+      "note",
     ],
   },
 });
@@ -318,6 +373,7 @@ const RECEIPT = defineRecord({
       readOnly: true,
       search: true,
     },
+    total: TOTAL,
     note: NOTE,
     line_count: LINE_COUNT,
     status: {
@@ -330,13 +386,15 @@ const RECEIPT = defineRecord({
   title: "number",
   list: {
     columns: [
-      { field: "number" },
       { field: "contact_name" },
+      { field: "work", sortable: false },
+      { field: "total", sortable: false },
+      { field: "status", sortable: false },
       { field: "date" },
+      { field: "number" },
       { field: "order_number", sortable: false },
       { field: "dispatch_no", sortable: false },
-      { field: "line_count", sortable: false },
-      { field: "status", sortable: false },
+      { field: "contact_phone", sortable: false },
     ],
     defaultSort: { field: "number", direction: "desc" },
     filters: [
@@ -348,12 +406,16 @@ const RECEIPT = defineRecord({
   },
   export: {
     columns: [
-      "number",
       "contact_name",
+      "work",
+      "total",
+      "status",
       "date",
+      "number",
       "order_number",
       "dispatch_no",
-      "status",
+      "contact_phone",
+      "note",
     ],
   },
 });
@@ -387,12 +449,14 @@ const SUPPLIER_RETURN_PAPER = defineRecord({
   title: "number",
   list: {
     columns: [
-      { field: "number" },
       { field: "contact_name" },
-      { field: "date" },
+      { field: "work", sortable: false },
       { field: "note", sortable: false },
-      { field: "dispatch_no", sortable: false },
       { field: "status", sortable: false },
+      { field: "date" },
+      { field: "number" },
+      { field: "dispatch_no", sortable: false },
+      { field: "contact_phone", sortable: false },
     ],
     defaultSort: { field: "number", direction: "desc" },
     filters: [
@@ -403,12 +467,14 @@ const SUPPLIER_RETURN_PAPER = defineRecord({
   },
   export: {
     columns: [
-      "number",
       "contact_name",
-      "date",
+      "work",
       "note",
-      "dispatch_no",
       "status",
+      "date",
+      "number",
+      "dispatch_no",
+      "contact_phone",
     ],
   },
 });

@@ -334,7 +334,6 @@ const WorkshopPage: FC<{
               id: "outsource" as const,
               label: "Fason",
               record: "outsourcing.job",
-              filters: { status: ["sent", "partly_returned"] },
             },
           ]
         : []),
@@ -367,16 +366,22 @@ const WorkshopPage: FC<{
           frame={withCards}
           record="outsource_job"
           label="Fason işler"
-          filters={filters ?? { status: ["sent", "partly_returned"] }}
+          filters={filters}
           columns={[
-            "code",
             "vendor_name",
-            "order_code",
+            "product_name",
             "operation_name",
             "sent_qty",
             "good_qty",
-            "expected_on",
+            "scrap_qty",
+            "amount",
             "status",
+            "expected_on",
+            "sent_on",
+            "returned_on",
+            "order_code",
+            "dispatch_no",
+            "code",
           ]}
           placeholder="Fason no, firma, emir ya da irsaliye no"
           empty={{
@@ -397,7 +402,6 @@ const WorkshopPage: FC<{
             "code",
             "name",
             "hourly_rate",
-            "daily_minutes",
             "is_outsource",
             "active",
             "waiting",

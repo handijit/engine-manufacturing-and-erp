@@ -139,13 +139,15 @@ const QualityPage: FC<{
           fixed={current === "pending" ? { result: ["pending"] } : {}}
           filters={filters}
           columns={[
-            "code",
             "product_name",
             "lot_no",
+            "result",
             "stage",
             "paper",
             "opened_at",
-            "result",
+            "completed_at",
+            "inspector_name",
+            "code",
           ]}
           placeholder="Kontrol no, ürün ya da lot"
           empty={{
@@ -180,10 +182,7 @@ const QualityPage: FC<{
           label="Uygunsuzluklar"
           filters={filters}
           columns={[
-            "code",
-            "opened_at",
             "product_name",
-            "lot_no",
             {
               key: "quantity",
               label: "Miktar",
@@ -191,9 +190,15 @@ const QualityPage: FC<{
               render: ({ quantity: amount, unit }: Row) =>
                 quantity(amount as number, unit),
             },
-            "origin",
+            "description",
             "decision",
             "status",
+            "contact_name",
+            "origin",
+            "lot_no",
+            "work_order",
+            "opened_at",
+            "code",
           ]}
           placeholder="No, ürün, lot ya da açıklama"
           empty={{
@@ -225,7 +230,16 @@ const QualityPage: FC<{
           record="corrective_action"
           label="Düzeltici faaliyetler"
           filters={filters}
-          columns={["code", "subject", "owner_name", "due_on", "status"]}
+          columns={[
+            "subject",
+            "owner_name",
+            "status",
+            "due_on",
+            "nonconformity_code",
+            "cause",
+            "done_on",
+            "code",
+          ]}
           placeholder="No ya da konu"
           empty={{
             title: "Düzeltici faaliyet yok.",
@@ -626,7 +640,15 @@ const InspectionPage: FC<{ readonly id: string }> = ({ id }) => {
                     record="nonconformity"
                     title="Uygunsuzluklar"
                     filters={{ lot: [row["lot"]] }}
-                    columns={["code", "opened_at", "decision", "status"]}
+                    columns={[
+                      "description",
+                      "quantity",
+                      "decision",
+                      "status",
+                      "origin",
+                      "opened_at",
+                      "code",
+                    ]}
                     empty="Uygunsuzluk yok."
                   />
                 ) : null}
@@ -855,11 +877,12 @@ const NonconformityPage: FC<{
                   title="Düzeltici faaliyetler"
                   filters={{ nonconformity: [id] }}
                   columns={[
-                    "code",
                     "subject",
                     "owner_name",
-                    "due_on",
                     "status",
+                    "due_on",
+                    "done_on",
+                    "code",
                   ]}
                   empty="Düzeltici faaliyet açılmadı."
                 />

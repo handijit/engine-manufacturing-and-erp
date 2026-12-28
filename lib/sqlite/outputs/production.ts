@@ -52,8 +52,9 @@ const HEAD = `<div class="mfg-head">
 ${fields(
   ["Ürün", "{{order.product_name}}", 2],
   ["Miktar", quantity("order.planned_qty", "unit")],
-  ["Termin", '{{order.due_on | day | default:"–"}}'],
-  ["Müşteri siparişi", '{{order.order_number | default:"–"}}'],
+  ["Termin", "{{order.due_on | day}}"],
+  ["Müşteri", "{{order.contact_name}}", 2],
+  ["Müşteri siparişi", "{{order.order_number}}"],
   ["Reçete sürümü", "{{order.revision}}"],
   ["Başladı", "{{order.released_at | datetime}}", 2]
 )}

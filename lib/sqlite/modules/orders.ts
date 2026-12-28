@@ -43,7 +43,6 @@ const MADE_RATE = `(SELECT CAST(10000.0 * SUM(MIN(x.quantity, ${MADE}))
     / NULLIF(SUM(x.quantity), 0) AS INTEGER) FROM ${PAPER_SQL.lines}
     AND EXISTS (SELECT 1 FROM mfg_work_order w WHERE w.order_line_id = x.id
       AND w.status <> 'cancelled' AND w.deleted_at IS NULL))`;
-const IS_LEFT = `EXISTS (SELECT 1 FROM ${PAPER_SQL.lines} AND ${PAPER_SQL.left} > 0)`;
 
 type OrdersParts = {
   readonly goods: Goods;
@@ -68,7 +67,7 @@ const ordersModule = (
   const status = (): string => `CASE
       WHEN ${PAPER_SQL.isCancelled} THEN 'cancelled'
       WHEN ${PAPER_SQL.isDraft} THEN 'draft'
-      WHEN NOT ${IS_LEFT} THEN 'shipped'
+      WHEN NOT ${PAPER_SQL.isLeft} THEN 'shipped'
       WHEN ${PAPER_SQL.isClosed} THEN 'closed'
       WHEN EXISTS (SELECT 1 FROM mfg_work_order w WHERE w.order_document_id = t.id
         AND w.status IN ('released', 'in_progress') AND w.deleted_at IS NULL) THEN 'in_production'
@@ -77,11 +76,11 @@ const ordersModule = (
       ELSE 'ready' END`;
   const isLate = (): string =>
     `${PAPER_SQL.dueOn} < '${clock.today()}' AND NOT ${PAPER_SQL.isCancelled}
-      AND NOT ${PAPER_SQL.isClosed} AND ${IS_LEFT}`;
+      AND NOT ${PAPER_SQL.isClosed} AND ${PAPER_SQL.isLeft}`;
   const view = paperView(world, {
     type: "sales_order",
-    select: `${PAPER_SQL.dueOn} AS due_on, t.channel_order_no AS customer_ref, t.subtotal AS total,
-      ${MADE_RATE} AS made_rate, ${MOVED_RATE} AS shipped_rate`,
+    select: `${PAPER_SQL.dueOn} AS due_on, t.channel_order_no AS customer_ref,
+      ${PAPER_SQL.discount}, ${MADE_RATE} AS made_rate, ${MOVED_RATE} AS shipped_rate`,
     status,
     late: isLate,
     read: ({ id }) => ({
@@ -217,6 +216,7 @@ const ordersModule = (
       "orders.order.reopen": steps.reopen,
       "orders.order.totals": steps.totals,
       "orders.order.vat": steps.vat,
+      "orders.order.discount": steps.discount,
       "orders.order.createWorkOrders": operation({
         input: inOrder.extend({
           /** The order's lines to be made; default all of them. */
@@ -282,6 +282,8 @@ const ordersModule = (
               name: head.name,
               unit: head.unit,
               ordered: line.quantity,
+              unitPrice: line.unitPrice,
+              amount: line.grossAmount - line.lineDiscount,
               planned: live.reduce((sum, each) => sum + each.planned, 0),
               made,
               madeRate: live.length === 0 ? null : rateOf(made, line.quantity),

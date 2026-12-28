@@ -1,3 +1,4 @@
+import { today } from "@handijitcom/date";
 import { useEngine } from "@handijitcom/app-kit/program-react";
 import { RecordPage, useNavigation } from "@handijitcom/app-kit/react";
 import { ConfirmDialog } from "@handijitcom/ui";
@@ -7,7 +8,7 @@ import { CUSTOMERS, Facts, loadingRecord, SUPPLIERS } from "../kit";
 import { RecordList } from "../list";
 import type { Frame } from "../list";
 import { act, Related } from "../parts";
-import { firmOf } from "../refs";
+import { customerOnly, firmOf, supplierOnly } from "../refs";
 import type { Route } from "../routes";
 import { useRecord, useSteps } from "../steps";
 
@@ -46,10 +47,13 @@ const ContactList = ({
       }}
       columns={[
         "name",
-        ...(isCustomer ? [] : ["kind"]),
+        "last_work",
+        "open_orders",
+        "last_on",
         "phone",
-        "tax_number",
+        ...(isCustomer ? [] : ["kind"]),
         "city",
+        "tax_number",
       ]}
       placeholder="Ad, telefon ya da vergi no"
       empty={{ title: `Henüz ${word} yok.` }}
@@ -110,6 +114,43 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
               row,
             })
           ),
+          ...(isCustomer
+            ? [
+                act("order", "Yeni sipariş", () =>
+                  steps.record({
+                    record: "customer_order",
+                    title: "Yeni sipariş",
+                    size: "document",
+                    initial: { contact: id, date: today() },
+                    renderField: customerOnly,
+                    onSaved: (saved) =>
+                      navigation.navigate({ view: "order", id: saved.id }),
+                  })
+                ),
+              ]
+            : [
+                act("receive", "Mal kabul", () =>
+                  navigation.navigate({ view: "new-receipt", contact: id })
+                ),
+                ...(has("purchasing")
+                  ? [
+                      act("order", "Yeni alış siparişi", () =>
+                        steps.record({
+                          record: "purchase_order",
+                          title: "Yeni alış siparişi",
+                          size: "document",
+                          initial: { contact: id, date: today() },
+                          renderField: supplierOnly,
+                          onSaved: (saved) =>
+                            navigation.navigate({
+                              view: "purchase-order",
+                              id: saved.id,
+                            }),
+                        })
+                      ),
+                    ]
+                  : []),
+              ]),
         ]}
         actions={[
           act("merge", "Başka kayıtla birleştir", () =>
@@ -193,7 +234,18 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
                       record="customer_order"
                       title="Siparişler"
                       filters={filters}
-                      columns={["number", "date", "due_on", "total", "status"]}
+                      columns={[
+                        "work",
+                        "total",
+                        "discount",
+                        "made_rate",
+                        "shipped_rate",
+                        "status",
+                        "due_on",
+                        "number",
+                        "date",
+                        "customer_ref",
+                      ]}
                       empty="Bu müşterinin siparişi yok."
                     />
                   ),
@@ -208,11 +260,13 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
                       title="Sevkler"
                       filters={filters}
                       columns={[
-                        "number",
+                        "work",
+                        "total",
+                        "status",
                         "date",
+                        "number",
                         "order_number",
                         "dispatch_no",
-                        "status",
                       ]}
                       empty="Bu müşteriye sevk yok."
                     />
@@ -232,11 +286,14 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
                             title="Alış siparişleri"
                             filters={filters}
                             columns={[
+                              "work",
+                              "total",
+                              "discount",
+                              "received_rate",
+                              "status",
+                              "due_on",
                               "number",
                               "date",
-                              "due_on",
-                              "total",
-                              "status",
                             ]}
                             empty="Bu tedarikçiye verilen sipariş yok."
                           />
@@ -254,11 +311,13 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
                       title="Mal kabuller"
                       filters={filters}
                       columns={[
-                        "number",
+                        "work",
+                        "total",
+                        "status",
                         "date",
+                        "number",
                         "order_number",
                         "dispatch_no",
-                        "status",
                       ]}
                       empty="Bu tedarikçiden mal kabul yok."
                     />
@@ -274,11 +333,12 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
                       title="İadeler"
                       filters={filters}
                       columns={[
-                        "number",
-                        "date",
+                        "work",
                         "note",
-                        "dispatch_no",
                         "status",
+                        "date",
+                        "number",
+                        "dispatch_no",
                       ]}
                       empty="Bu tedarikçiye iade yok."
                     />

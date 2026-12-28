@@ -73,9 +73,7 @@ const StockPage: FC<{
           label="Stok"
           filters={filters ?? { active: true }}
           columns={[
-            "code",
             "name",
-            "type",
             {
               key: "on_hand",
               label: "Stokta",
@@ -101,6 +99,9 @@ const StockPage: FC<{
                   NONE
                 ),
             },
+            "type",
+            "code",
+            "purchase_price",
           ]}
           placeholder="Ürün adı, kodu ya da barkodu"
           empty={{
@@ -122,8 +123,8 @@ const StockPage: FC<{
           label="Lotlar"
           filters={filters ?? LIVE_LOTS}
           columns={[
-            "lot_no",
             "product_name",
+            "lot_no",
             {
               key: "quantity",
               label: "Kalan",
@@ -131,10 +132,12 @@ const StockPage: FC<{
               render: ({ quantity: there, unit }: Row) =>
                 quantity(there as number, unit),
             },
-            "came_on",
-            "expires_on",
-            "supplier_name",
             "state",
+            "expires_on",
+            "came_on",
+            "supplier_name",
+            "work_order",
+            "produced_on",
           ]}
           placeholder="Lot no ya da ürün"
           empty={{
@@ -171,13 +174,15 @@ const StockPage: FC<{
           label="Mal kabuller"
           filters={filters}
           columns={[
-            "number",
             "contact_name",
+            "work",
+            "total",
+            "status",
             "date",
+            "number",
             "order_number",
             "dispatch_no",
-            "line_count",
-            "status",
+            "contact_phone",
           ]}
           placeholder="Mal kabul no, irsaliye no ya da tedarikçi"
           empty={{ title: "Henüz mal kabul yok." }}
@@ -194,12 +199,14 @@ const StockPage: FC<{
           label="Tedarikçiye iadeler"
           filters={filters}
           columns={[
-            "number",
             "contact_name",
-            "date",
+            "work",
             "note",
-            "dispatch_no",
             "status",
+            "date",
+            "number",
+            "dispatch_no",
+            "contact_phone",
           ]}
           placeholder="İade no, irsaliye no ya da tedarikçi"
           empty={{ title: "Henüz tedarikçiye iade yok." }}
@@ -224,7 +231,14 @@ const StockPage: FC<{
           record="package"
           label="Koliler"
           filters={filters ?? { status: ["open", "closed"] }}
-          columns={["code", "kind", "contents", "shipment_number", "status"]}
+          columns={[
+            "contents",
+            "contact_name",
+            "status",
+            "code",
+            "kind",
+            "shipment_number",
+          ]}
           placeholder="Koli no"
           empty={{
             title: "Koli yok.",
@@ -272,11 +286,9 @@ const StockPage: FC<{
           label="Geri çağırmalar"
           filters={filters}
           columns={[
-            "code",
-            "lot_no",
             "product_name",
+            "lot_no",
             "reason",
-            "opened_at",
             {
               key: "is_open",
               label: "Durum",
@@ -288,6 +300,10 @@ const StockPage: FC<{
                   <Badge label="Kapatıldı" tone="neutral" />
                 ),
             },
+            "opened_at",
+            "closed_at",
+            "resolution",
+            "code",
           ]}
           placeholder="No, lot ya da ürün"
           empty={{

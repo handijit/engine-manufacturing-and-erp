@@ -51,13 +51,13 @@ type EquipmentDetail = {
 const INSPECTION = paper(OUTPUT.inspectionReport, [
   fields(
     ["Ürün", "{{control.product_name}}", 2],
-    ["Lot", '{{control.lot_no | default:"–"}}'],
+    ["Lot", "{{control.lot_no}}"],
     ["Aşama", "{{stage}}"],
     ["Kontrol planı", "{{control.plan_name}}", 2],
-    ["Belge", '{{control.paper | default:"–"}}'],
+    ["Belge", "{{control.paper}}"],
     ["Sonuç", "{{result}}"],
-    ["Kontrol eden", '{{control.inspector_name | default:"–"}}', 2],
-    ["Kontrol tarihi", '{{control.completed_at | datetime | default:"–"}}', 2]
+    ["Kontrol eden", "{{control.inspector_name}}", 2],
+    ["Kontrol tarihi", "{{control.completed_at | datetime}}", 2]
   ),
   `<div class="hd-section">ÖLÇÜMLER</div>
 <table class="hd-table">
@@ -73,12 +73,12 @@ const INSPECTION = paper(OUTPUT.inspectionReport, [
 const FAULT = paper(OUTPUT.nonconformityReport, [
   fields(
     ["Ürün", "{{fault.product_name}}", 2],
-    ["Lot", '{{fault.lot_no | default:"–"}}'],
+    ["Lot", "{{fault.lot_no}}"],
     ["Miktar", quantity("fault.quantity", "fault.unit")],
     ["Nereden çıktı", "{{origin}}"],
-    ["Firma", '{{fault.contact_name | default:"–"}}', 2],
-    ["Üretim emri", '{{fault.work_order | default:"–"}}'],
-    ["Kontrol", '{{fault.inspection | default:"–"}}'],
+    ["Firma", "{{fault.contact_name}}", 2],
+    ["Üretim emri", "{{fault.work_order}}"],
+    ["Kontrol", "{{fault.inspection}}"],
     ["Açıldı", "{{fault.opened_at | datetime}}", 2],
     ["Durum", "{{status}}"]
   ),
@@ -105,7 +105,7 @@ const FAULT = paper(OUTPUT.nonconformityReport, [
 const ACTION = paper(OUTPUT.actionForm, [
   fields(
     ["Konu", "{{action.subject}}", 4],
-    ["Uygunsuzluk", '{{fault | default:"–"}}'],
+    ["Uygunsuzluk", "{{fault}}"],
     ["Sorumlu", "{{action.owner_name}}"],
     ["Son gün", "{{action.due_on | day}}"],
     ["Durum", "{{status}}"]
@@ -121,8 +121,8 @@ const ACTION = paper(OUTPUT.actionForm, [
       `{{#if ${value}}}${prose(title, `{{${value}}}`)}{{else}}${prose(title, "<br><br><br>")}{{/if}}`
   ),
   fields(
-    ["Tamamlandı", '{{action.done_on | day | default:"–"}}', 2],
-    ["Etkinliğine bakıldı", '{{action.checked_on | day | default:"–"}}', 2]
+    ["Tamamlandı", "{{action.done_on | day}}", 2],
+    ["Etkinliğine bakıldı", "{{action.checked_on | day}}", 2]
   ),
   signs("Sorumlu", "Etkinliği kontrol eden"),
 ]);
@@ -133,7 +133,7 @@ const EQUIPMENT = paper(OUTPUT.equipmentCard, [
     ["Tür", "{{kind}}"],
     ["Durum", "{{state}}"],
     ["İstasyon", '{{card.workcenter_name | default:"Rafta"}}', 2],
-    ["Kullanıma giriş", '{{card.in_service_on | day | default:"–"}}'],
+    ["Kullanıma giriş", "{{card.in_service_on | day}}"],
     ["Sayaç", "{{meter}}"]
   ),
   `{{#if card.note}}<p class="hd-note hd-text">{{card.note}}</p>{{/if}}`,

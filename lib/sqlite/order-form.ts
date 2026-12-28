@@ -1,8 +1,11 @@
+import { formatMoney } from "@handijitcom/app-kit";
+import type { Kurus } from "@handijitcom/decimal";
 import type { RecordService, RecordServiceRow } from "@handijitcom/engine-kit";
 import { fieldOf, operation } from "@handijitcom/engine-kit/sqlite";
 import type { AnyOperationSpec } from "@handijitcom/engine-kit/sqlite";
 import type {
   CommercialDocument,
+  DocumentDiscount,
   LineInput,
 } from "@handijitcom/domain-commercial-document";
 import { z } from "zod";
@@ -128,6 +131,15 @@ const vatInput = inOrder.extend({
     .max(20)
     .default([]),
 });
+/** The discount of the whole order: an amount, or a rate the lines are counted by anew. */
+const discountInput = inOrder.extend({
+  discount: z
+    .union([
+      z.strictObject({ amount: z.number().int().positive() }),
+      z.strictObject({ rate: percent.min(1, "Oranı yazın.") }),
+    ])
+    .nullable(),
+});
 const why = z.string().trim().min(1, "Nedenini yazın.").max(300);
 
 /** An order something is still to be done for; one that ended is refused. */
@@ -167,7 +179,14 @@ const orderSteps = (
   }
 ): Readonly<
   Record<
-    "cancel" | "close" | "confirm" | "reopen" | "setDueDate" | "totals" | "vat",
+    | "cancel"
+    | "close"
+    | "confirm"
+    | "discount"
+    | "reopen"
+    | "setDueDate"
+    | "totals"
+    | "vat",
     AnyOperationSpec
   >
 > => {
@@ -199,6 +218,12 @@ const orderSteps = (
               .map(({ head }) => [head.variantId, head.vatRate])
           ),
           subtotal: totals.subtotal,
+          discount: totals.documentDiscount,
+          discountRate:
+            paper.documentDiscountInput !== null &&
+            "rate" in paper.documentDiscountInput
+              ? paper.documentDiscountInput.rate
+              : null,
           vat: totals.vatTotal,
           withholding: totals.withholdingTotal,
           payable: totals.payable,
@@ -227,6 +252,35 @@ const orderSteps = (
                 };
           }) as unknown as readonly LineInput[],
           vatCorrections: vatCorrections as never,
+        });
+        return get(order);
+      },
+    }),
+    discount: operation({
+      input: discountInput,
+      undo: "Siparişin iskontosu",
+      run: ({ discount, order }) => {
+        const paper = openOrder(papers, type, order);
+        if (paper.storedStatus === "final")
+          refuse(
+            "WRONG_STATUS",
+            "Onaylanan siparişin iskontosu değişmez. Siparişi iptal edip yenisini açın.",
+            { field: "discount" }
+          );
+        const { documentDiscount, subtotal } = paper.totals;
+        const whole = subtotal + documentDiscount;
+        if (
+          discount !== null &&
+          "amount" in discount &&
+          discount.amount > whole
+        )
+          refuse(
+            "INVALID",
+            `İskonto siparişin tutarını (${formatMoney(whole as Kurus)}) aşamaz.`,
+            { field: "discount" }
+          );
+        documents.updateDraft(order, paper.version, {
+          documentDiscount: discount as DocumentDiscount | null,
         });
         return get(order);
       },

@@ -454,14 +454,31 @@ const LotPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       record="inspection"
                       title="Kontroller"
                       filters={{ lot: [id] }}
-                      columns={["code", "stage", "opened_at", "result"]}
+                      columns={[
+                        "result",
+                        "stage",
+                        "paper",
+                        "opened_at",
+                        "completed_at",
+                        "inspector_name",
+                        "code",
+                      ]}
                       empty="Bu lotun kontrolü yok."
                     />
                     <Related
                       record="nonconformity"
                       title="Uygunsuzluklar"
                       filters={{ lot: [id] }}
-                      columns={["code", "opened_at", "quantity", "status"]}
+                      columns={[
+                        "description",
+                        "quantity",
+                        "decision",
+                        "status",
+                        "origin",
+                        "contact_name",
+                        "opened_at",
+                        "code",
+                      ]}
                       empty="Bu lotta uygunsuzluk yok."
                     />
                   </>

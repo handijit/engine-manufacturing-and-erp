@@ -28,6 +28,9 @@ const fields: FieldMap = {
       contactFields({ kinds: CONTACT_KINDS, opening: "none" })
     ).filter(([name]) => !ACCOUNT_FIELDS.includes(name))
   ),
+  last_work: { kind: "text", label: "Son sipariş", readOnly: true },
+  last_on: { kind: "date", label: "Son sipariş günü", readOnly: true },
+  open_orders: { kind: "integer", label: "Açık sipariş", readOnly: true },
   notes: { kind: "text", label: "Not", multiline: true, maxLength: 1_000 },
 };
 
@@ -43,14 +46,27 @@ const CONTACT = defineRecord({
   list: {
     columns: [
       { field: "name" },
-      { field: "kind", sortable: false },
+      { field: "last_work", sortable: false },
+      { field: "open_orders", sortable: false },
+      { field: "last_on", sortable: false },
       { field: "phone", sortable: false },
+      { field: "kind", sortable: false },
     ],
     defaultSort: { field: "name", direction: "asc" },
     filters: contactFilters(["kind"]),
   },
   import: { duplicates: ["phone", "tax_number"] },
-  export: { columns: ["name", "kind", "tax_number", "tax_office", "phone"] },
+  export: {
+    columns: [
+      "name",
+      "kind",
+      "tax_number",
+      "tax_office",
+      "phone",
+      "open_orders",
+      "last_on",
+    ],
+  },
 });
 
 export type { ContactKindId };

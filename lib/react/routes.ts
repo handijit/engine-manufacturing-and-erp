@@ -54,7 +54,12 @@ type Route =
       readonly box?: string;
     }
   /** Mal kabul: of an order given to a supplier, or without one. */
-  | { readonly view: "new-receipt"; readonly order?: string }
+  | {
+      readonly view: "new-receipt";
+      readonly order?: string;
+      /** The supplier whose page it is opened from. */
+      readonly contact?: string;
+    }
   | { readonly view: "reports" }
   | { readonly view: "import" }
   | { readonly view: "settings"; readonly section?: SettingsSectionId };
