@@ -14,8 +14,8 @@ const DOCUMENT_RULES: Readonly<Record<string, DocumentChoiceRules>> = {
   [OUTPUT.deliveryNote]: { signs: "always" },
   [OUTPUT.outsourceSlip]: { signs: "always" },
   [OUTPUT.receiptSlip]: { signs: "always", note: "never" },
-  // An order says its prices without VAT, and its totals the VAT.
-  [OUTPUT.purchaseOrder]: { signs: "on", vat: "on" },
+  // Its lines are without VAT, and its totals always say the VAT: nothing to choose.
+  [OUTPUT.purchaseOrder]: { signs: "on" },
   [OUTPUT.traveler]: { photos: "on", note: "never" },
   [OUTPUT.commandCards]: { note: "never" },
   [OUTPUT.pickList]: INSIDE,

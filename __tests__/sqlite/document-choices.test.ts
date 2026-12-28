@@ -1,5 +1,5 @@
-// Ayarlar › Belge seçenekleri: the workshop switches the logo, the phone, the signature boxes, the VAT
-// of an order and a note on what it issues from then on. A paper issued stays as it was, and a look at
+// Ayarlar › Belge seçenekleri: the workshop switches the logo, the phone, the signature boxes
+// and a note on what it issues from then on. A paper issued stays as it was, and a look at
 // one keeps nothing.
 import { OUTPUT } from "@handijitcom/engine-manufacturing-and-erp";
 import { expect, it } from "vitest";
@@ -73,14 +73,7 @@ const open = () => {
 
 it("leaves an issued paper as it was and prints the next one as chosen", () => {
   const { choose, confirm, ordered, page, read, received, sent } = open();
-  expect(read().offered).toEqual([
-    "logo",
-    "phone",
-    "signs",
-    "vat",
-    "photos",
-    "note",
-  ]);
+  expect(read().offered).toEqual(["logo", "phone", "signs", "photos", "note"]);
   const order = ordered();
   confirm(order);
   const issued = [
@@ -90,11 +83,16 @@ it("leaves an issued paper as it was and prints the next one as chosen", () => {
   ] as const;
   const before = issued.map(([output, id]) => page(output, id));
   expect(before.map(partsOf)).toEqual([WHOLE, WHOLE, WHOLE]);
+  // The VAT was once a choice: one kept from then takes nothing off a paper.
   choose({ phone: false, signs: false, vat: false, note: NOTE });
   expect(issued.map(([output, id]) => page(output, id))).toEqual(before);
   const next = ordered();
   confirm(next);
-  expect(page(OUTPUT.purchaseOrder, next)).toMatch(/<body[^>]*hd-without-vat/u);
+  const [first = ""] = before;
+  const vatOf = (html: string) => /KDV[\s\S]{0,120}?\d+,\d{2}/u.exec(html)?.[0];
+  expect(vatOf(first)).toBeDefined();
+  expect(partsOf(page(OUTPUT.purchaseOrder, next))).toEqual(BARE);
+  expect(vatOf(page(OUTPUT.purchaseOrder, next))).toBe(vatOf(first));
   // Goods change hands on these two: their signature boxes stay.
   expect(partsOf(page(OUTPUT.deliveryNote, sent()))).toEqual({
     ...BARE,
