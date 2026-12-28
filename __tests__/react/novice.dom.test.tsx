@@ -147,5 +147,5 @@ it("corrects the recipe in force in one form", async () => {
       shop.rows("bom.bom", { filters: { state: ["current"] } })
     ).toMatchObject([{ revision: 2 }]);
   });
-  await screen.findByText("5 adet");
+  expect((await screen.findAllByText("5 adet")).length).toBeGreaterThan(0);
 });

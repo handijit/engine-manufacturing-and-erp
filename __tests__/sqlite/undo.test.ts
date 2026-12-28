@@ -176,6 +176,17 @@ const CASES: Readonly<Record<string, Prepare>> = {
     "bom.bom.newRevision",
     { id: one(shop, "bom.bom", (row) => row["state"] === "current").id },
   ],
+  "bom.bom.correct": (shop) => {
+    const { id } = one(shop, "bom.bom", (row) => row["state"] === "current");
+    return [
+      "bom.bom.correct",
+      {
+        id,
+        output_quantity: ONE,
+        components: [{ product: product(shop, "MDF 18 mm"), quantity: ONE }],
+      },
+    ];
+  },
   "orders.order.vat": vatOf("orders.order", "customer", "Meşe sandalye"),
   "purchasing.order.vat": vatOf("purchasing.order", "supplier", "MDF 18 mm"),
   "orders.order.setDueDate": (shop) => [
