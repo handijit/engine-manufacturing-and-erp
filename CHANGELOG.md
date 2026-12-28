@@ -28,6 +28,7 @@ All notable changes to this package are documented here. The format follows
   the state first, then days, numbers and telephones; so do the tables on the records' pages. New fields: `work`,
   `contact_phone`, `discount`, `discount_rate` of the papers, `contact_name` and `left_qty` of a work order, `last_work`,
   `last_on` and `open_orders` of a firm, `amount` of an outsourced job, `contact_name` of a box.
+- The first column of a list opens the row's own record, also where it names the customer.
 - Purchase orders and outsourced jobs open with all of them; the state is a filter to choose.
 - `total` of a paper without prices is null, not 0,00.
 - A paper leaves out a box nothing is written in; the föy and the picking list name the customer.

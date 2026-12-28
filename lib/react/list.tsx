@@ -232,7 +232,10 @@ const RecordTable = ({
   sort,
 }: TableProps): ReactElement => {
   const definition = useDefinition(record);
-  const cellOf = useCells(record, { onChanged, onOpen });
+  const [first] = columns
+    .map((spec) => (typeof spec === "string" ? spec : spec.key))
+    .filter((key) => key !== "select");
+  const cellOf = useCells(record, { first, onChanged, onOpen });
   return (
     <DataTable<Row>
       label={label}

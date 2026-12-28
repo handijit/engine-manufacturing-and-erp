@@ -93,14 +93,18 @@ const STEPS: Readonly<Record<string, Step>> = {
 /**
  * A record's columns as its lists have them: a value typed by hand is edited in its cell as the
  * record's form writes it, a record it names is a link to its page, and what is worked out, final
- * or changed on the record's page says so. A column that gives its own `edit` or `readOnly` keeps it.
+ * or changed on the record's page says so. The `first` column opens the row's own record, also where
+ * it names another one: pressing how a row begins is opening that row. A column that gives its own
+ * `edit` or `readOnly` keeps it.
  */
 const useCells = (
   record: string,
   {
+    first,
     onChanged,
     onOpen,
   }: {
+    readonly first?: string | undefined;
     readonly onChanged: () => void;
     readonly onOpen?: ((row: Row) => void | Promise<void>) | undefined;
   }
@@ -169,30 +173,32 @@ const useCells = (
     const { edit, key, readOnly, render, srLabel } = column;
     if (edit !== undefined || readOnly !== undefined || srLabel !== undefined)
       return column;
-    if (key === title)
-      return {
-        ...column,
-        readOnly: "page",
-        ...(onOpen === undefined
-          ? {}
-          : {
-              render: (row, index) => (
-                <RecordLink
-                  onOpen={() => {
-                    // eslint-disable-next-line handijit/no-dropped-press -- a link to the record's page: pressed again it opens the same page
-                    void onOpen(row);
-                  }}
-                >
-                  {render?.(row, index)}
-                </RecordLink>
-              ),
-            }),
-      };
+    const own: Column = {
+      ...column,
+      readOnly: "page",
+      ...(onOpen === undefined
+        ? {}
+        : {
+            render: (row, index) => (
+              <RecordLink
+                onOpen={() => {
+                  // eslint-disable-next-line handijit/no-dropped-press -- a link to the record's page: pressed again it opens the same page
+                  void onOpen(row);
+                }}
+              >
+                {render?.(row, index)}
+              </RecordLink>
+            ),
+          }),
+    };
+    if (key === title) return own;
     // "Müşteri adı" stands for the customer: a link to its page, or the choice itself.
     const base = /^(\w+?)_(?:name|number|no|code)$/u.exec(key)?.[1] ?? key;
     const field = fields[base];
     if (field?.kind === "ref") {
       const page = PAGE_OF[field.record];
+      if (page !== undefined && key === first && onOpen !== undefined)
+        return own;
       if (page !== undefined)
         return {
           ...column,
