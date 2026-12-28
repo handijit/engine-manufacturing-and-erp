@@ -1,3 +1,8 @@
+import {
+  BAR_LISTS,
+  comingDays,
+  dueOrders,
+} from "@handijitcom/engine-manufacturing-and-erp";
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { reportOutput } from "@handijitcom/report/print";
@@ -15,26 +20,15 @@ import { countedEvent, EVENT_TURN } from "../reports/taken-back";
 import type { MfgWorld } from "../world";
 
 const DAY = 86_400_000;
-/** How many days ahead Bugün looks for a termin or an expiry date. */
-const DAYS_AHEAD = 7;
 /** How many of each list Bugün names. */
 const NAMED = 5;
 
 /** What waits, each as a list the program has and the filters that open it: the count is the list's. */
-const waitingOn = (today: string) => {
-  const to = new Date(Date.parse(today) + DAYS_AHEAD * DAY)
-    .toISOString()
-    .slice(0, 10);
-  return {
-    lateOrders: ["workorders.order", { late: true }],
-    dueOrders: [
-      "workorders.order",
-      {
-        due: { from: today, to },
-        status: ["draft", "released", "in_progress"],
-      },
-    ],
-    shortOrders: ["workorders.order", { short: true }],
+const waitingOn = (today: string) =>
+  ({
+    lateOrders: ["workorders.order", BAR_LISTS.late.filters],
+    dueOrders: ["workorders.order", dueOrders(today)],
+    shortOrders: ["workorders.order", BAR_LISTS.short.filters],
     inspections: ["quality.inspection", { result: ["pending"] }],
     nonconformities: ["quality.nonconformity", { status: ["open"] }],
     lateActions: ["quality.action", { late: true }],
@@ -46,12 +40,11 @@ const waitingOn = (today: string) => {
     expiring: [
       "stock.lot",
       {
-        expires: { from: today, to },
+        expires: comingDays(today),
         state: ["released", "quarantine", "blocked"],
       },
     ],
-  } as const;
-};
+  }) as const;
 
 type ListAnswer = {
   readonly rows: readonly Readonly<Record<string, unknown>>[];
@@ -80,6 +73,22 @@ const dashboardModule = (
   outputs.register(reportOutput(reports));
   return operationTable(operations, "dashboard", {
     ...reports.operations,
+    /** What the bottom bar says: as many as the list it opens has. */
+    "dashboard.bar": operation({
+      input: IN.noInput,
+      run: () =>
+        Object.fromEntries(
+          Object.entries(BAR_LISTS).map(([id, { filters, record }]) => [
+            id,
+            (
+              ops[`${record.channel}:list`]?.({
+                filters,
+                limit: 1,
+              }) as ListAnswer
+            ).total,
+          ])
+        ),
+    }),
     "dashboard.today": operation({
       input: IN.noInput,
       run: () => {

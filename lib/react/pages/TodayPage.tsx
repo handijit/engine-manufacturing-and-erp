@@ -1,5 +1,7 @@
+import { todayIso } from "@handijitcom/app-kit";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import { HomePage, useNavigation, useOpen } from "@handijitcom/app-kit/react";
+import { dueOrders } from "@handijitcom/engine-manufacturing-and-erp";
 import type { ComponentProps, FC } from "react";
 import { ClipboardPlus } from "react-bootstrap-icons";
 
@@ -169,10 +171,13 @@ const TodayPage: FC = () => {
       tone:
         late > 0 ? "danger" : count("dueOrders") > 0 ? "warning" : "neutral",
       hint: late > 0 ? `${String(late)} emir gecikti` : "Önümüzdeki 7 gün",
-      onOpen: to(
-        { view: "work-orders", tab: "all" },
-        late > 0 ? "lateOrders" : "dueOrders"
-      ),
+      // As many as the box says: what is late with what comes.
+      onOpen: () =>
+        navigation.navigate({
+          view: "work-orders",
+          tab: "all",
+          filters: dueOrders(todayIso(), true),
+        }),
     },
     {
       id: "short",

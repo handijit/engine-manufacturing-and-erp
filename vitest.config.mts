@@ -42,9 +42,10 @@ export default mergeConfig(
   { ...preset, test: { ...preset.test, projects } },
   {
     test: {
-      // The house packages that import Electron go through Vite, so the alias above reaches them.
+      // The house packages that import Electron go through Vite, so the alias above reaches them. The
+      // domains' go with them: a program has one app-kit, whose refusals both sides must know.
       server: {
-        deps: { inline: [/@handijitcom\/(electron|license|app-kit)/] },
+        deps: { inline: [/@handijitcom\/(electron|license|app-kit|domain-)/] },
       },
     },
     resolve: {

@@ -199,6 +199,7 @@ const registerProductionPapers = (
   outputs.register(
     paperOutput(OUTPUT.traveler, {
       template: TRAVELER,
+      of: ["order", "product_name"],
       number,
       data: (id, { images }) => {
         const order = orderOf(id);
@@ -227,6 +228,7 @@ const registerProductionPapers = (
   outputs.register(
     paperOutput(OUTPUT.pickList, {
       template: PICK_LIST,
+      of: ["order", "product_name"],
       number,
       data: (id) => {
         const order = orderOf(id);

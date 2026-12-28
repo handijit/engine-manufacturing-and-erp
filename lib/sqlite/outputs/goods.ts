@@ -21,7 +21,15 @@ import { SUPPLIER_RETURN } from "../papers";
 import { DEEPEST } from "../trace";
 import type { TraceNode, TraceShipment } from "../trace";
 import type { MfgWorld } from "../world";
-import { fields, paper, paperOutput, quantity, signs, table } from "./paper";
+import {
+  fields,
+  paper,
+  paperOutput,
+  printedText,
+  quantity,
+  signs,
+  table,
+} from "./paper";
 import type { PaperReader } from "./reader";
 
 const TEXTS = mergeCommercialDocumentTexts({
@@ -154,6 +162,11 @@ const registerGoodsPapers = (
       layouts: { A4: template },
       title: (id) =>
         [OUTPUT_NAMES[code], get(id).number].filter(Boolean).join(" "),
+      fileName: (id, _params, printed) => ({
+        of: printedText(printed, ["party", "name"]),
+        document: OUTPUT_NAMES[code] as string,
+        detail: get(id).number,
+      }),
       data: (id, company) => ({
         ...commercialDocumentPrintData(get(id), { company, texts: TEXTS }),
         ...more(get(id)),
@@ -204,6 +217,7 @@ const registerGoodsPapers = (
   outputs.register(
     paperOutput(OUTPUT.outsourceSlip, {
       template: OUTSOURCE_SLIP,
+      of: ["job", "vendor_name"],
       number: (id) => jobOf(id)["code"] as string,
       data: (id) => {
         const job = jobOf(id);
@@ -233,6 +247,7 @@ const registerGoodsPapers = (
   outputs.register(
     paperOutput(OUTPUT.genealogy, {
       template: GENEALOGY,
+      of: ["lot", "product_name"],
       number: (id) => lotOf(id)["lot_no"] as string,
       data: (id) => {
         const lot = lotOf(id);

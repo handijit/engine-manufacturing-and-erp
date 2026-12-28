@@ -10,6 +10,7 @@ import { TODAY, workshop } from "../support/workshop";
 
 type Printed = {
   readonly title: string;
+  readonly fileName: { of: string | null; document: string; detail: string };
   readonly html: string;
   readonly missing: readonly string[];
 };
@@ -21,11 +22,10 @@ const print = (
   record: string,
   params: object = {}
 ) => {
-  const { html, missing, title } = shop.call<Printed>("outputs.render", {
-    output,
-    record,
-    params,
-  });
+  const { fileName, html, missing, title } = shop.call<Printed>(
+    "outputs.render",
+    { output, record, params }
+  );
   expect(missing).toEqual([]);
   // A barcode carries its code as the picture's text.
   const words = html
@@ -33,16 +33,19 @@ const print = (
     .replace(/<style>.*?<\/style>/gsu, "")
     .replace(/<[^>]+>/gu, " ")
     .replace(/\s+/gu, " ");
-  return { html, title, words };
+  // What "PDF kaydet" names the file after: whose paper, which paper, which number.
+  const { detail, document, of } = fileName;
+  return { file: [of, document, detail], html, title, words };
 };
 
 describe("the papers of the workshop", () => {
   it("send an order out with a barcode for each operation", () => {
     const { made, mount, order, shop } = workshop();
-    const { html, title, words } = print(shop, OUTPUT.traveler, made.id, {
+    const { file, html, title, words } = print(shop, OUTPUT.traveler, made.id, {
       images: [{ title: "Tabla", image: "data:image/png;base64,AAAA" }],
     });
     expect(title).toBe("Üretim föyü UE-0001");
+    expect(file).toEqual(["Masa", "Üretim föyü", "UE-0001"]);
     for (const said of [
       "OP-UE-0001-1",
       "OP-UE-0001-2",
@@ -103,7 +106,8 @@ describe("the papers of the workshop", () => {
 
   it("print a card for every command, number, reason and person", () => {
     const { shop } = workshop();
-    const { title, words } = print(shop, OUTPUT.commandCards, "all");
+    const { file, title, words } = print(shop, OUTPUT.commandCards, "all");
+    expect(file).toEqual([null, "Atölye kartları", ""]);
     expect(title).toBe("Atölye kartları");
     for (const code of ["CMD-BASLAT", "NUM-0", "NUM-ONAY", "RSN-", "PER-"])
       expect(words).toContain(code);
@@ -120,6 +124,11 @@ describe("the papers goods move with", () => {
     const [receipt] = shop.rows("stock.receipt") as [Row];
     const slip = print(shop, OUTPUT.receiptSlip, receipt.id);
     expect(slip.title).toBe("Mal kabul fişi MKB2026000000001");
+    expect(slip.file).toEqual([
+      "Orman A.Ş.",
+      "Mal kabul fişi",
+      "MKB2026000000001",
+    ]);
     expect(slip.words).toContain("Orman A.Ş.");
     expect(slip.words).toContain("T-1");
     // The workshop's own record: who brought it, on which paper, and no notice for the road.
@@ -196,6 +205,7 @@ describe("the papers goods move with", () => {
     expect(form().words).toContain("250,00");
     shop.call("purchasing.order.confirm", { order: order.id });
     expect(form().title).toMatch(/^Tedarikçi sipariş formu SAS/u);
+    expect(form().file[0]).toBe("Orman A.Ş.");
   });
 
   it("go to a firm with a slip that is no irsaliye", () => {
@@ -215,6 +225,11 @@ describe("the papers goods move with", () => {
     expect(slip()).toContain("İrsaliye no: B-2");
     shop.call("outsourcing.cancel", { job: job.id, reason: "Yanlış" });
     expect(slip()).toContain("FS-0001 · İPTAL");
+    expect(print(shop, OUTPUT.outsourceSlip, job.id).file).toEqual([
+      "Montaj Ltd.",
+      "Fason sevk fişi",
+      "FS-0001",
+    ]);
   });
 
   it("draw the family tree of a lot both ways", () => {
@@ -232,6 +247,7 @@ describe("the papers goods move with", () => {
     });
     const forward = print(shop, OUTPUT.genealogy, good.lot);
     expect(forward.title).toBe("Lot izlenebilirlik raporu T-1");
+    expect(forward.file).toEqual(["Tabla", "Lot izlenebilirlik raporu", "T-1"]);
     expect(forward.words).toMatch(/İLERİYE.*Masa UE-0001 8 adet/u);
     expect(forward.words).toMatch(/SEVKLER.*Yıldız Mobilya.*3 adet/u);
     expect(forward.words).toMatch(
@@ -267,6 +283,9 @@ describe("the papers of quality and machines", () => {
       plan: plan.id,
     });
     const report = () => print(shop, OUTPUT.inspectionReport, control.id).words;
+    expect(print(shop, OUTPUT.inspectionReport, control.id).file[0]).toBe(
+      "Tabla"
+    );
     expect(report()).toMatch(/Kalınlık 17–19 mm Yüzey Uygun \/ uygun değil/u);
     shop.call("quality.inspection.complete", {
       inspection: control.id,
@@ -294,9 +313,19 @@ describe("the papers of quality and machines", () => {
       note: "Çizik iç yüzde",
     });
     expect(report()).toMatch(/Çizik iç yüzde/u);
+    expect(print(shop, OUTPUT.nonconformityReport, fault.id).file).toEqual([
+      "Tabla",
+      "Uygunsuzluk raporu",
+      "UYG-0001",
+    ]);
     const [action] = shop.rows("quality.action") as [Row];
     const form = print(shop, OUTPUT.actionForm, action.id);
     expect(form.title).toBe("Düzeltici faaliyet formu DF-0001");
+    expect(form.file).toEqual([
+      action["subject"],
+      "Düzeltici faaliyet formu",
+      "DF-0001",
+    ]);
     expect(form.words).toContain("UYG-0001");
     const alone = shop.save("quality.action", {
       subject: "Raf düzeni",
@@ -322,6 +351,9 @@ describe("the papers of quality and machines", () => {
     expect(print(shop, OUTPUT.equipmentCard, idOf("Testere")).words).toMatch(
       /0 saat.*Yağlama 1 ay.*Yağlandı/u
     );
+    expect(
+      print(shop, OUTPUT.equipmentCard, idOf("Testere")).file.slice(0, 2)
+    ).toEqual(["Testere", "Makine ve kalıp kartı"]);
     expect(print(shop, OUTPUT.equipmentCard, idOf("Matkap")).words).toMatch(
       /ARIZALAR.*Motor durdu.*Kömür değişti/u
     );

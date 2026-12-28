@@ -1,10 +1,14 @@
 import {
+  BAR_LISTS,
   defineMfgProgram,
+  dueOrders,
   MODULE_LIST,
 } from "@handijitcom/engine-manufacturing-and-erp";
+import type { BarFigure } from "@handijitcom/engine-manufacturing-and-erp";
 import { describe, expect, it } from "vitest";
 
 import { minute, ONE, openShop, tableShop } from "../support/shop";
+import { TODAY } from "../support/workshop";
 
 type Today = {
   readonly produced: readonly { name: string; quantity: number }[];
@@ -17,7 +21,30 @@ type Today = {
   }[];
 };
 
+const countOf = (
+  shop: ReturnType<typeof openShop>,
+  channel: string,
+  filters: object
+): number => shop.call<{ total: number }>(`${channel}:list`, { filters }).total;
+
 describe("Bugün", () => {
+  it("says on a box and on the bottom bar as many as the list it opens has", () => {
+    const { order, shop } = tableShop();
+    const bar = () => shop.call<Record<BarFigure, number>>("dashboard.bar");
+    expect(bar()).toEqual({ open: 0, late: 0, short: 0 });
+    const old = order(10, { due_on: "2023-12-20" });
+    order(5, { due_on: "2026-12-24" });
+    shop.call("workorders.release", { order: old.id, reason: "Yolda" });
+    expect(bar()).toEqual({ open: 1, late: 1, short: 2 });
+    for (const [figure, { filters, record }] of Object.entries(BAR_LISTS))
+      expect(bar()[figure as BarFigure]).toBe(
+        countOf(shop, record.channel as string, filters)
+      );
+    // "Termini gelen": the late one with the one that comes.
+    expect(countOf(shop, "workorders.order", dueOrders(TODAY, true))).toBe(2);
+    expect(countOf(shop, "workorders.order", dueOrders(TODAY))).toBe(1);
+  });
+
   it("names each thing that waits once, as its own list has it", () => {
     const { cut, detail, event, mount, order, reason, shop, table, top } =
       tableShop();

@@ -8,6 +8,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Added
 
+- `dashboard.bar` gives the bottom bar its figures: open, late and short orders, each as many as the list it opens has.
 - "Reçeteyi düzelt" puts the recipe in force right in one step; the one before stays as it was (`bom.bom.correct`).
 - Good pieces, scrap and the end of an operation are written in one form (`shopfloor.record`).
 - "Yeni müşteri", "Yeni tedarikçi", "Yeni ürün" and "Yeni çalışan" stand in the form that asks for one.
@@ -15,6 +16,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- A saved PDF is named after the product, the firm or the machine, the paper and its number.
 - "Emri aç" instead of "Emri aç ve başlat". "Onayla" of a customer's order is a button on its page.
 - A new product is asked for less; the rest is on its page. A product with another's name is told.
 - Requires @handijitcom/app-kit ^8.30.0 and @handijitcom/ui ^4.29.0. `react-dom` is a peer dependency: the form of a new
@@ -24,6 +26,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- "Termini gelen" opens the orders it counts, the late ones with those that come within a week.
 - An open line of a recipe, an order or a plan was lost when the record's next step was pressed: it is kept first, or
   the step waits until it is right.
 - Taking back an output takes back the materials it used by itself with it, and one of those the output they were

@@ -124,6 +124,7 @@ const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
   "costing.product": "read",
   "costing.workOrder": "read",
   "dashboard.today": "read",
+  "dashboard.bar": "read",
   "dashboard.report.list": "read",
   "dashboard.report.get": "read",
   "dashboard.report.page": "read",

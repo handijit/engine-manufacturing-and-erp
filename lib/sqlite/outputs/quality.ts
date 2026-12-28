@@ -209,6 +209,7 @@ const registerQualityPapers = (
   outputs.register(
     paperOutput(OUTPUT.inspectionReport, {
       template: INSPECTION,
+      of: ["control", "product_name"],
       number: codeOf("inspection"),
       data: (id) => {
         const control = need("inspection", id);
@@ -262,6 +263,7 @@ const registerQualityPapers = (
   outputs.register(
     paperOutput(OUTPUT.nonconformityReport, {
       template: FAULT,
+      of: ["fault", "product_name"],
       number: codeOf("nonconformity"),
       data: (id) => {
         const fault = need("nonconformity", id);
@@ -302,6 +304,7 @@ const registerQualityPapers = (
   outputs.register(
     paperOutput(OUTPUT.actionForm, {
       template: ACTION,
+      of: ["action", "subject"],
       number: codeOf("corrective_action"),
       data: (id) => {
         const action = need("corrective_action", id);
@@ -317,6 +320,7 @@ const registerQualityPapers = (
   outputs.register(
     paperOutput(OUTPUT.equipmentCard, {
       template: EQUIPMENT,
+      of: ["card", "name"],
       number: codeOf("equipment"),
       data: (id) => {
         const card = need("equipment", id);

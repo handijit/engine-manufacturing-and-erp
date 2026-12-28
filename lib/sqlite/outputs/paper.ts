@@ -88,8 +88,20 @@ const headOf = (
   subtitle: number,
 });
 
+/** Whose paper it is, read in the data it is printed with: a kept paper's file keeps its name too. */
+type NamedAfter = readonly [group: string, field: string];
+
+/** The words of a printed value; null where the paper has none. */
+const printedText = (
+  printed: Readonly<Record<string, unknown>>,
+  [group, field]: NamedAfter
+): string | null =>
+  (printed[group] as Readonly<Record<string, string | null>>)[field] ?? null;
+
 type PaperOf = {
   readonly template: TemplateDefinition;
+  /** The product, the firm or the machine its file is named after; absent: the document alone. */
+  readonly of?: NamedAfter;
   /** The number of the record, for the paper's head and its file. */
   readonly number: (record: string) => string;
   readonly data: (
@@ -101,12 +113,17 @@ type PaperOf = {
 /** An output printed on one of the engine's own papers. */
 const paperOutput = (
   code: string,
-  { data, frozen, live, number, template }: PaperOf
+  { data, frozen, live, number, of, template }: PaperOf
 ): OutputProvider => ({
   code,
   layouts: { [template.paper as string]: template },
   title: (record) =>
     [OUTPUT_NAMES[code], number(record)].filter(Boolean).join(" "),
+  fileName: (record, _params, printed) => ({
+    of: of === undefined ? null : printedText(printed, of),
+    document: OUTPUT_NAMES[code] as string,
+    detail: number(record),
+  }),
   data: (record, company, params) => ({
     company,
     document: headOf(code, number(record)),
@@ -117,4 +134,14 @@ const paperOutput = (
 });
 
 export type { Cell, Field };
-export { fields, headOf, paper, paperOutput, prose, quantity, signs, table };
+export {
+  fields,
+  headOf,
+  paper,
+  paperOutput,
+  printedText,
+  prose,
+  quantity,
+  signs,
+  table,
+};

@@ -134,3 +134,9 @@ test("the data process answers every filter the screens send", () => {
     ).toBeInstanceOf(Array);
   }
 });
+
+test("no screen narrows a list to some days by itself: what is years old is there when it opens", () => {
+  expect(found.filter((each) => filterOf(each)?.kind === "date-range")).toEqual(
+    []
+  );
+});
