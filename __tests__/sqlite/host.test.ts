@@ -42,6 +42,37 @@ describe("the migration chain", () => {
       )
     ).toBe(true);
   });
+
+  it("takes a published file on: an entry of goods had no scrap", () => {
+    const db = new DatabaseSync(":memory:");
+    migrateModules(
+      db,
+      MFG_MIGRATION_CHAIN.map((module) =>
+        module.name === "mfg"
+          ? { ...module, steps: module.steps.slice(0, 2) }
+          : module
+      )
+    );
+    db.exec("PRAGMA foreign_keys = OFF");
+    db.exec(
+      `INSERT INTO mfg_posting (id, version, created_at, updated_at, work_order_id, kind, at, note)
+        VALUES ('${"p".repeat(36)}', 1, '', '', 'o', 'output', '2026-12-01T09:00:00.000Z', 'eski')`
+    );
+    db.exec(
+      `INSERT INTO mfg_workcenter (id, version, created_at, updated_at, code, code_key, name, name_sort, hourly_rate, daily_minutes)
+        VALUES ('${"w".repeat(36)}', 1, '', '', 'T', 't', 'Testere', 'testere', 0, 600)`
+    );
+    migrateModules(db, MFG_MIGRATION_CHAIN);
+    expect(
+      db
+        .prepare("SELECT note, scrap_qty, scrap_reason_id FROM mfg_posting")
+        .get()
+    ).toEqual({ note: "eski", scrap_qty: 0, scrap_reason_id: null });
+    // Asked nowhere any more, it stays in the file.
+    expect(
+      db.prepare("SELECT daily_minutes FROM mfg_workcenter").get()
+    ).toEqual({ daily_minutes: 600 });
+  });
 });
 
 describe("the data process", () => {

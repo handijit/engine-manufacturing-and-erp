@@ -1,4 +1,5 @@
 import { column, defineSchema } from "@handijitcom/engine-kit/sqlite";
+import type { SchemaTable } from "@handijitcom/engine-kit/sqlite";
 import {
   ACTION_STATUSES,
   CONTROL_KINDS,
@@ -64,7 +65,7 @@ const optionalFlag = {
  * Section 3.1's tables in its order, by the module that writes them, as the first migration step.
  * The engine is published with it: every change is a new step.
  */
-const SCHEMA = defineSchema(ENGINE.prefix, {
+const TABLES = {
   // bom
   workcenter: {
     columns: {
@@ -73,6 +74,7 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       name: required,
       name_sort: sortText,
       hourly_rate: scaled("kurus"),
+      // Written by older releases; no form asks it and nothing reads it.
       daily_minutes: whole("$ BETWEEN 1 AND 1440", 480),
       is_outsource: flag(),
       active: flag(true),
@@ -482,7 +484,8 @@ const SCHEMA = defineSchema(ENGINE.prefix, {
       "fixed_at IS NULL OR (work_done <> '' AND fixed_at >= reported_at)",
     ],
   },
-});
+} satisfies Readonly<Record<string, SchemaTable>>;
+const SCHEMA = defineSchema(ENGINE.prefix, TABLES);
 
 /** The tables of the second step: the engine was published with the first. */
 const LATER = defineSchema(ENGINE.prefix, {
@@ -499,8 +502,25 @@ const LATER = defineSchema(ENGINE.prefix, {
   },
 });
 
+/** What an entry of goods says was spoilt, where no operation could: its number and, if told, why. */
+const scrap_qty = scaled("qty4");
+const scrap_reason_id = optionalRef("mfg_reason");
+const MFG_SCHEMA_V3_SQL = Object.entries({ scrap_qty, scrap_reason_id })
+  .map(
+    ([name, { sql }]) =>
+      `ALTER TABLE ${ENGINE.prefix}posting ADD COLUMN ${name} ${sql.replaceAll("$", name)};`
+  )
+  .join("\n");
+/** The posting as every step has left it. */
+const POSTING = defineSchema(ENGINE.prefix, {
+  posting: {
+    ...TABLES.posting,
+    columns: { ...TABLES.posting.columns, scrap_qty, scrap_reason_id },
+  },
+});
+
 /** The declarations of the tables by their short name, for the store. */
-const MFG_TABLE = { ...LATER.table, ...SCHEMA.table };
+const MFG_TABLE = { ...LATER.table, ...SCHEMA.table, ...POSTING.table };
 
 /** A table of the engine by its name without the prefix. */
 type MfgTableName = keyof typeof MFG_TABLE;
@@ -517,7 +537,9 @@ const MFG_SCHEMA_V2_SQL = LATER.sql.slice(
 const SETTING_TABLE = MFG_TABLE.setting;
 /** The declarations of the tables, for the undo stack, the sample and the backup. */
 const MFG_TABLES = Object.freeze([
-  ...SCHEMA.tables,
+  ...SCHEMA.tables.map((table) =>
+    table.name === MFG_TABLE.posting.name ? MFG_TABLE.posting : table
+  ),
   ...LATER.tables.filter(({ name }) => name !== SETTING_TABLE.name),
 ]);
 
@@ -526,6 +548,7 @@ export {
   ENGINE,
   MFG_SCHEMA_V1_SQL,
   MFG_SCHEMA_V2_SQL,
+  MFG_SCHEMA_V3_SQL,
   MFG_TABLE,
   MFG_TABLES,
   SETTING_TABLE,

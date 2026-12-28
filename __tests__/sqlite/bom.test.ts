@@ -53,7 +53,7 @@ describe("a work centre", () => {
     const shop = openShop();
     expect(shop.station()["code"]).toBe("IST-0001");
     const cut = shop.station({ name: "Kesim", code: "KES" });
-    expect(cut).toMatchObject({ daily_minutes: 480, active: true, waiting: 0 });
+    expect(cut).toMatchObject({ active: true, waiting: 0 });
     expect(
       message(shop, "bom.workcenter:save", { name: "Başka", code: "kes" })[0]
     ).toEqual(["code"]);

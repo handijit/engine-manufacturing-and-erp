@@ -117,6 +117,8 @@ type Production = {
     { readonly quantity: number; readonly cost: number }
   >;
   readonly receivedOf: (order: string) => number;
+  /** What the entries of an order without operations say was spoilt. */
+  readonly spoiltOf: (order: string) => number;
   readonly totalsOf: (
     operation: string
   ) => Pick<LogTotals, "good" | "runMinutes" | "scrap">;
@@ -217,6 +219,14 @@ const createProduction = (
       read.one<{ quantity: number }>(
         `SELECT IFNULL(SUM(m.quantity), 0) AS quantity FROM ${POSTED}
           WHERE g.work_order_id = ? AND g.kind = 'output' AND g.reversed_at IS NULL`,
+        id
+      ) as { quantity: number }
+    ).quantity;
+  const spoiltOf: Production["spoiltOf"] = (id) =>
+    (
+      read.one<{ quantity: number }>(
+        `SELECT IFNULL(SUM(scrap_qty), 0) AS quantity FROM mfg_posting
+          WHERE work_order_id = ? AND reversed_at IS NULL`,
         id
       ) as { quantity: number }
     ).quantity;
@@ -369,8 +379,8 @@ const createProduction = (
   const progressOf = (row: OrderRow): { begun: boolean; done: boolean } => {
     const rows = operationsOf(row.id);
     if (rows.length === 0) {
-      const received = receivedOf(row.id);
-      return { begun: received > 0, done: received >= row.planned_qty };
+      const made = receivedOf(row.id) + spoiltOf(row.id);
+      return { begun: made > 0, done: made >= row.planned_qty };
     }
     let fed = row.planned_qty;
     let isFed = true;
@@ -443,6 +453,7 @@ const createProduction = (
     postingsOf,
     issuedOf,
     receivedOf,
+    spoiltOf,
     totalsOf,
     goodOf,
     handedTo,

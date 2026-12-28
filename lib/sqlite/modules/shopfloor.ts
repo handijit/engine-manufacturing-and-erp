@@ -49,7 +49,8 @@ const shopfloorModule = (
     canRemove: ({ id }) => {
       if (
         read.one(
-          "SELECT 1 FROM mfg_operation_log WHERE reason_id = ? LIMIT 1",
+          `SELECT 1 FROM mfg_operation_log WHERE reason_id = ?1
+            UNION ALL SELECT 1 FROM mfg_posting WHERE scrap_reason_id = ?1 LIMIT 1`,
           id
         ) !== undefined
       )

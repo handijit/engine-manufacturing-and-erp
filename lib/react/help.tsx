@@ -43,7 +43,8 @@ const HELP: readonly HelpArticle<Route>[] = [
     body: (
       <p>
         Emri aç deyince operasyonlar istasyonların sırasına girer; eksik malzeme
-        yazar ama işi durdurmaz. Biten ürünü Mamul gir ile yazın: lotu
+        yazar ama işi durdurmaz. Biten ürünü Mamul gir ile yazın; operasyonu
+        olmayan emirde bozuk çıkanı aynı pencerede Fire&apos;ye yazın. Lotu
         izlenmeyen malzeme reçeteye göre stoktan düşer, planlanan miktar dolunca
         emir kapanır. Lotu izlenen malzemeyi Malzeme çek&apos;te lot etiketini
         okutarak seçin. Yanlış girişi Malzemeler sekmesinden geri alırsınız;

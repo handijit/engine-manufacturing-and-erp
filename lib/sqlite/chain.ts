@@ -24,6 +24,7 @@ import {
   ENGINE,
   MFG_SCHEMA_V1_SQL,
   MFG_SCHEMA_V2_SQL,
+  MFG_SCHEMA_V3_SQL,
   MFG_TABLES,
 } from "./schema";
 
@@ -52,7 +53,7 @@ const MFG_MODULE: EngineModule = defineEngineModule({
   name: ENGINE.name,
   layer: "engine",
   tables: MFG_TABLES,
-  steps: [MFG_SCHEMA_V1_SQL, MFG_SCHEMA_V2_SQL],
+  steps: [MFG_SCHEMA_V1_SQL, MFG_SCHEMA_V2_SQL, MFG_SCHEMA_V3_SQL],
 });
 
 /** The migration chain (engine document section 3.3): it only ever grows. */

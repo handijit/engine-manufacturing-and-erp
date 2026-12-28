@@ -47,7 +47,7 @@ const bomModule = (world: MfgWorld): OperationTable => {
   const stations = world.store("workcenter");
   const workcenters = tableRecord(data, {
     table: MFG_TABLE.workcenter,
-    select: `t.code, t.name, t.hourly_rate, t.daily_minutes, t.is_outsource, t.active,
+    select: `t.code, t.name, t.hourly_rate, t.is_outsource, t.active,
       (SELECT COUNT(*) FROM mfg_wo_operation o WHERE o.workcenter_id = t.id
         AND o.status IN ('ready', 'running', 'paused') AND o.deleted_at IS NULL) AS waiting`,
     booleans: ["is_outsource", "active"],
@@ -68,7 +68,6 @@ const bomModule = (world: MfgWorld): OperationTable => {
       name: value("name"),
       name_sort: sortKeyTr(value("name") as string),
       hourly_rate: value("hourly_rate"),
-      daily_minutes: value("daily_minutes"),
       is_outsource: value("is_outsource") === true ? 1 : 0,
       active: value("active") === false ? 0 : 1,
     }),

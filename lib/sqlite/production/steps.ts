@@ -29,6 +29,10 @@ type OrderSteps = {
     readonly kind: PostingRow["kind"];
     readonly note?: string;
     readonly output?: string | null;
+    readonly scrap?: {
+      readonly quantity: number;
+      readonly reason: string | null;
+    };
   }) => { readonly type: typeof POSTING_SOURCE; readonly id: string };
   /**
    * Starts a draft: its recipe is copied, its materials are held, its operations wait at their
@@ -74,6 +78,7 @@ const createOrderSteps = (
     note = "",
     order,
     output = null,
+    scrap = { quantity: 0, reason: null },
   }) => ({
     type: POSTING_SOURCE,
     id: postings.insert({
@@ -82,6 +87,8 @@ const createOrderSteps = (
       at: clock.now(),
       note,
       output_id: output,
+      scrap_qty: scrap.quantity,
+      scrap_reason_id: scrap.reason,
     }).id,
   });
 
@@ -91,7 +98,10 @@ const createOrderSteps = (
       seq,
       scrap: production.totalsOf(each).scrap,
     }));
+    // Without operations it is said with the goods' entry, of every material.
+    const atEntry = production.spoiltOf(id);
     return (from) =>
+      atEntry +
       spoilt
         .filter(({ seq }) => from === null || seq >= from)
         .reduce((sum, { scrap }) => sum + scrap, 0);
@@ -168,7 +178,7 @@ const createOrderSteps = (
       );
     const received = production.receivedOf(id);
     const good = production.goodOf(id);
-    if (received === 0)
+    if (received + production.spoiltOf(id) === 0)
       refuse(
         "WRONG_STATUS",
         "Emirden mamul girmedi. Üretilmeyecekse emri iptal edin."
@@ -255,7 +265,7 @@ const createOrderSteps = (
         return false;
       const received = production.receivedOf(id);
       if (
-        received === 0 ||
+        received + production.spoiltOf(id) === 0 ||
         received !== production.goodOf(id) ||
         received + spoiltFrom(id)(null) < order.planned_qty ||
         production.operationsOf(id).some(({ status }) => RUNNING.has(status)) ||

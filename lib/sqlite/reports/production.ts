@@ -48,6 +48,25 @@ const periodParams = (values: FilterValues): string[] => {
 const COUNTED = `g.event IN ('good', 'scrap') AND ${countedEvent("g")}`;
 const quantityOf = (event: "good" | "scrap"): string =>
   `CASE g.event WHEN '${event}' THEN ${EVENT_TURN} * g.qty ELSE 0 END`;
+/**
+ * What came in and what was spoilt by the entries of goods of the orders without operations, as
+ * lines of the ledger: on the day of the entry and, taken back on a later day, off on that one.
+ */
+const ENTRIES = (["at", "reversed_at"] as const).flatMap((at) => {
+  const turn = at === "at" ? 1 : -1;
+  const counts = `(g.reversed_at IS NULL OR report_day(g.reversed_at) > report_day(g.at))
+    AND ${inPeriod(`g.${at}`)}`;
+  return [
+    `SELECT t.product_id, 'Mamul girişi', 'scrap', g.scrap_reason_id, ${String(turn)} * g.scrap_qty
+      FROM mfg_posting g JOIN mfg_work_order t ON t.id = g.work_order_id
+      WHERE g.scrap_qty > 0 AND ${counts}`,
+    `SELECT t.product_id, 'Mamul girişi', 'good', NULL, ${String(turn)} * m.quantity
+      FROM mfg_posting g JOIN mfg_work_order t ON t.id = g.work_order_id
+      JOIN stock_movement m ON m.source_type = 'mfg.posting' AND m.source_id = g.id AND m.reverses_id IS NULL
+      WHERE g.kind = 'output' AND ${counts} AND NOT EXISTS (SELECT 1 FROM mfg_wo_operation o
+        WHERE o.work_order_id = t.id AND o.deleted_at IS NULL)`,
+  ];
+});
 /** Said by every report that takes off on a later day. */
 const LATER = "Sonraki bir gün geri alınan, geri alındığı günden düşülür.";
 
@@ -124,17 +143,21 @@ const PRODUCTION_REPORTS: readonly ReportDefinition[] = [
       sql: `WITH made AS (SELECT t.product_id, o.name AS operation, g.event, g.reason_id, ${EVENT_TURN} * g.qty AS qty
             FROM mfg_operation_log g JOIN mfg_wo_operation o ON o.id = g.operation_id
             JOIN mfg_work_order t ON t.id = o.work_order_id
-            WHERE ${COUNTED} AND ${IN_PERIOD})
-          SELECT m.product_id || m.operation || m.reason_id AS id, ${PRODUCT_SQL}, m.operation, n.name AS reason,
+            WHERE ${COUNTED} AND ${IN_PERIOD}
+            UNION ALL ${ENTRIES.join(" UNION ALL ")})
+          SELECT m.product_id || m.operation || IFNULL(m.reason_id, '') AS id, ${PRODUCT_SQL}, m.operation,
+            IFNULL(n.name, 'Nedeni yazılmadı') AS reason,
             SUM(m.qty) AS scrap,
             -- Of a period that only takes off there is no rate.
             CASE WHEN SUM(m.qty) > 0 THEN (SELECT CASE WHEN SUM(a.qty) > 0
               THEN CAST(ROUND(10000.0 * SUM(m.qty) / SUM(a.qty)) AS INTEGER) END FROM made a
               WHERE a.product_id = m.product_id AND a.operation = m.operation) END AS rate
-          FROM made m JOIN mfg_reason n ON n.id = m.reason_id JOIN product_product p ON p.id = m.product_id
+          FROM made m LEFT JOIN mfg_reason n ON n.id = m.reason_id JOIN product_product p ON p.id = m.product_id
           JOIN product_unit u ON u.id = p.base_unit_id
           WHERE m.event = 'scrap' GROUP BY m.product_id, m.operation, m.reason_id HAVING SUM(m.qty) <> 0`,
-      params: periodParams(values),
+      params: Array.from({ length: 1 + ENTRIES.length }, () =>
+        periodParams(values)
+      ).flat(),
     }),
     rowKey: "id",
     columns: [

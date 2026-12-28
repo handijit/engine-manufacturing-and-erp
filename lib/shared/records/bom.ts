@@ -31,14 +31,6 @@ const WORKCENTER = defineRecord({
       default: 0,
       min: 0,
     },
-    daily_minutes: {
-      kind: "integer",
-      label: "Günlük çalışma (dakika)",
-      required: true,
-      default: 480,
-      min: 1,
-      max: 1_440,
-    },
     is_outsource: {
       kind: "boolean",
       label: "Fason",
@@ -65,18 +57,10 @@ const WORKCENTER = defineRecord({
     headers: {
       name: ["İstasyon", "İstasyon adı", "Makine"],
       hourly_rate: ["Saat ücreti", "Ücret"],
-      daily_minutes: ["Günlük dakika"],
     },
   },
   export: {
-    columns: [
-      "code",
-      "name",
-      "hourly_rate",
-      "daily_minutes",
-      "is_outsource",
-      "active",
-    ],
+    columns: ["code", "name", "hourly_rate", "is_outsource", "active"],
   },
 });
 
