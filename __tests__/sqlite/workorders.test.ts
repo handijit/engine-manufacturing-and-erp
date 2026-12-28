@@ -364,7 +364,7 @@ describe("an issue of materials", () => {
       lines: [{ material: screws?.material, quantity: 120 * ONE }],
     });
     expect(warnings).toEqual([
-      "Vida: kayıtta 100 adet vardı; stok 20 adet eksiye düştü.",
+      "Vida: kayıtta 100 adet vardı, 120 adet çıktı; stok 20 adet eksiye düştü.",
     ]);
     expect(shop.onHand(screw)).toBe(-20);
   });
@@ -672,7 +672,9 @@ describe("an order from its first operation to its close", () => {
       shop.call("workorders.receiveOutput", { order: id, quantity: 2 * ONE })
     ).toMatchObject({
       isClosed: true,
-      warnings: ["Çivi: kayıtta 0 adet vardı; stok 6 adet eksiye düştü."],
+      warnings: [
+        "Çivi: kayıtta 0 adet vardı, 6 adet çıktı; stok 6 adet eksiye düştü.",
+      ],
     });
     expect(shop.onHand(nail)).toBe(-6);
     expect(shop.get(ORDER, id)["status"]).toBe("closed");

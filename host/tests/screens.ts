@@ -4,7 +4,7 @@ import { leaveTo } from "@handijitcom/qa";
 import type { QaPage } from "@handijitcom/qa";
 import type { Page } from "@playwright/test";
 
-import { settings } from "./drive";
+import { orderNumber, settings } from "./drive";
 
 /** qa hands its structural page; the program's page is Playwright's. */
 export const asPage = (page: QaPage): Page => page as unknown as Page;
@@ -112,7 +112,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     {
       name: "Sipariş",
       // Made by its own work orders and sent.
-      open: steps(at("Siparişler"), tab("Tümü"), row(/SIP2026000000002/)),
+      open: steps(at("Siparişler"), tab("Tümü"), row(orderNumber(2))),
       tabs: ["Özet", "Satırlar", "Üretim", "Sevk"],
     },
     {
@@ -336,7 +336,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
       name: "Ürün",
       open: steps(at("Ürünler ve reçeteler"), tab("Mamuller"), row()),
       tabs: ["Özet", "Reçete", "Operasyonlar", "Maliyet", "Stok"],
-      dialogs: [dialog("Üretim emri aç ve başlat"), more("Düzenle")],
+      dialogs: [dialog("Üretim emri aç"), more("Düzenle")],
     },
     {
       name: "Personel",

@@ -42,12 +42,12 @@ const HELP: readonly HelpArticle<Route>[] = [
     summary: "Emri açın, biteni girin; emir kendiliğinden kapanır.",
     body: (
       <p>
-        Emri aç ve başlat deyince operasyonlar istasyonların sırasına girer;
-        eksik malzeme yazar ama işi durdurmaz. Biten ürünü Mamul gir ile yazın:
-        lotu izlenmeyen malzeme reçeteye göre stoktan düşer, planlanan miktar
-        dolunca emir kapanır. Lotu izlenen malzemeyi Malzeme çek&apos;te lot
-        etiketini okutarak seçin. Yanlış girişi Malzemeler sekmesinden geri
-        alırsınız; emir kapandıysa yeniden açılır. Gerçekleşen maliyet Maliyet
+        Emri aç deyince operasyonlar istasyonların sırasına girer; eksik malzeme
+        yazar ama işi durdurmaz. Biten ürünü Mamul gir ile yazın: lotu
+        izlenmeyen malzeme reçeteye göre stoktan düşer, planlanan miktar dolunca
+        emir kapanır. Lotu izlenen malzemeyi Malzeme çek&apos;te lot etiketini
+        okutarak seçin. Yanlış girişi Malzemeler sekmesinden geri alırsınız;
+        emir kapandıysa yeniden açılır. Gerçekleşen maliyet Maliyet
         sekmesindedir.
       </p>
     ),

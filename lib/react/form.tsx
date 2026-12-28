@@ -22,7 +22,7 @@ import { Disclosure, FormGrid, FormGridItem } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
-import { RecordBox, without } from "./kit";
+import { RecordBox, useQuestion, without } from "./kit";
 import type { Filters, Page } from "./kit";
 
 type FieldDef = AnyRecordDefinition["fields"][string];
@@ -53,6 +53,8 @@ type ActionFormProps = FormSpec & {
   /** Writes; a refusal is said under its field, or at the foot when it has none here. */
   readonly onSubmit: (values: ActionValues) => Promise<unknown>;
   readonly onClose: () => void;
+  /** What is asked before the write, once the fields are right; null: nothing. */
+  readonly confirm?: ((values: ActionValues) => string | null) | undefined;
   /** Drawn over the fields: what the form is about. */
   readonly children?: ReactNode;
   readonly size?: ComponentProps<typeof WriteFormDialog>["size"];
@@ -237,6 +239,7 @@ const useFields = ({
 const ActionForm = ({
   check,
   children,
+  confirm,
   description,
   fields,
   initial,
@@ -256,9 +259,12 @@ const ActionForm = ({
   const [isSaving, setSaving] = useState(false);
   const [isMoreOpen, setMoreOpen] = useState(false);
   const { form: words } = useRecordTexts();
+  const { ask, question } = useQuestion();
   const submit = async (): Promise<void> => {
     setError(null);
     if (!form.isValid()) return;
+    const doubt = confirm?.(form.read()) ?? null;
+    if (doubt !== null && !(await ask(doubt, submitLabel))) return;
     setSaving(true);
     try {
       await onSubmit(form.read());
@@ -275,45 +281,48 @@ const ActionForm = ({
       ? "standard"
       : "compact";
   return (
-    <WriteFormDialog
-      isOpen
-      title={title}
-      submitLabel={submitLabel}
-      isSubmitting={isSaving}
-      isWrite={isWrite}
-      error={error}
-      onClose={onClose}
-      onSubmit={submit}
-      reads={form.reads}
-      size={size ?? width}
-      {...(isDirty === undefined ? {} : { isDirty })}
-      {...(description === undefined ? {} : { description })}
-      {...(testId === undefined ? {} : { testId })}
-    >
-      <FormGrid>
-        {children === undefined ? null : (
-          <FormGridItem span={12}>{children}</FormGridItem>
-        )}
-        {form.draw({
-          isNarrow: width === "compact",
-          keys: Object.keys(fields).filter((key) => !more.includes(key)),
-        })}
-        {more.length === 0 ? null : (
-          <FormGridItem span={12}>
-            <Disclosure
-              variant="plain"
-              summary={words.more}
-              isOpen={isMoreOpen || form.hasProblem(more)}
-              onOpenChange={setMoreOpen}
-            >
-              <FormGrid>
-                {form.draw({ isNarrow: width === "compact", keys: more })}
-              </FormGrid>
-            </Disclosure>
-          </FormGridItem>
-        )}
-      </FormGrid>
-    </WriteFormDialog>
+    <>
+      <WriteFormDialog
+        isOpen
+        title={title}
+        submitLabel={submitLabel}
+        isSubmitting={isSaving}
+        isWrite={isWrite}
+        error={error}
+        onClose={onClose}
+        onSubmit={submit}
+        reads={form.reads}
+        size={size ?? width}
+        {...(isDirty === undefined ? {} : { isDirty })}
+        {...(description === undefined ? {} : { description })}
+        {...(testId === undefined ? {} : { testId })}
+      >
+        <FormGrid>
+          {children === undefined ? null : (
+            <FormGridItem span={12}>{children}</FormGridItem>
+          )}
+          {form.draw({
+            isNarrow: width === "compact",
+            keys: Object.keys(fields).filter((key) => !more.includes(key)),
+          })}
+          {more.length === 0 ? null : (
+            <FormGridItem span={12}>
+              <Disclosure
+                variant="plain"
+                summary={words.more}
+                isOpen={isMoreOpen || form.hasProblem(more)}
+                onOpenChange={setMoreOpen}
+              >
+                <FormGrid>
+                  {form.draw({ isNarrow: width === "compact", keys: more })}
+                </FormGrid>
+              </Disclosure>
+            </FormGridItem>
+          )}
+        </FormGrid>
+      </WriteFormDialog>
+      {question}
+    </>
   );
 };
 

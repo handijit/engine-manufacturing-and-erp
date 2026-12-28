@@ -18,7 +18,7 @@ import {
   PRODUCT_TYPE_OPTIONS,
   RECIPE_STATE_OPTIONS,
 } from "@handijitcom/engine-manufacturing-and-erp";
-import { formatNumber, formatPercent } from "@handijitcom/ui";
+import { Alert, formatNumber, formatPercent, toast } from "@handijitcom/ui";
 import type { CSSProperties, FC, ReactElement } from "react";
 import { useState } from "react";
 
@@ -34,8 +34,10 @@ import {
   price,
   quantity,
   statusOf,
+  useDefinition,
   useRun,
 } from "../kit";
+import type { ActionField } from "../form";
 import type { Page, Row } from "../kit";
 import { RecordList } from "../list";
 import { Movements } from "../movements";
@@ -53,7 +55,8 @@ import {
   useListTabs,
   useTab,
 } from "../parts";
-import { RowsTable } from "../rows-table";
+import { RowsTable, useOpenLines } from "../rows-table";
+import type { OpenLines } from "../rows-table";
 import type { Route } from "../routes";
 import { ProductRules } from "../rules";
 import { useRecord, useSteps } from "../steps";
@@ -78,9 +81,39 @@ const useProductForm = (vat?: ProductVat) => {
   return {
     record: "product",
     size: "standard",
-    more: ["vat_rate"],
+    more: [
+      "code",
+      "second_unit",
+      "second_factor",
+      "barcode",
+      "lot_tracked",
+      "expiry_kind",
+      "warehouse",
+      "critical",
+      "vat_rate",
+    ],
     ...(hint === undefined ? {} : { hints: { vat_rate: hint } }),
   } as const;
+};
+
+/** Two cards of one name cannot be told apart in a choice: the second is said when it is opened. */
+const useTwinNote = (): ((id: string, name: string) => Promise<void>) => {
+  const { call } = useEngine();
+  return async (id, name) => {
+    const { rows } = await call<Page<Row>>("catalog.product:list", {
+      search: name,
+      limit: 50,
+    });
+    const same = (text: unknown): string =>
+      String(text).trim().toLocaleLowerCase("tr-TR");
+    const twin = rows.find(
+      (row) => row.id !== id && same(row["name"]) === same(name)
+    );
+    if (twin !== undefined)
+      toast.warning(
+        `Bu adda bir ürün daha var: ${String(twin["code"])}. Yanlışlıkla açtıysanız birini silin.`
+      );
+  };
 };
 
 /** Ürünler ve reçeteler: what is made, what it is made of, and the rules its cost follows. */
@@ -92,6 +125,7 @@ const ProductsPage: FC<{
   const steps = useSteps(() => undefined);
   const run = useRun();
   const form = useProductForm();
+  const sayTwin = useTwinNote();
   const [round, setRound] = useState(0);
   const {
     current,
@@ -172,7 +206,10 @@ const ProductsPage: FC<{
             ...form,
             title: "Yeni ürün",
             initial: current === "all" ? {} : { type: current },
-            onSaved: ({ id }) => navigation.navigate({ view: "product", id }),
+            onSaved: ({ id, name }) => {
+              void sayTwin(id, name as string);
+              navigation.navigate({ view: "product", id });
+            },
           }),
       }}
       onOpen={({ id }) => navigation.navigate({ view: "product", id })}
@@ -212,17 +249,25 @@ const numbered = <Each extends object>(
 ): readonly (Each & { readonly at: number })[] =>
   rows.map((row, index) => ({ ...row, at: index + 1 }));
 
+/** What is put right in a recipe in force. */
+const CORRECTED = ["output_quantity", "components", "operations"] as const;
 const RECIPE_FORM = { record: "recipe", size: "document" } as const;
 
 /** Reçete: the revision on view, its components and the whole tree under it. */
 const RecipeTab = ({
   chosen,
+  onActivate,
   onChosen,
+  onCorrect,
+  open,
   product,
   reload,
   revisions,
   steps,
 }: {
+  readonly open: OpenLines;
+  readonly onActivate: (id: string) => Promise<void>;
+  readonly onCorrect: (id: string) => Promise<void>;
   readonly product: Row;
   readonly revisions: readonly Row[];
   readonly chosen: Row | undefined;
@@ -272,8 +317,15 @@ const RecipeTab = ({
         />
       ) : (
         <>
+          {!isOpen && revisions.some(({ state }) => state === "draft") ? (
+            <Alert tone="warning" variant="inline">
+              Hazırlanan yeni sürüm yürürlükte değil. Aşağıda Sürümler&apos;den
+              “Yürürlüğe al” deyince kullanılır.
+            </Alert>
+          ) : null}
           {isOpen ? (
             <RowsTable
+              open={open}
               record="recipe"
               row={data.recipe}
               field="components"
@@ -352,6 +404,15 @@ const RecipeTab = ({
               rows={numbered(data.components)}
               keyOf={({ at }) => String(at)}
               empty="Bileşen yok."
+              {...(chosen["state"] === "current"
+                ? {
+                    toolbar: (
+                      <RowButton onClick={() => onCorrect(chosen.id)}>
+                        Reçeteyi düzelt
+                      </RowButton>
+                    ),
+                  }
+                : {})}
               columns={[
                 col(
                   "name",
@@ -455,16 +516,7 @@ const RecipeTab = ({
           col("actions", "İşlem", (row) =>
             row["state"] === "draft" ? (
               <span className="mfg-row__actions">
-                <RowButton
-                  onClick={() =>
-                    steps.go({
-                      channel: "bom.bom.activate",
-                      input: { id: row.id, version: row.version },
-                      done: "Reçete yürürlüğe alındı.",
-                      canUndo: true,
-                    })
-                  }
-                >
+                <RowButton onClick={() => onActivate(row.id)}>
                   Yürürlüğe al
                 </RowButton>
                 <RowButton
@@ -505,8 +557,10 @@ const RecipeTab = ({
 /** The operations of the revision on view. */
 const OperationsTab = ({
   chosen,
+  open,
   reload,
 }: {
+  readonly open: OpenLines;
   readonly chosen: Row | undefined;
   readonly reload: () => void;
 }): ReactElement => {
@@ -534,6 +588,7 @@ const OperationsTab = ({
     >
       {recipe !== undefined && recipe["state"] === "draft" ? (
         <RowsTable
+          open={open}
           record="recipe"
           row={recipe}
           field="operations"
@@ -672,6 +727,12 @@ const CostTab = ({ product }: { readonly product: Row }): ReactElement => {
             ...FIXED,
           }),
         ]}
+        {...((data?.standard ?? null) === null
+          ? {}
+          : {
+              footer:
+                "Genel gider, malzeme ile işçilik toplamına eklenen orandır; Ürünler › Kurallar'dan değişir.",
+            })}
       />
       {last === null ? (
         <Lines<Row>
@@ -725,7 +786,8 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
 }) => {
   const navigation = useNavigation<Route>();
   const { call, has } = useEngine();
-  const tabs = useTab(tab);
+  const open = useOpenLines();
+  const tabs = useTab(tab, open.keep);
   const [revision, setRevision] = useState<string | null>(null);
   const load = useRecord("product", id, async () => {
     const { rows } = await call<Page<Row>>("bom.bom:list", {
@@ -737,6 +799,9 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const steps = useSteps(load.reload);
   const newWorkOrder = useNewWorkOrder(steps);
   const form = useProductForm(vatOf(load.data?.row));
+  const recipeFields = useDefinition("recipe").fields as Readonly<
+    Record<string, ActionField>
+  >;
   const back = {
     label: "Ürünler",
     onClick: () => navigation.navigate({ view: "products" }),
@@ -767,6 +832,44 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         load.reload();
       },
     });
+  /** The line typed last goes in first, and the recipe is read as it left it. */
+  const activate = async (recipe: string): Promise<void> => {
+    if (!(await open.keep())) return;
+    const { version } = await call<Row>("bom.bom:get", recipe);
+    await steps.go({
+      channel: "bom.bom.activate",
+      input: { id: recipe, version },
+      done: "Reçete yürürlüğe alındı.",
+      canUndo: true,
+    });
+  };
+  /** The recipe in force as a form: saved, it is in force; the old one stays among the revisions. */
+  const correct = async (recipe: string): Promise<void> => {
+    const whole = await call<Row>("bom.bom:get", recipe);
+    steps.form({
+      channel: "bom.bom.correct",
+      title: `${name} reçetesini düzelt`,
+      description:
+        "Kaydedince yeni üretim emirleri bu reçeteyle açılır; açık emirler değişmez.",
+      submitLabel: "Kaydet",
+      done: "Reçete düzeltildi, yürürlükte.",
+      canUndo: true,
+      size: "document",
+      fields: Object.fromEntries(
+        CORRECTED.map((key) => [key, recipeFields[key] as ActionField])
+      ),
+      initial: Object.fromEntries(CORRECTED.map((key) => [key, whole[key]])),
+      input: (values) => ({
+        ...values,
+        id: recipe,
+        operations: values["operations"] ?? [],
+      }),
+      then: ({ id: next }: { readonly id: string }) => {
+        setRevision(next);
+        load.reload();
+      },
+    });
+  };
   /** A revision that was used never changes: the next one starts from it. */
   const reviseRecipe = (from: string): Promise<void> =>
     steps.go({
@@ -807,7 +910,7 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           : current !== undefined
             ? {
                 nextStep: {
-                  label: "Üretim emri aç ve başlat",
+                  label: "Üretim emri aç",
                   isWrite: true,
                   onClick: () =>
                     newWorkOrder(
@@ -822,13 +925,7 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   nextStep: {
                     label: "Reçeteyi yürürlüğe al",
                     isWrite: true,
-                    onClick: () =>
-                      steps.go({
-                        channel: "bom.bom.activate",
-                        input: { id: draft.id, version: draft.version },
-                        done: "Reçete yürürlüğe alındı.",
-                        canUndo: true,
-                      }),
+                    onClick: () => activate(draft.id),
                   },
                 }
               : {
@@ -928,6 +1025,9 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   frame: "cards" as const,
                   content: (
                     <RecipeTab
+                      open={open.lines}
+                      onActivate={activate}
+                      onCorrect={correct}
                       product={row}
                       revisions={revisions}
                       chosen={chosen}
@@ -942,7 +1042,11 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   label: "Operasyonlar",
                   frame: "cards" as const,
                   content: (
-                    <OperationsTab chosen={chosen} reload={load.reload} />
+                    <OperationsTab
+                      open={open.lines}
+                      chosen={chosen}
+                      reload={load.reload}
+                    />
                   ),
                 },
                 {
@@ -983,6 +1087,7 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           },
         ]}
       />
+      {open.question}
       {steps.dialog}
     </>
   );

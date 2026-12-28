@@ -1,15 +1,23 @@
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import {
   ContentCard,
+  LeaveQuestion,
   PatternState,
-  useUnsavedWork,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { Input, Field, ScaledInput, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { NONE, quantity, RecordPicker, refusal, useRun, without } from "../kit";
+import {
+  NONE,
+  quantity,
+  RecordPicker,
+  refusal,
+  useQuestion,
+  useRun,
+  without,
+} from "../kit";
 import { col, FIXED, Lines, NUMERIC, openField } from "../parts";
 import { ScanBox } from "../scan";
 
@@ -54,11 +62,23 @@ const CountPanel = (): ReactElement => {
     ...(read ?? []),
   ];
   const isDirty = Object.keys(typed).length > 0;
-  useUnsavedWork(isDirty);
+  const { ask, question } = useQuestion();
   const clear = (): void => {
     setTyped({});
     setAdded([]);
     setNote("");
+  };
+  const change = async (id: string | null): Promise<void> => {
+    if (
+      isDirty &&
+      !(await ask(
+        "Yazdığınız sayım kaydedilmedi, depo değişince silinir.",
+        "Depoyu değiştir"
+      ))
+    )
+      return;
+    clear();
+    setWarehouse(id);
   };
   const wanted = search.trim().toLocaleLowerCase("tr-TR");
   const rows = sheet.filter(({ code, lotNo, name }) =>
@@ -132,6 +152,8 @@ const CountPanel = (): ReactElement => {
   };
   return (
     <div className="mfg-cards">
+      <LeaveQuestion isDirty={isDirty} />
+      {question}
       <ContentCard>
         <div className="mfg-scan">
           <RecordPicker
@@ -139,12 +161,8 @@ const CountPanel = (): ReactElement => {
             channel="stock.warehouse"
             value={warehouse}
             isRequired
-            {...(isDirty
-              ? { hint: "Depo değişirse yazdığınız sayım silinir." }
-              : {})}
             onChange={(id) => {
-              clear();
-              setWarehouse(id);
+              if (id !== warehouse) void change(id);
             }}
           />
           {warehouse === null ? null : (

@@ -113,7 +113,7 @@ const TASK_TOURS: readonly GuidedTour<Route>[] = [
         target: action("Yeni sipariş"),
         title: "Siparişi yazın",
         content:
-          "Müşteriyi, ürünleri ve termini girin. Siparişin sayfasında Üretim emri aç ve başlat'a basınca eksik kalan miktar için emir açılır, operasyonları istasyonların sırasına girer.",
+          "Müşteriyi, ürünleri ve termini girin. Siparişin sayfasında Üretim emri aç'a basınca eksik kalan miktar için emir açılır, operasyonları istasyonların sırasına girer.",
         route: { view: "orders" },
       },
       {

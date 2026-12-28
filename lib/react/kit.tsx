@@ -1,14 +1,17 @@
 import { ProgramRefusalError } from "@handijitcom/app-kit";
 import {
+  ProgramRecordDialog,
   sayError,
   useEngine,
   useLoad,
   useTakenBack,
 } from "@handijitcom/app-kit/program-react";
 import type { AnyRecordDefinition } from "@handijitcom/app-kit/records";
+import { WriteButton } from "@handijitcom/app-kit/react";
 import type { RecordPage } from "@handijitcom/app-kit/react";
 import {
   Combobox,
+  ConfirmDialog,
   Field,
   FormGrid,
   FormGridItem,
@@ -21,10 +24,13 @@ import {
   ReadOnlyValue,
   StatusBadge,
   toast,
+  UISize,
+  UIVariant,
 } from "@handijitcom/ui";
 import type { FieldChildProps } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 /** 1 in `Qty4` and one lira in `Price4`. */
 const ONE = 10_000;
@@ -400,6 +406,130 @@ const loadingRecord = ({
 
 type Named = Readonly<Record<string, unknown>> & { readonly id: string };
 
+/** What may be written without leaving the form that asks for it. */
+type Added = {
+  readonly record: string;
+  readonly label: string;
+  readonly fields: readonly string[];
+  readonly initial: Filters;
+};
+const CONTACT_LABEL: Readonly<Record<string, string>> = {
+  customer: "Yeni müşteri",
+  supplier: "Yeni tedarikçi",
+  subcontractor: "Yeni fason firması",
+};
+const addedOf = (
+  channel: string,
+  filters: Filters | undefined
+): Added | null => {
+  const first = (key: string): string | undefined =>
+    (filters?.[key] as readonly string[] | undefined)?.[0];
+  switch (channel) {
+    case "party.contact": {
+      const kind = first("kind") ?? "customer";
+      return {
+        record: "contact",
+        label: CONTACT_LABEL[kind] as string,
+        fields: ["name", "phone"],
+        initial: { kind },
+      };
+    }
+    case "catalog.product":
+      return {
+        record: "product",
+        label: "Yeni ürün",
+        fields: ["name", "type", "unit", "opening_stock"],
+        initial: { type: first("type") ?? "finished" },
+      };
+    case "staff.employee":
+      return {
+        record: "employee",
+        label: "Yeni çalışan",
+        fields: ["name"],
+        initial: {},
+      };
+    default:
+      return null;
+  }
+};
+
+/** "Yeni müşteri" under an empty choice: the card is opened over the form and chosen in it. */
+const AddRecord = ({
+  added: { fields, initial, label, record },
+  onAdded,
+  typed,
+}: {
+  readonly added: Added;
+  /** What was looked for last: the new card starts with it. */
+  readonly typed: string;
+  readonly onAdded: (row: Named) => void;
+}): ReactElement => {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    // Its submit is not the form's, in whose tree it stands for React.
+    <span onSubmit={(event) => event.stopPropagation()}>
+      <WriteButton
+        type="button"
+        variant={UIVariant.GHOST}
+        size={UISize.SMALL}
+        isNew
+        onClick={() => setOpen(true)}
+      >
+        {label}
+      </WriteButton>
+      {/* On the page itself: a form cannot stand in another form. */}
+      {isOpen &&
+        createPortal(
+          <ProgramRecordDialog
+            record={record}
+            title={label}
+            fields={fields}
+            initial={typed === "" ? initial : { ...initial, name: typed }}
+            onClose={() => setOpen(false)}
+            onSaved={(row) => {
+              setOpen(false);
+              onAdded(row as Named);
+            }}
+          />,
+          document.body
+        )}
+    </span>
+  );
+};
+
+/** A question a step waits for: `ask` answers whether the user said yes. */
+const useQuestion = (): {
+  readonly ask: (sentence: string, confirmLabel: string) => Promise<boolean>;
+  readonly question: ReactNode;
+} => {
+  const [asked, setAsked] = useState<{
+    readonly sentence: string;
+    readonly confirmLabel: string;
+    readonly answer: (isYes: boolean) => void;
+  } | null>(null);
+  const answer = (isYes: boolean): void => {
+    asked?.answer(isYes);
+    setAsked(null);
+  };
+  return {
+    ask: (sentence, confirmLabel) =>
+      new Promise((resolve) => {
+        setAsked({ sentence, confirmLabel, answer: resolve });
+      }),
+    question:
+      asked === null ? null : (
+        <ConfirmDialog
+          isOpen
+          title="Emin misiniz?"
+          description={asked.sentence}
+          confirmLabel={asked.confirmLabel}
+          onClose={() => answer(false)}
+          onConfirm={() => answer(true)}
+        />
+      ),
+  };
+};
+
 type RecordBoxProps = {
   readonly label: string;
   /** The record's channels ("catalog.product"). */
@@ -411,6 +541,8 @@ type RecordBoxProps = {
   readonly control: FieldChildProps;
   readonly searchPlaceholder?: string | undefined;
   readonly isClearable?: boolean;
+  /** False: only what is there may be chosen. */
+  readonly isAddable?: boolean;
   readonly testId?: string;
 };
 
@@ -419,6 +551,7 @@ const RecordBox = ({
   channel,
   control,
   filters,
+  isAddable = true,
   isClearable = false,
   label,
   onChange,
@@ -430,6 +563,7 @@ const RecordBox = ({
   const { title } = useDefinition(channel);
   // The box waits for the typing to pause by itself, and Enter waits for this very text's answer.
   const [search, setSearch] = useState("");
+  const [typed, setTyped] = useState("");
   const [chosen, setChosen] = useState<Named | null>(null);
   const list = useLoad(
     () =>
@@ -455,7 +589,12 @@ const RecordBox = ({
       : []),
     ...rows,
   ];
-  return (
+  const choose = (id: string | null, row: Named | null): void => {
+    setChosen(row);
+    onChange(id, row);
+  };
+  const added = isAddable ? addedOf(channel, filters) : null;
+  const box = (
     <Combobox
       {...control}
       label={label}
@@ -471,15 +610,28 @@ const RecordBox = ({
       }))}
       value={value}
       isClearable={isClearable}
-      onSearch={(text) => setSearch(text.trim())}
+      onSearch={(text) => {
+        setSearch(text.trim());
+        if (text.trim() !== "") setTyped(text.trim());
+      }}
       isLoading={list.isLoading}
       onChange={(id) => {
-        const row = options.find((each) => each.id === id) ?? null;
-        setChosen(row);
-        onChange(id, row);
+        choose(id, options.find((each) => each.id === id) ?? null);
       }}
       {...(testId === undefined ? {} : { testId })}
     />
+  );
+  return added === null || value !== null ? (
+    box
+  ) : (
+    <div className="mfg-pick">
+      {box}
+      <AddRecord
+        added={added}
+        typed={typed}
+        onAdded={(row) => choose(row.id, row)}
+      />
+    </div>
   );
 };
 
@@ -533,6 +685,7 @@ export {
   SUPPLIERS,
   textOfField,
   useDefinition,
+  useQuestion,
   useRun,
   useWrite,
   without,

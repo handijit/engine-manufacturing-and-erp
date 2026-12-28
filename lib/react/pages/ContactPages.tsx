@@ -132,7 +132,8 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
               renderField: {
                 merge: firmOf(
                   "Kapanacak kayıt",
-                  isCustomer ? CUSTOMERS : SUPPLIERS
+                  isCustomer ? CUSTOMERS : SUPPLIERS,
+                  false
                 ),
               },
               input: (values) => ({ ...values, keep: id }),

@@ -296,6 +296,8 @@ const workordersModule = (
       note: row.note,
       isReversed: row.reversed_at !== null,
       reverseReason: row["reverse_reason"],
+      /** Taken by itself for an entry: the two are taken back together. */
+      isOfEntry: row.output_id !== null,
       lines: lines.filter(({ posting }) => posting === row.id),
     }));
   };
@@ -598,8 +600,14 @@ const workordersModule = (
         input: z.object({ posting: IN.id, reason }),
         write: true,
         run: ({ posting, reason: why }) => {
-          const row =
+          const asked =
             postings.get(posting) ?? refuse("NOT_FOUND", "Kayıt bulunamadı.");
+          // Goods never stay in the warehouse without the materials they were made of.
+          const entry =
+            asked.output_id === null || asked.reversed_at !== null
+              ? null
+              : postings.get(asked.output_id as string);
+          const row = entry ?? asked;
           if (row.reversed_at !== null)
             refuse("WRONG_STATUS", "Bu kayıt zaten geri alındı.");
           // An order closes by itself once it is full: taking its entry back opens it.

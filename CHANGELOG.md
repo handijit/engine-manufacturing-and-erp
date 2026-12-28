@@ -6,6 +6,29 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- "Reçeteyi düzelt" puts the recipe in force right in one step; the one before stays as it was (`bom.bom.correct`).
+- Good pieces, scrap and the end of an operation are written in one form (`shopfloor.record`).
+- "Yeni müşteri", "Yeni tedarikçi", "Yeni ürün" and "Yeni çalışan" stand in the form that asks for one.
+- A past due date, more than planned, more than ordered and more than in stock are asked about, not refused.
+
+### Changed
+
+- "Emri aç" instead of "Emri aç ve başlat". "Onayla" of a customer's order is a button on its page.
+- A new product is asked for less; the rest is on its page. A product with another's name is told.
+- Requires @handijitcom/app-kit ^8.30.0 and @handijitcom/ui ^4.29.0. `react-dom` is a peer dependency: the form of a new
+  record opens over the one that asks for it.
+
+### Fixed
+
+- An open line of a recipe, an order or a plan was lost when the record's next step was pressed: it is kept first, or
+  the step waits until it is right.
+- Taking back an output takes back the materials it used by itself with it, and one of those the output they were
+  written with.
+- A count that is not saved asks before it is left, also when another warehouse is chosen.
+- The warning of a stock below zero is said once per product, with what was there and what went out.
+
 ## [1.0.3] - 2026-12-27
 
 ### Fixed

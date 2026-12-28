@@ -43,7 +43,7 @@ describe("a work order", () => {
     await pick(/Ürün/, /Kasa/);
     type(within(form).getByRole("textbox", { name: /Miktar/ }), "2");
     fireEvent.click(within(form).getByRole("switch", { name: /Föyü/ }));
-    await press("button", "Emri aç ve başlat");
+    await press("button", "Emri aç");
     const page = await screen.findByTestId("work-order");
     expect(shop.rows("workorders.order")[0]).toMatchObject({
       status: "released",

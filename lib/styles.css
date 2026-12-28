@@ -8,6 +8,18 @@
 @import "@handijitcom/domain-attachment/styles.css";
 @import "@handijitcom/domain-commercial-document/styles.css";
 
+/* A choice with the button that writes a new one under it. */
+.mfg-pick {
+  display: grid;
+  gap: var(--hd-space-1);
+  justify-items: start;
+  min-width: 0;
+}
+
+.mfg-pick > :first-child {
+  width: 100%;
+}
+
 /* A state and what is wrong with it, beside each other. */
 .mfg-badges,
 .mfg-chosen,

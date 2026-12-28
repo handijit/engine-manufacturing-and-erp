@@ -24,6 +24,20 @@ import type { MfgWorld, ProductHead } from "../world";
 
 const revision = z.object({ id: IN.id, version: IN.version });
 
+const componentInput = z.object({
+  product: IN.id,
+  quantity: IN.quantity,
+  unit: z.string().max(20).nullish(),
+  scrap: z.number().int().min(0).max(10_000).nullish(),
+  operation: z.number().int().min(1).max(100).nullish(),
+});
+const operationInput = z.object({
+  name: z.string().trim().min(1, "Operasyonun adını yazın."),
+  workcenter: IN.id,
+  setup_minutes: z.number().int().min(0).nullish(),
+  unit_seconds: z.number().int().min(0).nullish(),
+});
+
 /** `bom`: the work centres, and the recipes with their revisions. */
 const bomModule = (world: MfgWorld): OperationTable => {
   const { clock, data, headsOf, nextCode, operations, read, recipes, record } =
@@ -204,6 +218,39 @@ const bomModule = (world: MfgWorld): OperationTable => {
           need(id);
           const { state } = inOurWords(() => recipes.activate({ id, version }));
           return { state };
+        },
+      }),
+      /** What is wrong in the recipe in force, put right at once: its next revision, in force today. */
+      "bom.bom.correct": operation({
+        input: z.object({
+          id: IN.id,
+          output_quantity: IN.quantity,
+          components: z
+            .array(componentInput)
+            .min(1, "Bileşen ekleyin.")
+            .max(500),
+          operations: z.array(operationInput).max(100).default([]),
+        }),
+        undo: "Reçeteyi düzeltme",
+        run: ({ id, ...values }) => {
+          const { item } = need(id);
+          const validFrom = clock.today();
+          const next = recipes.revise({ id, validFrom });
+          return inOurWords(() => {
+            const { version } = recipes.save({
+              id: next.id,
+              version: next.version,
+              ...toInput({
+                product: item.id,
+                validFrom,
+                outputQuantity: values.output_quantity,
+                components: values.components,
+                operations: values.operations,
+              }),
+            });
+            recipes.activate({ id: next.id, version });
+            return { id: next.id };
+          });
         },
       }),
       "bom.explode": operation({

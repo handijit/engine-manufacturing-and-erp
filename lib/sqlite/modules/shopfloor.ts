@@ -81,6 +81,39 @@ const shopfloorModule = (
           }),
         }),
       }),
+      /** What came out of an operation in one go: the sound, the spoilt and whether it is over. */
+      "shopfloor.record": operation({
+        input: z.object({
+          operation: IN.id,
+          good: IN.quantity.nullable().default(null),
+          scrap: IN.quantity.nullable().default(null),
+          reason: IN.id.nullable().default(null),
+          justification: IN.note,
+          employee: IN.id.nullable().default(null),
+          isFinished: z.boolean().default(false),
+        }),
+        write: true,
+        run: ({ good, isFinished, reason, scrap, ...common }) => {
+          if (good === null && scrap === null)
+            refuse("INVALID", "Sağlam ya da fire miktarını yazın.", {
+              field: "good",
+            });
+          const write = (
+            event: "finish" | "good" | "scrap",
+            of: object = {}
+          ): string =>
+            events.write({ ...common, ...of, event, source: "screen" });
+          return {
+            ids: [
+              ...(good === null ? [] : [write("good", { quantity: good })]),
+              ...(scrap === null
+                ? []
+                : [write("scrap", { quantity: scrap, reason })]),
+              ...(isFinished ? [write("finish")] : []),
+            ],
+          };
+        },
+      }),
       "shopfloor.event.reverse": operation({
         input: z.object({
           event: IN.id,

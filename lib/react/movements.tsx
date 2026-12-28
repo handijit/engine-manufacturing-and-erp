@@ -187,6 +187,7 @@ const MovementList = ({ frame }: { readonly frame: Frame }): ReactElement => {
                 channel="catalog.product"
                 value={product}
                 isClearable
+                isAddable={false}
                 onChange={setProduct}
                 hint="Boş bırakılırsa bütün ürünlerin hareketleri görünür."
               />

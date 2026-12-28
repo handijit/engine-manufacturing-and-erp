@@ -43,8 +43,10 @@ type Step = {
   /** Instead of reading the page again: where the answer leads whoever is still on it. */
   readonly then?: (answer: never) => void;
 };
-type FormStep = Step &
+type FormStep = Omit<Step, "channel"> &
   Omit<ComponentProps<typeof ActionForm>, "onClose" | "onSubmit"> & {
+    /** One operation, or which one by what is typed. */
+    readonly channel: string | ((values: ActionValues) => string);
     /** The operation's input from the form's values; default the values as they are. */
     readonly input?: (values: ActionValues) => unknown;
   };
@@ -133,7 +135,8 @@ const useSteps = (reload: () => void): Steps => {
           onSubmit={(values) =>
             write(
               {
-                channel,
+                channel:
+                  typeof channel === "string" ? channel : channel(values),
                 done,
                 canUndo,
                 ...(then === undefined ? {} : { then }),

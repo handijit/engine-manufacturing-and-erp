@@ -48,6 +48,8 @@ import type { Route } from "../routes";
 import { useRecord, useSteps } from "../steps";
 import type { Steps } from "../steps";
 import { IssueDialog } from "./IssueDialog";
+import { formatDay } from "@handijitcom/app-kit";
+import { today } from "@handijitcom/date";
 import type { Material } from "./IssueDialog";
 
 type Filters = Readonly<Record<string, unknown>>;
@@ -77,7 +79,7 @@ const usePrintTraveler = (): ((
 };
 const PRINT_TRAVELER = { kind: "boolean", label: "Föyü yazdır" } as const;
 
-/** Emri aç ve başlat: what, how many and by when; its page opens on the order at work. */
+/** Emri aç: what, how many and by when; its page opens on the order at work. */
 const useNewWorkOrder = (
   steps: Pick<Steps, "form">
 ): ((onSaved: (id: string) => void, initial?: Filters) => void) => {
@@ -90,8 +92,12 @@ const useNewWorkOrder = (
     steps.form({
       channel: "workorders.open",
       title: "Yeni üretim emri",
-      submitLabel: "Emri aç ve başlat",
+      submitLabel: "Emri aç",
       done: "Üretim emri açıldı.",
+      confirm: ({ due_on: due }) =>
+        typeof due === "string" && due < today()
+          ? `Termin geçmiş bir gün: ${formatDay(due)}. Emir böyle mi açılsın?`
+          : null,
       testId: "new-work-order",
       fields: {
         ...Object.fromEntries(
@@ -209,6 +215,7 @@ type Posting = {
   readonly note: string;
   readonly isReversed: boolean;
   readonly reverseReason: string;
+  readonly isOfEntry: boolean;
   readonly lines: readonly {
     readonly name: string;
     readonly unit: string;
@@ -481,6 +488,11 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         title: "Mamul gir",
         submitLabel: "Mamulü gir",
         done: "Mamul depoya girdi.",
+        // With operations the last one says how many there are, and the rest is refused.
+        confirm: ({ quantity: entered }) =>
+          last === undefined && (entered as number) > toReceive
+            ? `Emir ${quantity(row["planned_qty"] as number, unit)} için açıldı, bu girişle ${quantity(received + (entered as number), unit)} olur. Fazlasının malzemesi de stoktan düşer.`
+            : null,
         more: ["warehouse", "note"],
         fields: {
           quantity: {
@@ -784,7 +796,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                           [note, reverseReason].filter(Boolean).join(" · ") ||
                           NONE
                       ),
-                      actions(({ id: posting, isReversed, kind }) =>
+                      actions(({ id: posting, isOfEntry, isReversed, kind }) =>
                         isReversed ||
                         !(isOpen || status === "closed") ? null : (
                           <RowButton
@@ -792,6 +804,12 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                               steps.because({
                                 channel: "workorders.posting.reverse",
                                 title: `${labelOf(POSTING_KIND_OPTIONS, kind)} kaydını geri al`,
+                                ...(isOfEntry
+                                  ? {
+                                      description:
+                                        "Bu malzeme mamul girişiyle birlikte düştü; mamul girişi de geri alınır.",
+                                    }
+                                  : {}),
                                 submitLabel: "Kaydı geri al",
                                 done: "Kayıt geri alındı.",
                                 input: (reason) => ({ posting, reason }),

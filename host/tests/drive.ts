@@ -123,3 +123,18 @@ export const choose = async (box: Locator, text: string): Promise<void> => {
   await page.keyboard.press("Enter");
   await expect(box).toContainText(text);
 };
+
+/** A day `count` days on, as a date field takes it: the program's day is Istanbul's. */
+export const inDays = (count: number): string =>
+  new Date(Date.now() + count * 86_400_000).toLocaleDateString("sv-SE", {
+    timeZone: "Europe/Istanbul",
+  });
+/** The days the sample's orders were taken on, counted from today. */
+const ORDERED = [-56, -50, -33, -12, -8, -7, -6] as const;
+/** The number of the sample's order at `place`, from 1: numbers start again every year. */
+export const orderNumber = (place: number): RegExp => {
+  const years = ORDERED.slice(0, place).map((day) => inDays(day).slice(0, 4));
+  const year = years.at(-1) ?? "";
+  const count = years.filter((each) => each === year).length;
+  return new RegExp(`SIP${year}${String(count).padStart(9, "0")}`);
+};

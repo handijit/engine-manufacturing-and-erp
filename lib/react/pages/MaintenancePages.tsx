@@ -46,7 +46,7 @@ import {
 } from "../parts";
 import { PapersCard } from "../papers";
 import type { Route } from "../routes";
-import { RowsTable } from "../rows-table";
+import { RowsTable, useOpenLines } from "../rows-table";
 import type { Line } from "../rows-table";
 import { useRecord, useSteps } from "../steps";
 import type { Steps } from "../steps";
@@ -502,7 +502,8 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const navigation = useNavigation<Route>();
   const { call, has, print } = useEngine();
   const [round, setRound] = useState(0);
-  const tabs = useTab(tab);
+  const open = useOpenLines();
+  const tabs = useTab(tab, open.keep);
   const load = useRecord("equipment", id, () =>
     call<{
       readonly plans: readonly Plan[];
@@ -654,6 +655,7 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             frame: "cards",
             content: (
               <RowsTable
+                open={open.lines}
                 record="equipment"
                 row={row}
                 field="plans"
@@ -823,6 +825,7 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             : []),
         ]}
       />
+      {open.question}
       {steps.dialog}
     </>
   );

@@ -37,6 +37,7 @@ import {
   useListTabs,
   useTab,
 } from "../parts";
+import { useOpenLines } from "../rows-table";
 import type { Route } from "../routes";
 import { useRecord, useSteps } from "../steps";
 import { customerOnly } from "../refs";
@@ -212,7 +213,8 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const navigation = useNavigation<Route>();
   const { call } = useEngine();
   const { fields } = useDefinition("customer_order");
-  const tabs = useTab(tab);
+  const open = useOpenLines();
+  const tabs = useTab(tab, open.keep);
   const load = useRecord("customer_order", id, () =>
     call<readonly Progress[]>("orders.progress", { order: id })
   );
@@ -231,12 +233,17 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const order = { order: id };
   const ship = (): void =>
     navigation.navigate({ view: "new-shipment", order: id });
+  /** The lines typed so far go with the step. */
+  const kept =
+    (step: () => Promise<void> | void) => async (): Promise<void> => {
+      if (await open.keep()) await step();
+    };
   const make = (isToStart: boolean): Promise<void> =>
     steps.go({
       channel: "orders.order.createWorkOrders",
       input: { ...order, isToStart },
       done: isToStart
-        ? "Üretim emri açıldı ve başladı."
+        ? "Üretim emri açıldı, sıraya girdi."
         : "Taslak üretim emri açıldı.",
       then: ({
         orders,
@@ -276,9 +283,9 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           : lines.some(isToMake)
             ? {
                 nextStep: {
-                  label: "Üretim emri aç ve başlat",
+                  label: "Üretim emri aç",
                   isWrite: true,
-                  onClick: () => make(true),
+                  onClick: kept(() => make(true)),
                 },
               }
             : lines.some(({ inStock, left }) => left > 0 && inStock > 0)
@@ -287,6 +294,17 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         secondaryActions={
           isDraft
             ? [
+                act(
+                  "confirm",
+                  "Onayla",
+                  kept(() =>
+                    steps.go({
+                      channel: "orders.order.confirm",
+                      input: order,
+                      done: "Sipariş onaylandı.",
+                    })
+                  )
+                ),
                 act("edit", "Düzenle", () =>
                   steps.record({
                     record: "customer_order",
@@ -303,17 +321,16 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
         }
         actions={[
           ...(isLive && lines.some(isToMake)
-            ? [act("draft", "Taslak üretim emri aç", () => make(false))]
+            ? [
+                act(
+                  "draft",
+                  "Taslak üretim emri aç",
+                  kept(() => make(false))
+                ),
+              ]
             : []),
           ...(isDraft
             ? [
-                act("confirm", "Onayla", () =>
-                  steps.go({
-                    channel: "orders.order.confirm",
-                    input: order,
-                    done: "Sipariş onaylandı.",
-                  })
-                ),
                 act(
                   "remove",
                   "Sil",
@@ -425,6 +442,7 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
               <>
                 {isDraft ? (
                   <DraftLines
+                    open={open.lines}
                     record="customer_order"
                     row={row}
                     goods={lines}
@@ -561,6 +579,7 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           },
         ]}
       />
+      {open.question}
       {steps.dialog}
     </>
   );

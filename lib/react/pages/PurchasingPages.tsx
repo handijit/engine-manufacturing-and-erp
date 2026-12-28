@@ -43,6 +43,7 @@ import {
   useTab,
 } from "../parts";
 import { supplierOnly } from "../refs";
+import { useOpenLines } from "../rows-table";
 import type { Route } from "../routes";
 import { useRecord, useSteps } from "../steps";
 import { ContactList } from "./ContactPages";
@@ -345,7 +346,8 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
 }) => {
   const navigation = useNavigation<Route>();
   const { call, print } = useEngine();
-  const tabs = useTab(tab);
+  const open = useOpenLines();
+  const tabs = useTab(tab, open.keep);
   const load = useRecord("purchase_order", id, () =>
     call<readonly Line[]>("purchasing.order.detail", { order: id })
   );
@@ -366,12 +368,15 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const order = { order: id };
   const receive = (): void =>
     navigation.navigate({ view: "new-receipt", order: id });
-  const confirm = (): Promise<void> =>
-    steps.go({
+  const confirm = async (): Promise<void> => {
+    // The line typed last goes with the order.
+    if (!(await open.keep())) return;
+    await steps.go({
       channel: "purchasing.order.confirm",
       input: order,
       done: "Sipariş verildi olarak yazıldı.",
     });
+  };
   return (
     <>
       <RecordPage
@@ -522,6 +527,7 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 </ContentCard>
                 {isDraft ? (
                   <DraftLines
+                    open={open.lines}
                     record="purchase_order"
                     row={row}
                     goods={lines}
@@ -597,6 +603,7 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           },
         ]}
       />
+      {open.question}
       {steps.dialog}
     </>
   );

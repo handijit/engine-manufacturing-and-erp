@@ -10,8 +10,10 @@ import {
   dialog,
   field,
   find,
+  inDays,
   menu,
   openRow,
+  orderNumber,
   said,
   scan,
   tab,
@@ -47,8 +49,8 @@ const TASKS: readonly Task[] = [
     budget: 5,
     run: async ({ page }) => {
       await menu(page, "Siparişler");
-      await openRow(page, /SIP2026000000007/);
-      await button(page, "Üretim emri aç ve başlat").click();
+      await openRow(page, orderNumber(7));
+      await button(page, "Üretim emri aç").click();
       await said(page, new RegExp(MADE));
       await button(page, "Föyü yazdır").click();
       await closePreview(page);
@@ -209,7 +211,7 @@ const TASKS: readonly Task[] = [
       await button(dialog(page), "Kararı kaydet").click();
       await button(page, "Düzeltici faaliyet aç").click();
       await find(picker(page, "Sorumlu"), "Elif Su");
-      await dialog(page).getByLabel("Son gün").fill("2027-01-15");
+      await dialog(page).getByLabel("Son gün").fill(inDays(18));
       await button(dialog(page), "Kaydet").click();
       await said(page, /DF-0003/);
     },

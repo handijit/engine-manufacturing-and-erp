@@ -23,6 +23,7 @@ const MFG_OUTPUT_CHANNELS = Object.freeze([
 const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
   "bom.bom.newRevision": "write",
   "bom.bom.activate": "write",
+  "bom.bom.correct": "write",
   "bom.explode": "read",
   "party.contact.merge": "write",
   "party.contact.merged": "read",
@@ -48,6 +49,7 @@ const MFG_OPERATIONS: Readonly<Record<string, ChannelAccess>> = Object.freeze({
   "workorders.queue": "read",
   "workorders.queue.reorder": "write",
   "shopfloor.event": "write",
+  "shopfloor.record": "write",
   "shopfloor.event.reverse": "write",
   "shopfloor.scan": "write",
   "orders.order.confirm": "write",

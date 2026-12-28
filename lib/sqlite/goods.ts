@@ -73,7 +73,8 @@ const createGoods = ({
   leave: (lines) => {
     // What earlier lines of the same paper took is not there for the next.
     const taken = new Map<string, number>();
-    const warnings: string[] = [];
+    /** What went below zero, by product: several lines of a paper are said once. */
+    const short = new Map<string, { head: ProductHead; by: number }>();
     const movements = lines.flatMap(
       ({
         head,
@@ -136,15 +137,22 @@ const createGoods = ({
               details: { reason: "shortage", onHand: quantity - left },
             }
           );
-        warnings.push(
-          `${head.name}: kayıtta ${said(quantity - left, head)} vardı; stok ${said(left, head)} eksiye düştü.`
-        );
+        short.set(head.productId, {
+          head,
+          by: (short.get(head.productId)?.by ?? 0) + left,
+        });
         return [
           ...parts,
           { ...base, warehouseId: home, quantity: left as Qty4 },
         ];
       }
     );
+    const warnings = [...short.values()].map(({ by, head }) => {
+      const gone = lines
+        .filter((line) => line.head.productId === head.productId)
+        .reduce((sum, { quantity }) => sum + quantity, 0);
+      return `${head.name}: kayıtta ${said(gone - by, head)} vardı, ${said(gone, head)} çıktı; stok ${said(by, head)} eksiye düştü.`;
+    });
     return { movements, warnings };
   },
   usable: (variants) =>

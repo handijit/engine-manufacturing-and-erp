@@ -1,6 +1,10 @@
 import { ProgramRefusalError } from "@handijitcom/app-kit";
 import { sayError, useEngine } from "@handijitcom/app-kit/program-react";
-import { useReadOnly, WriteButton } from "@handijitcom/app-kit/react";
+import {
+  LeaveQuestion,
+  useReadOnly,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
 import {
   createRecordClient,
   recordTerms,
@@ -11,10 +15,10 @@ import type {
   AnyRecordDefinition,
   RefOption,
 } from "@handijitcom/app-kit/records";
-import { UISize, UIVariant } from "@handijitcom/ui";
+import { toast, UISize, UIVariant } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import { useDraftRows } from "@handijitcom/ui/table-cells";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { refusal, useDefinition } from "./kit";
@@ -45,7 +49,37 @@ const answered = async (work: () => Promise<Values>): Promise<never> => {
   }
 };
 
+/** The new lines of a page's table, seen by what the page does next. */
+type OpenLines = {
+  readonly settleRef: RefObject<(() => Promise<boolean>) | null>;
+  readonly onOpen: (isOpen: boolean) => void;
+};
+/**
+ * What is typed in a table's new lines goes with the page's own steps: `keep` adds a line that is
+ * complete and answers whether the step may go on; a line that is not stays, said so.
+ */
+const useOpenLines = (): {
+  readonly lines: OpenLines;
+  readonly keep: () => Promise<boolean>;
+  /** Asks before another page is opened over a line. */
+  readonly question: ReactNode;
+} => {
+  const settleRef = useRef<(() => Promise<boolean>) | null>(null);
+  const [isOpen, onOpen] = useState(false);
+  return {
+    lines: { settleRef, onOpen },
+    keep: async () => {
+      const isKept = (await settleRef.current?.()) ?? true;
+      if (!isKept)
+        toast.error("Tabloda bitmemiş satır var. Tamamlayın ya da çıkarın.");
+      return isKept;
+    },
+    question: <LeaveQuestion isDirty={isOpen} />,
+  };
+};
+
 type RowsTableProps = {
+  readonly open: OpenLines;
   readonly record: string;
   /** The whole record, as its `get` answers it. */
   readonly row: Row;
@@ -79,6 +113,7 @@ const RowsTable = ({
   missing,
   nameOf,
   onChanged,
+  open,
   record,
   row,
   rowActions,
@@ -208,6 +243,21 @@ const RowsTable = ({
       }
     },
   });
+  const { onOpen, settleRef } = open;
+  const { hasUnsaved } = drafts;
+  useEffect(() => {
+    settleRef.current = drafts.settle;
+  });
+  useEffect(
+    () => () => {
+      settleRef.current = null;
+    },
+    [settleRef]
+  );
+  useEffect(() => {
+    onOpen(hasUnsaved);
+    return () => onOpen(false);
+  }, [hasUnsaved, onOpen]);
   const [problem, setProblem] = useState<string | null>(null);
   const remove = async ({ id }: Line): Promise<void> => {
     try {
@@ -266,5 +316,5 @@ const RowsTable = ({
   );
 };
 
-export type { Line, Values };
-export { RowsTable };
+export type { Line, OpenLines, Values };
+export { RowsTable, useOpenLines };

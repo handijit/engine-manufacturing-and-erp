@@ -209,12 +209,18 @@ const useListTabs = <Id extends string>({
 
 /** The tab of a record's page: the one its route names first, then the one the user opens. */
 const useTab = (
-  tab: string | undefined
+  tab: string | undefined,
+  /** What the tab on view still keeps; it answers whether the tab may change. */
+  keep: () => Promise<boolean> = () => Promise.resolve(true)
 ): Pick<ComponentProps<typeof RecordPage>, "activeTabId" | "onTabChange"> => {
   const [current, setCurrent] = useState(tab);
   return {
     ...(current === undefined ? {} : { activeTabId: current }),
-    onTabChange: setCurrent,
+    onTabChange: (next) => {
+      void keep().then((isKept) => {
+        if (isKept) setCurrent(next);
+      });
+    },
   };
 };
 

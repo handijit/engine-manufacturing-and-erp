@@ -4,7 +4,7 @@ import { NONE, price, quantity } from "./kit";
 import type { Row } from "./kit";
 import { col, FIXED, Link } from "./parts";
 import { RowsTable } from "./rows-table";
-import type { Line } from "./rows-table";
+import type { Line, OpenLines } from "./rows-table";
 
 /** What an order's page knows of the products on it. */
 type Goods = {
@@ -17,6 +17,7 @@ type Goods = {
 const DraftLines = ({
   goods,
   onChanged,
+  open,
   record,
   row,
 }: {
@@ -24,12 +25,14 @@ const DraftLines = ({
   readonly row: Row;
   readonly goods: readonly Goods[];
   readonly onChanged: () => void;
+  readonly open: OpenLines;
 }): ReactElement => {
   const known = new Map(goods.map((each) => [each.product, each]));
   const cardOf = (line: Line): Goods | undefined =>
     known.get(line["product"] as string);
   return (
     <RowsTable
+      open={open}
       record={record}
       row={row}
       field="lines"

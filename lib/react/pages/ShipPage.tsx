@@ -17,9 +17,11 @@ import { useFields } from "../form";
 import {
   CUSTOMERS,
   everyRow,
+  quantity,
   RecordPicker,
   refusal,
   sayWarnings,
+  useQuestion,
 } from "../kit";
 import type { Row } from "../kit";
 import { actions, col, FIXED, Lines, RowButton } from "../parts";
@@ -190,6 +192,40 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
     return going < left;
   });
 
+  /** What goes over the order or over the stock, one sentence each. */
+  const doubts = (): readonly string[] => {
+    const going = (of: string): number =>
+      [
+        ...boxed,
+        ...chosen.map(({ key, of: each }) => ({
+          of: each,
+          quantity: shares[key] as number,
+        })),
+      ]
+        .filter((each) => each.of === of)
+        .reduce((sum, each) => sum + each.quantity, 0);
+    return [...new Set(lines.map(({ product }) => product))].flatMap(
+      (product) => {
+        const same = lines.filter((line) => line.product === product);
+        const { inStock, name, unit } = same[0] as OrderLine;
+        const left = same.reduce((sum, line) => sum + line.left, 0);
+        const out = going(product);
+        return [
+          ...(out > left
+            ? [
+                `${name}: siparişte ${quantity(left, unit)} kaldı, ${quantity(out, unit)} gönderiyorsunuz.`,
+              ]
+            : []),
+          ...(out > inStock
+            ? [
+                `${name}: depoda ${quantity(inStock, unit)} var, ${quantity(out, unit)} gönderiyorsunuz; stok eksiye düşer.`,
+              ]
+            : []),
+        ];
+      }
+    );
+  };
+  const { ask, question } = useQuestion();
   const addBox = async (id: string): Promise<string> => {
     if (boxes.some((box) => box.id === id)) return "Koli zaten ekli.";
     const added = await boxOf(id);
@@ -241,6 +277,9 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
       }
       onSave={async () => {
         const values = form.read();
+        const doubt = doubts().join(" ");
+        if (doubt !== "" && !(await ask(doubt, "Yine de sevk et")))
+          throw refusal("Sevk edilmedi. Miktarları düzeltip yeniden deneyin.");
         try {
           const answer = await call<{
             readonly id: string;
@@ -282,6 +321,7 @@ const ShipPage: FC<{ readonly order?: string; readonly box?: string }> = ({
       more={<FormGrid>{form.draw({ keys: MORE })}</FormGrid>}
     >
       <div className="mfg-cards">
+        {question}
         <FormGrid>{form.draw({ keys: PAPER })}</FormGrid>
         <ScanBox label="Koli ya da lot okutun" onCode={read} />
         {missing.length === 0 ? null : (

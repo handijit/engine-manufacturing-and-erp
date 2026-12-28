@@ -2,15 +2,15 @@
 // never pulls the user back.
 import { expect, test } from "@playwright/test";
 
-import { button, menu, openRow, tab } from "./drive";
+import { button, menu, openRow, orderNumber, tab } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
 
 test("a page left while it was writing does not come back", async () => {
   const { app, page } = await launchHost();
   await passFirstStart(page, { company: "Demir Makina", isSample: true });
   await menu(page, "Siparişler");
-  await openRow(page, /SIP2026000000007/);
-  const open = button(page, "Üretim emri aç ve başlat");
+  await openRow(page, orderNumber(7));
+  const open = button(page, "Üretim emri aç");
   await open.waitFor();
   // Both presses in one breath: the answer comes once the other page is open.
   await open.evaluate((node) => {

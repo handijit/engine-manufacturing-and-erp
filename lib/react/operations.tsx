@@ -33,14 +33,17 @@ const EMPLOYEE_FIELD = {
   filters: { active: true },
 } as const;
 
+/** What came out, sound and spoilt, in one form; the other events are said one by one. */
+const MADE = { value: "made", label: "Üretim (sağlam ve fire)" } as const;
+
 /** What may be written of an operation where it stands. */
 const eventsOf = ({ isDown, status }: Operation): readonly string[] => {
-  if (isDown) return ["good", "scrap", "down_end", "finish"];
+  if (isDown) return [MADE.value, "down_end", "finish"];
   switch (status) {
     case "running":
-      return ["good", "scrap", "pause", "down_start", "finish"];
+      return [MADE.value, "pause", "down_start", "finish"];
     case "paused":
-      return ["good", "scrap", "resume", "finish"];
+      return [MADE.value, "resume", "finish"];
     default:
       return ["start"];
   }
@@ -56,16 +59,27 @@ const reasonField = (kind: "downtime" | "scrap", event: string) =>
     record: "reason",
     display: "name",
     table: "mfg_reason",
-    required: true,
+    ...(kind === "scrap"
+      ? { help: "Yalnız fire yazılırken gerekir." }
+      : { required: true }),
     filters: { kind: [kind] },
     visibleWhen: { field: "event", is: event },
+  }) as const;
+const madeField = (label: string) =>
+  ({
+    kind: "number",
+    label,
+    scale: "qty4",
+    min: 1,
+    visibleWhen: { field: "event", is: MADE.value },
   }) as const;
 
 /** Opens the form an operation's record is typed in when the cards are not read. */
 const writeEvent = (steps: Steps, operation: Operation): void => {
   const events = eventsOf(operation);
   steps.form({
-    channel: "shopfloor.event",
+    channel: ({ event }: ActionValues) =>
+      event === MADE.value ? "shopfloor.record" : "shopfloor.event",
     title: `${operation.name}: kayıt gir`,
     submitLabel: "Kaydet",
     done: "Üretim kaydı yazıldı.",
@@ -74,20 +88,20 @@ const writeEvent = (steps: Steps, operation: Operation): void => {
         kind: "choice",
         label: "Ne oldu",
         required: true,
-        options: events.map((value) => ({
-          value,
-          label: labelOf(OPERATION_EVENT_OPTIONS, value),
-        })),
+        options: events.map((value) =>
+          value === MADE.value
+            ? MADE
+            : { value, label: labelOf(OPERATION_EVENT_OPTIONS, value) }
+        ),
       },
-      quantity: {
-        kind: "number",
-        label: "Adet",
-        scale: "qty4",
-        required: true,
-        min: 1,
-        visibleWhen: { field: "event", is: ["good", "scrap"] },
+      good: madeField("Sağlam"),
+      scrap: madeField("Fire"),
+      scrapReason: reasonField("scrap", MADE.value),
+      isFinished: {
+        kind: "boolean",
+        label: "Bu operasyon bitti",
+        visibleWhen: { field: "event", is: MADE.value },
       },
-      scrapReason: reasonField("scrap", "scrap"),
       downReason: reasonField("downtime", "down_start"),
       employee: EMPLOYEE_FIELD,
       justification: {
@@ -95,25 +109,49 @@ const writeEvent = (steps: Steps, operation: Operation): void => {
         label: "Fazla adedin nedeni",
         maxLength: 300,
         help: "Yalnız operasyona gelen adetten fazlası yazılırken gerekir.",
-        visibleWhen: { field: "event", is: ["good", "scrap"] },
+        visibleWhen: { field: "event", is: MADE.value },
       },
     },
-    initial: { event: events[0] },
+    initial: { event: events[0], isFinished: false },
+    check: ({
+      event,
+      good,
+      scrap,
+      scrapReason,
+    }): Readonly<Record<string, string>> => {
+      if (event !== MADE.value) return {};
+      if ((good ?? null) === null && (scrap ?? null) === null)
+        return { good: "Sağlam ya da fire miktarını yazın." };
+      return (scrap ?? null) !== null && (scrapReason ?? null) === null
+        ? { scrapReason: "Fire nedenini seçin." }
+        : {};
+    },
     input: ({
       downReason,
       employee,
       event,
+      good,
+      isFinished,
       justification,
-      quantity,
+      scrap,
       scrapReason,
-    }: ActionValues) => ({
-      operation: operation.id,
-      event,
-      quantity: quantity ?? null,
-      reason: scrapReason ?? downReason ?? null,
-      employee,
-      justification: justification ?? "",
-    }),
+    }: ActionValues) =>
+      event === MADE.value
+        ? {
+            operation: operation.id,
+            good: good ?? null,
+            scrap: scrap ?? null,
+            reason: scrapReason ?? null,
+            employee,
+            justification: justification ?? "",
+            isFinished: isFinished === true,
+          }
+        : {
+            operation: operation.id,
+            event,
+            reason: downReason ?? null,
+            employee,
+          },
   });
 };
 
