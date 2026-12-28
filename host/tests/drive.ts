@@ -85,18 +85,29 @@ export const tab = (page: Page, name: RegExp) =>
   page.getByRole("tab", { name }).click();
 export const said = (page: Page, text: string | RegExp) =>
   expect(page.getByText(text).first()).toBeVisible();
+/** Whether a choice is typed in; a short list is a button. */
+const isTypedIn = (box: Locator): Promise<boolean> =>
+  box.evaluate((node) => node.tagName === "INPUT");
+/** The choice stands on what was taken. */
+const isSetTo = async (box: Locator, text: string): Promise<void> => {
+  if (await isTypedIn(box)) await expect(box).toHaveValue(new RegExp(text));
+  else await expect(box).toContainText(text);
+};
 /** Finds a record by typing, as the keyboard does it: the list opens, Enter takes the first. */
 export const find = async (box: Locator, text: string): Promise<void> => {
   const page = box.page();
-  await box.focus();
-  await page.keyboard.press("Enter");
-  await page.keyboard.type(text);
+  if (await isTypedIn(box)) await box.fill(text);
+  else {
+    await box.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(text);
+  }
   await page
     .getByRole("option", { name: new RegExp(text) })
     .first()
     .waitFor();
   await page.keyboard.press("Enter");
-  await expect(box).toContainText(text);
+  await isSetTo(box, text);
 };
 /** Takes an option of a short list with the keyboard. */
 export const choose = async (box: Locator, text: string): Promise<void> => {
@@ -106,7 +117,7 @@ export const choose = async (box: Locator, text: string): Promise<void> => {
   await expect(async () => {
     await box.focus();
     if ((await box.getAttribute("aria-expanded")) !== "true")
-      await page.keyboard.press("Enter");
+      await page.keyboard.press("ArrowDown");
     await expect(option).toBeVisible({ timeout: 300 });
   }).toPass();
   // Down to it: letters typed at once would be a scanner's.
@@ -121,7 +132,7 @@ export const choose = async (box: Locator, text: string): Promise<void> => {
     await page.keyboard.press("ArrowDown");
   }
   await page.keyboard.press("Enter");
-  await expect(box).toContainText(text);
+  await isSetTo(box, text);
 };
 
 /** A day `count` days on, as a date field takes it: the program's day is Istanbul's. */

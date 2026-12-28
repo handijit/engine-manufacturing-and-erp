@@ -75,7 +75,7 @@ describe("a choice with nothing in it", () => {
         { name: "Yıldız Mobilya", kind: "customer" },
       ]);
     });
-    await screen.findByText("Yıldız Mobilya");
+    await screen.findByDisplayValue("Yıldız Mobilya");
     expect(screen.queryByRole("button", { name: "Yeni müşteri" })).toBeNull();
   });
 });
