@@ -115,6 +115,17 @@ const vatOf =
     ];
   };
 
+/** The discount of the whole of a draft order. */
+const discountOf =
+  (channel: "orders.order" | "purchasing.order", side: string, goods: string) =>
+  (shop: Shop): [string, object] => [
+    `${channel}.discount`,
+    {
+      order: (vatOf(channel, side, goods)(shop)[1] as { order: string }).order,
+      discount: { rate: 1_000 },
+    },
+  ];
+
 /** What the case prepares, then the write a screen makes. */
 type Prepare = (shop: Shop) => [string, object];
 const CASES: Readonly<Record<string, Prepare>> = {
@@ -189,6 +200,16 @@ const CASES: Readonly<Record<string, Prepare>> = {
   },
   "orders.order.vat": vatOf("orders.order", "customer", "Meşe sandalye"),
   "purchasing.order.vat": vatOf("purchasing.order", "supplier", "MDF 18 mm"),
+  "orders.order.discount": discountOf(
+    "orders.order",
+    "customer",
+    "Meşe sandalye"
+  ),
+  "purchasing.order.discount": discountOf(
+    "purchasing.order",
+    "supplier",
+    "MDF 18 mm"
+  ),
   "orders.order.setDueDate": (shop) => [
     "orders.order.setDueDate",
     {
@@ -402,6 +423,9 @@ it("is tried above for every operation a screen offers it for", () => {
         // The end of both orders is one part.
         ...(/`\$\{channel\}\.vat`[^;]*?\bonUndone:/.test(text)
           ? ["orders.order.vat", "purchasing.order.vat"]
+          : []),
+        ...(/`\$\{channel\}\.discount`[^;]*?\bonUndone:/.test(text)
+          ? ["orders.order.discount", "purchasing.order.discount"]
           : []),
         // One dialog writes the number of three papers.
         ...[...text.matchAll(/"([\w.]+\.setDispatchNo)"/g)].map(

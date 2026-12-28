@@ -31,7 +31,7 @@ import {
   statusOf,
 } from "../kit";
 import type { Row } from "../kit";
-import { act, col, FIXED, Lines, Link, MOVED, Related } from "../parts";
+import { act, col, FIXED, Lines, Link, MOVED, Related, useTab } from "../parts";
 import { supplierOnly } from "../refs";
 import type { Route } from "../routes";
 import { useRecord, useSteps } from "../steps";
@@ -264,7 +264,11 @@ const MovedTable = ({
 );
 
 /** A receipt: what came, its lots, their labels and the controls they wait for. */
-const ReceiptPage: FC<{ readonly id: string }> = ({ id }) => {
+const ReceiptPage: FC<{ readonly id: string; readonly tab?: string }> = ({
+  id,
+  tab,
+}) => {
+  const tabs = useTab(tab);
   const navigation = useNavigation<Route>();
   const { call, has, print } = useEngine();
   const load = useRecord("receipt", id, () =>
@@ -286,6 +290,7 @@ const ReceiptPage: FC<{ readonly id: string }> = ({ id }) => {
   return (
     <>
       <RecordPage
+        {...tabs}
         testId="receipt"
         title={`${number} · ${row["contact_name"] as string}`}
         reference={number}

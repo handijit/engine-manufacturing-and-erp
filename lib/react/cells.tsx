@@ -10,6 +10,7 @@ import type {
 } from "@handijitcom/ui";
 import { dateCell, textCell } from "@handijitcom/ui/table-cells";
 
+import { useDiscountCell } from "./discount";
 import { useDefinition, useWrite } from "./kit";
 import type { Row } from "./kit";
 import { Link, PAGE_OF } from "./links";
@@ -90,6 +91,12 @@ const STEPS: Readonly<Record<string, Step>> = {
   outsource_job: dispatchNo("outsourcing.setDispatchNo", "job"),
 };
 
+/** The orders whose whole takes a discount, by the operations that write it. */
+const DISCOUNTED: Readonly<Record<string, string>> = {
+  customer_order: "orders.order",
+  purchase_order: "purchasing.order",
+};
+
 /**
  * A record's columns as its lists have them: a value typed by hand is edited in its cell as the
  * record's form writes it, a record it names is a link to its page, and what is worked out, final
@@ -114,6 +121,8 @@ const useCells = (
   const write = useWrite();
   const canChange = CHANGES[record] ?? (() => true);
   const steps = STEPS[record];
+  const discounted = DISCOUNTED[record];
+  const discount = useDiscountCell(discounted ?? "", onChanged);
 
   const stepOf = ({ canEdit, channel, done, input, key, kind }: Step) => {
     const onSave = async (row: Row, value: unknown): Promise<string | null> => {
@@ -144,6 +153,8 @@ const useCells = (
   };
   /** What a column of the record's own field takes. */
   const fieldCell = (key: string): Pick<Column, "edit" | "readOnly"> => {
+    if (key === "discount" && discounted !== undefined)
+      return { edit: discount };
     const cell = cells(key);
     const own =
       cell.edit === undefined || BY_STEPS[record] !== undefined

@@ -17,7 +17,6 @@ import {
 } from "@handijitcom/ui";
 import type { DataTableColumn, DataTableDrafts } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { useState } from "react";
 
 import type { Filters } from "./kit";
 import { Link, PAGE_OF } from "./links";
@@ -207,18 +206,19 @@ const useListTabs = <Id extends string>({
   });
 };
 
-/** The tab of a record's page: the one its route names first, then the one the user opens. */
+/** The tab of a record's page: its route names it, so that Back and Yenile find it again. */
 const useTab = (
   tab: string | undefined,
   /** What the tab on view still keeps; it answers whether the tab may change. */
   keep: () => Promise<boolean> = () => Promise.resolve(true)
 ): Pick<ComponentProps<typeof RecordPage>, "activeTabId" | "onTabChange"> => {
-  const [current, setCurrent] = useState(tab);
+  const navigation = useNavigation<Route>();
   return {
-    ...(current === undefined ? {} : { activeTabId: current }),
+    ...(tab === undefined ? {} : { activeTabId: tab }),
     onTabChange: (next) => {
       void keep().then((isKept) => {
-        if (isKept) setCurrent(next);
+        if (isKept)
+          navigation.replace({ ...navigation.route, tab: next } as Route);
       });
     },
   };

@@ -47,6 +47,7 @@ import {
   NUMERIC,
   RowButton,
   useListTabs,
+  useTab,
 } from "../parts";
 import type { Route } from "../routes";
 import { useWorkshop } from "../scan";
@@ -439,7 +440,11 @@ type JobDetail = {
 };
 
 /** Fason iş: what is at the firm, what came back, and when the rest is due. */
-const OutsourcePage: FC<{ readonly id: string }> = ({ id }) => {
+const OutsourcePage: FC<{ readonly id: string; readonly tab?: string }> = ({
+  id,
+  tab,
+}) => {
+  const tabs = useTab(tab);
   const navigation = useNavigation<Route>();
   const { call, print } = useEngine();
   const load = useRecord("outsource_job", id, () =>
@@ -490,6 +495,7 @@ const OutsourcePage: FC<{ readonly id: string }> = ({ id }) => {
   return (
     <>
       <RecordPage
+        {...tabs}
         testId="outsource"
         title={`${code} · ${row["vendor_name"] as string}`}
         reference={code}

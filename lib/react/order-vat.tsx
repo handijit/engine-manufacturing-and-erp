@@ -1,4 +1,4 @@
-import type { Pct2 } from "@handijitcom/decimal";
+import type { Kurus, Pct2 } from "@handijitcom/decimal";
 import type { CalculationInput } from "@handijitcom/domain-commercial-document";
 import { VatSection } from "@handijitcom/domain-commercial-document/react";
 import {
@@ -11,6 +11,7 @@ import { FormGrid, formatMoney, formatPercent } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { OrderDiscount } from "./discount";
 import { Fact, useRun } from "./kit";
 
 type Totals = {
@@ -95,6 +96,22 @@ const OrderVat = ({
               hasReasons={isDraft}
               isReadOnly={!isDraft}
             />
+            {isDraft ? (
+              <OrderDiscount
+                // Another version of the order may have another discount.
+                key={version}
+                channel={channel}
+                order={order}
+                value={
+                  data.discountRate !== null
+                    ? { rate: data.discountRate as Pct2 }
+                    : data.discount === 0
+                      ? null
+                      : { amount: data.discount as Kurus }
+                }
+                onSaved={onSaved}
+              />
+            ) : null}
             <FormGrid>
               <Fact
                 label="Ara toplam"

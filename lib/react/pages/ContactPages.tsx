@@ -7,7 +7,7 @@ import type { FC, ReactElement } from "react";
 import { CUSTOMERS, Facts, loadingRecord, SUPPLIERS } from "../kit";
 import { RecordList } from "../list";
 import type { Frame } from "../list";
-import { act, Related } from "../parts";
+import { act, Related, useTab } from "../parts";
 import { customerOnly, firmOf, supplierOnly } from "../refs";
 import type { Route } from "../routes";
 import { useRecord, useSteps } from "../steps";
@@ -79,7 +79,11 @@ const ContactList = ({
 type Merged = { readonly id: string; readonly name: string };
 
 /** A firm: who it is and the papers with it. */
-const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
+const ContactPage: FC<{ readonly id: string; readonly tab?: string }> = ({
+  id,
+  tab,
+}) => {
+  const tabs = useTab(tab);
   const navigation = useNavigation<Route>();
   const { call, has } = useEngine();
   const load = useRecord("contact", id, () =>
@@ -102,6 +106,7 @@ const ContactPage: FC<{ readonly id: string }> = ({ id }) => {
   return (
     <>
       <RecordPage
+        {...tabs}
         testId="contact"
         title={name}
         back={back}

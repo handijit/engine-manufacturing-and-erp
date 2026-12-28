@@ -28,6 +28,7 @@ import {
   Link,
   NUMERIC,
   RowButton,
+  useTab,
 } from "../parts";
 import type { Route } from "../routes";
 import { ScanBox } from "../scan";
@@ -50,7 +51,11 @@ type Contents = {
 };
 
 /** Koli: filled by reading its goods, closed, labelled and shipped by its own code. */
-const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
+const PackagePage: FC<{ readonly id: string; readonly tab?: string }> = ({
+  id,
+  tab,
+}) => {
+  const tabs = useTab(tab);
   const navigation = useNavigation<Route>();
   const { call } = useEngine();
   const write = useWrite();
@@ -160,6 +165,7 @@ const PackagePage: FC<{ readonly id: string }> = ({ id }) => {
   return (
     <>
       <RecordPage
+        {...tabs}
         testId="package"
         title={`${kind} ${code}`}
         reference={code}

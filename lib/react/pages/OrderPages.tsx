@@ -643,7 +643,11 @@ type Shipped = {
 };
 
 /** A shipment: what left, in which boxes, and the number of its irsaliye. */
-const ShipmentPage: FC<{ readonly id: string }> = ({ id }) => {
+const ShipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
+  id,
+  tab,
+}) => {
+  const tabs = useTab(tab);
   const navigation = useNavigation<Route>();
   const { call, print } = useEngine();
   const load = useRecord("shipment", id, () =>
@@ -665,6 +669,7 @@ const ShipmentPage: FC<{ readonly id: string }> = ({ id }) => {
   return (
     <>
       <RecordPage
+        {...tabs}
         testId="shipment"
         title={`${number} · ${row["contact_name"] as string}`}
         reference={number}

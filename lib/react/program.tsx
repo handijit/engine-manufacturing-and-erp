@@ -106,7 +106,7 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
     case "order":
       return <OrderPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "shipment":
-      return <ShipmentPage key={route.id} id={route.id} />;
+      return <ShipmentPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "new-shipment":
       return (
         <ShipPage
@@ -124,13 +124,13 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
     case "workshop":
       return <WorkshopPage key={listKey(route)} {...listOf(route)} />;
     case "outsource":
-      return <OutsourcePage key={route.id} id={route.id} />;
+      return <OutsourcePage key={route.id} id={route.id} {...tabOf(route)} />;
     case "stock":
       return <StockPage key={listKey(route)} {...listOf(route)} />;
     case "lot":
       return <LotPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "receipt":
-      return <ReceiptPage key={route.id} id={route.id} />;
+      return <ReceiptPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "new-receipt":
       return (
         <NewReceiptPage
@@ -142,7 +142,7 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
     case "supplier-return":
       return <SupplierReturnPage key={route.id} id={route.id} />;
     case "package":
-      return <PackagePage key={route.id} id={route.id} />;
+      return <PackagePage key={route.id} id={route.id} {...tabOf(route)} />;
     case "recall":
       return <RecallPage key={route.id} id={route.id} />;
     case "quality":

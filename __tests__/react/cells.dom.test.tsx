@@ -124,6 +124,57 @@ describe("the lines of a draft order", () => {
     expect(linesOf(shop, order)).toHaveLength(1);
   });
 
+  it("take a discount of the whole in the list and on the order's page", async () => {
+    const { order, shop } = draftOrder();
+    const saved = (): Row => shop.get("orders.order", order.id);
+    show(shop);
+    await press("link", "Siparişler");
+    await press("tab", /^Tümü/);
+    const [row] = await rowsIn("Siparişler");
+    fireEvent.click(
+      within(row as HTMLElement).getByRole("button", { name: /İskonto/ })
+    );
+    const cell = await within(row as HTMLElement).findByRole("textbox");
+    fireEvent.change(cell, { target: { value: "%10" } });
+    fireEvent.keyDown(cell, { key: "Enter" });
+    await waitFor(() => expect(saved()["discount_rate"]).toBe(1_000));
+
+    const [again] = await rowsIn("Siparişler");
+    fireEvent.click(linksIn(again as HTMLElement)[0]!);
+    await settled();
+    await press("tab", /^Satırlar/);
+    const box = await screen.findByRole<HTMLInputElement>("textbox", {
+      name: /İskonto/,
+    });
+    expect(box.value).toBe("%10");
+    // What cannot be read, or is over the order, writes nothing and says why.
+    fireEvent.change(box, { target: { value: "on" } });
+    fireEvent.blur(box);
+    await settled();
+    expect(saved()["discount_rate"]).toBe(1_000);
+    fireEvent.change(box, { target: { value: "99999999" } });
+    fireEvent.blur(box);
+    expect(await screen.findByText(/aşamaz/)).toBeTruthy();
+    fireEvent.change(box, { target: { value: "50" } });
+    fireEvent.blur(box);
+    await waitFor(() =>
+      expect(saved()).toMatchObject({ discount: 5_000, discount_rate: null })
+    );
+  });
+
+  it("stay on the tab they are on when the page is come back to", async () => {
+    const { shop } = draftOrder();
+    await openLines(shop);
+    await press("link", "Stok");
+    await press("button", /^Geri/);
+    expect(
+      screen.getByRole("tab", { name: /^Satırlar/ }).ariaSelected ??
+        screen
+          .getByRole("tab", { name: /^Satırlar/ })
+          .getAttribute("aria-selected")
+    ).toBe("true");
+  });
+
   /** The order's page, its next save answered with a refusal, or the order saved elsewhere. */
   const refusing = async (how: "refused" | "moved"): Promise<void> => {
     const { order, shop } = draftOrder();
