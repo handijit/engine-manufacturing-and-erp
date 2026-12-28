@@ -19,6 +19,8 @@ All notable changes to this package are documented here. The format follows
 - A new product is asked for less; the rest is on its page. A product with another's name is told.
 - Requires @handijitcom/app-kit ^8.30.0 and @handijitcom/ui ^4.29.0. `react-dom` is a peer dependency: the form of a new
   record opens over the one that asks for it.
+- Requires @handijitcom/domain-commercial-document ^2.29.0, @handijitcom/domain-party ^1.26.0,
+  @handijitcom/domain-employee ^1.9.0 and @handijitcom/domain-stock ^2.9.0.
 
 ### Fixed
 
