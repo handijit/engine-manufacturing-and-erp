@@ -19,7 +19,7 @@ const firm = (label: string) =>
       required: true,
     },
     contact_name: { kind: "text", label: `${label} adı`, readOnly: true },
-    contact_phone: { kind: "text", label: "Telefon", readOnly: true },
+    contact_phone: { kind: "phone", label: "Telefon", readOnly: true },
     work: { kind: "text", label: "Ürünler", readOnly: true },
   }) as const;
 /** What an amount is in a list: nothing when the paper has none. */

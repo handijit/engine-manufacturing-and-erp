@@ -27,6 +27,8 @@ All notable changes to this package are documented here. The format follows
 - Every screen stays open in its own tab, as it was left: its search, its filters and what is typed. Under every screen
   stands a bar of figures (open, late and short orders), each opening the list it is of.
 - The open tab of a searched or filtered list counts what is under it, as the bar's figure and the foot of the list do.
+- The summary of every record is read without scrolling: up to six values beside each other. "Öncelik" is said only of an
+  order that has one ("Öncelikli (3, en çok 9)"), and phones are written as they are dialled.
 - "Giderildi" of a fault stands beside what happened, whole in a small window.
 - A deleted record's tab goes back to its list. A half typed line of a table is asked about from any tab.
 - A button of a notice ("Geri al", "Kaydı aç") opens its page also when the tab it came from is closed.

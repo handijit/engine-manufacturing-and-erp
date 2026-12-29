@@ -20,6 +20,22 @@
   width: 100%;
 }
 
+/* What a record says of itself: as many beside each other as fit. */
+.mfg-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--hd-space-4);
+}
+
+.mfg-facts > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mfg-facts__fact--wide {
+  grid-column: 1 / -1;
+}
+
 /* A state and what is wrong with it, beside each other. */
 .mfg-badges,
 .mfg-chosen,

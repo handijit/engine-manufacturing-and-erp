@@ -7,12 +7,12 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import { ContentCard, PatternState } from "@handijitcom/app-kit/react";
-import { FormGrid, formatMoney, formatPercent } from "@handijitcom/ui";
+import { formatMoney, formatPercent } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { OrderDiscount } from "./discount";
-import { Fact, useRun } from "./kit";
+import { Fact, FactGrid, useRun } from "./kit";
 
 type Totals = {
   readonly draft: CalculationInput;
@@ -119,7 +119,7 @@ const OrderVat = ({
                 }}
               />
             ) : null}
-            <FormGrid>
+            <FactGrid>
               <Fact
                 label="Ara toplam"
                 value={formatMoney(data.subtotal + data.discount)}
@@ -142,7 +142,7 @@ const OrderVat = ({
                 />
               )}
               <Fact label="Toplam" value={formatMoney(data.payable)} />
-            </FormGrid>
+            </FactGrid>
           </>
         )}
       </PatternState>

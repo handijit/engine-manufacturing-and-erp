@@ -14,6 +14,7 @@ import type { FC, ReactElement } from "react";
 import {
   Badge,
   Badges,
+  Fact,
   Facts,
   instant,
   loadingRecord,
@@ -768,7 +769,6 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   "left_qty",
                   "scrap_qty",
                   "due_on",
-                  "priority",
                   "contact_name",
                   "order_number",
                   "revision",
@@ -793,7 +793,14 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       id: row["lot"] as string,
                     }),
                 }}
-              />
+              >
+                {row["priority"] === 0 ? null : (
+                  <Fact
+                    label="Öncelik"
+                    value={`Öncelikli (${String(row["priority"])}, en çok 9)`}
+                  />
+                )}
+              </Facts>
             ),
           },
           {

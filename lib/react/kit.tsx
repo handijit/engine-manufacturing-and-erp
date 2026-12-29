@@ -13,8 +13,6 @@ import {
   Combobox,
   ConfirmDialog,
   Field,
-  FormGrid,
-  FormGridItem,
   formatDate,
   formatDateTime,
   formatMoney,
@@ -237,25 +235,31 @@ const useDefinition = (record: string): AnyRecordDefinition => {
   return recordOf(record) as AnyRecordDefinition;
 };
 
-/** A read-only value in the page's grid. */
+/** The grid of a page's read-only values: as many beside each other as fit, so all are read at once. */
+const FactGrid = ({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement => <div className="mfg-facts">{children}</div>;
+
+/** A read-only value in the page's grid; a wide one has its own line. */
 const Fact = ({
+  isWide = false,
   label,
   onOpen,
-  span = 4,
   value,
 }: {
   readonly label: string;
   readonly value: ReactNode;
   readonly onOpen?: (() => void) | undefined;
-  readonly span?: 3 | 4 | 6 | 12;
+  readonly isWide?: boolean;
 }): ReactElement => (
-  <FormGridItem span={span}>
-    <ReadOnlyValue
-      label={label}
-      value={value === null || value === "" ? NONE : value}
-      {...(onOpen === undefined ? {} : { onOpen })}
-    />
-  </FormGridItem>
+  <ReadOnlyValue
+    className={isWide ? "mfg-facts__fact--wide" : ""}
+    label={label}
+    value={value === null || value === "" ? NONE : value}
+    {...(onOpen === undefined ? {} : { onOpen })}
+  />
 );
 
 /** What a record says of itself, field by field, in the words of its definition. */
@@ -275,22 +279,25 @@ const Facts = ({
 }): ReactElement => {
   const definition = useDefinition(record);
   return (
-    <FormGrid>
+    <FactGrid>
       {fields.map((key) => {
         const field = definition.fields[key] as FieldLike;
-        const isLong = field.kind === "text" && field.multiline === true;
         return (
           <Fact
             key={key}
             label={field.label as string}
             value={textOfField(field, row[key], row)}
             onOpen={row[key] === null ? undefined : links[key]}
-            span={isLong ? 12 : 4}
+            isWide={
+              field.kind === "text" &&
+              field.multiline === true &&
+              row[key] !== null
+            }
           />
         );
       })}
       {children}
-    </FormGrid>
+    </FactGrid>
   );
 };
 
@@ -673,6 +680,7 @@ export {
   day,
   everyRow,
   Fact,
+  FactGrid,
   Facts,
   instant,
   loadingRecord,
