@@ -25,15 +25,26 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
   gap: var(--hd-space-4);
+  margin: 0;
 }
 
-.mfg-facts > * {
+.mfg-facts__fact {
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .mfg-facts__fact--wide {
   grid-column: 1 / -1;
+}
+
+.mfg-facts dt {
+  color: var(--hd-text-2);
+  font-size: var(--hd-type-small-size);
+  line-height: var(--hd-type-small-line-height);
+}
+
+.mfg-facts dd {
+  margin: var(--hd-space-1) 0 0;
+  overflow-wrap: anywhere;
 }
 
 /* A state and what is wrong with it, beside each other. */

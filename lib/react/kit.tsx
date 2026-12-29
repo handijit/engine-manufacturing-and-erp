@@ -19,7 +19,7 @@ import {
   formatNumber,
   formatPercent,
   formatPhone,
-  ReadOnlyValue,
+  RecordLink,
   StatusBadge,
   toast,
   UISize,
@@ -235,14 +235,14 @@ const useDefinition = (record: string): AnyRecordDefinition => {
   return recordOf(record) as AnyRecordDefinition;
 };
 
-/** The grid of a page's read-only values: as many beside each other as fit, so all are read at once. */
+/** The facts of a card: as many beside each other as fit, so all are read at once. */
 const FactGrid = ({
   children,
 }: {
   readonly children: ReactNode;
-}): ReactElement => <div className="mfg-facts">{children}</div>;
+}): ReactElement => <dl className="mfg-facts">{children}</dl>;
 
-/** A read-only value in the page's grid; a wide one has its own line. */
+/** A fact: its name over its value, "–" when there is none; a wide one has its own line. */
 const Fact = ({
   isWide = false,
   label,
@@ -253,14 +253,25 @@ const Fact = ({
   readonly value: ReactNode;
   readonly onOpen?: (() => void) | undefined;
   readonly isWide?: boolean;
-}): ReactElement => (
-  <ReadOnlyValue
-    className={isWide ? "mfg-facts__fact--wide" : ""}
-    label={label}
-    value={value === null || value === "" ? NONE : value}
-    {...(onOpen === undefined ? {} : { onOpen })}
-  />
-);
+}): ReactElement => {
+  const said = value === null || value === "" ? NONE : value;
+  return (
+    <div
+      className={
+        isWide ? "mfg-facts__fact mfg-facts__fact--wide" : "mfg-facts__fact"
+      }
+    >
+      <dt>{label}</dt>
+      <dd>
+        {onOpen === undefined ? (
+          said
+        ) : (
+          <RecordLink onOpen={onOpen}>{said}</RecordLink>
+        )}
+      </dd>
+    </div>
+  );
+};
 
 /** What a record says of itself, field by field, in the words of its definition. */
 const Facts = ({
