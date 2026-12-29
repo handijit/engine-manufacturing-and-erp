@@ -206,6 +206,16 @@ describe("the papers goods move with", () => {
     shop.call("purchasing.order.confirm", { order: order.id });
     expect(form().title).toMatch(/^Tedarikçi sipariş formu SAS/u);
     expect(form().file[0]).toBe("Orman A.Ş.");
+    // Bargained over after its approval: the next paper says it, and once more when taken back.
+    shop.call("purchasing.order.discount", {
+      order: order.id,
+      discount: { rate: 1_000 },
+    });
+    expect(form().words).toMatch(/İskonto \(%10\) -25,00 TL.*270,00 TL/u);
+    shop.call("core.undo", {
+      step: shop.call<{ step: number }>("core.undo.peek").step,
+    });
+    expect(form().words).not.toContain("İskonto");
   });
 
   it("go to a firm with a slip that is no irsaliye", () => {

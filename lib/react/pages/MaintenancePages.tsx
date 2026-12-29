@@ -625,7 +625,7 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 channel: "equipment.equipment:remove",
                 input: { id, version: row.version },
                 done: `${name} silindi.`,
-                canUndo: true,
+                undoneTo: { view: "equipment", id },
                 then: () => navigation.replace(list),
               }),
             { isDanger: true }

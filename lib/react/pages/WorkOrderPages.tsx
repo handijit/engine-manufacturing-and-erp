@@ -726,7 +726,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       channel: "workorders.order:remove",
                       input: { id, version: row.version },
                       done: `${code} silindi.`,
-                      canUndo: true,
+                      undoneTo: { view: "work-order", id },
                       then: () => navigation.replace(list),
                     }),
                   { isDanger: true }

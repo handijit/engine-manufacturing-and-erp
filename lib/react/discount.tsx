@@ -42,7 +42,11 @@ const useDiscount = (
   };
 };
 
-/** The cell of a list the discount of a draft order is typed in. */
+/** An order that ended keeps its discount; a draft and an approved one are still bargained over. */
+const canDiscount = ({ status }: Row): boolean =>
+  status !== "cancelled" && status !== "closed";
+
+/** The cell of a list the discount of an order is typed in. */
 const useDiscountCell = (
   channel: string,
   onChanged: () => void
@@ -50,12 +54,12 @@ const useDiscountCell = (
   const save = useDiscount(channel, onChanged);
   return discountCell<Row>({
     value: discountOf,
-    canEdit: ({ status }) => status === "draft",
+    canEdit: canDiscount,
     onSave: ({ id }, discount) => save(id, discount),
   });
 };
 
-/** "İskonto" of a draft order, on its own page: written when the field is left or Enter is pressed. */
+/** "İskonto" of an order, on its own page: written when the field is left or Enter is pressed. */
 const OrderDiscount = ({
   channel,
   onSaved,
@@ -112,4 +116,4 @@ const OrderDiscount = ({
   );
 };
 
-export { OrderDiscount, useDiscountCell };
+export { canDiscount, OrderDiscount, useDiscountCell };

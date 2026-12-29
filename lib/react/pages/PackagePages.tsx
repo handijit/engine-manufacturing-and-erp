@@ -218,7 +218,7 @@ const PackagePage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       channel: "trace.package:remove",
                       input: { id, version: row.version },
                       done: `${code} silindi.`,
-                      canUndo: true,
+                      undoneTo: { view: "package", id },
                       then: () => navigation.replace(list),
                     }),
                   { isDanger: true }

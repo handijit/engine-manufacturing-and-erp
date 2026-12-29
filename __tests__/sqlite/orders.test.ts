@@ -55,6 +55,54 @@ const ordered = (quantity = 100, values: object = {}) => {
 };
 
 describe("a customer's order", () => {
+  it("is bargained over after its approval too, until it ends", () => {
+    const { customer, now, order, refusedStep, shop, step, table } = ordered(2);
+    shop.save(
+      ORDER,
+      {
+        contact: customer.id,
+        date: TODAY,
+        lines: [
+          { product: table.id, quantity: 2 * ONE, unit_price: 500 * ONE },
+        ],
+      },
+      order
+    );
+    step("confirm");
+    const { number, total } = now() as unknown as {
+      number: string;
+      total: number;
+    };
+    const rate = Math.round(total / 10);
+    expect(step("discount", { discount: { rate: 1_000 } })).toMatchObject({
+      number,
+      total: total - rate,
+      discount: rate,
+      discount_rate: 1_000,
+    });
+    expect(step("totals")).toMatchObject({
+      subtotal: total - rate,
+      discount: rate,
+      discountRate: 1_000,
+    });
+    expect(shop.rows(ORDER).find(({ id }) => id === now().id)).toMatchObject({
+      total: total - rate,
+      discount: rate,
+    });
+    // An amount in place of the rate: the list says no rate any more.
+    step("discount", { discount: { amount: 5_000 } });
+    expect(now()).toMatchObject({ discount: 5_000, discount_rate: null });
+    expect(
+      refusedStep("discount", { discount: { amount: total + 1 } }).message
+    ).toMatch(/aşamaz/u);
+    step("discount", { discount: null });
+    expect(now()).toMatchObject({ total, discount: null });
+    step("cancel", { reason: "Vazgeçildi" });
+    expect(
+      refusedStep("discount", { discount: { rate: 1_000 } }).message
+    ).toMatch(/iptal edildi/u);
+  });
+
   it("is a draft free to change, with the card's price where it says none", () => {
     const { customer, now, order, shop, table } = ordered(2, {
       customer_ref: "PO-7",

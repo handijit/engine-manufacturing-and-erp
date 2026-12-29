@@ -30,6 +30,7 @@ type Totals = {
 /** An order's end: its VAT, worked out from the cards and the company, and what it comes to. */
 const OrderVat = ({
   channel,
+  hasDiscount,
   isDraft,
   isSupplier = false,
   onSaved,
@@ -40,6 +41,8 @@ const OrderVat = ({
   readonly order: string;
   /** The VAT of an approved order does not change. */
   readonly isDraft: boolean;
+  /** Its discount may still change. */
+  readonly hasDiscount: boolean;
   readonly isSupplier?: boolean;
   /** The order as the page has it: another version of it is read again. */
   readonly version: number;
@@ -96,10 +99,10 @@ const OrderVat = ({
               hasReasons={isDraft}
               isReadOnly={!isDraft}
             />
-            {isDraft ? (
+            {hasDiscount ? (
               <OrderDiscount
                 // Another version of the order may have another discount.
-                key={version}
+                key={`${String(version)}-${String(data.discount)}`}
                 channel={channel}
                 order={order}
                 value={
@@ -109,7 +112,11 @@ const OrderVat = ({
                       ? null
                       : { amount: data.discount as Kurus }
                 }
-                onSaved={onSaved}
+                onSaved={() => {
+                  // An approved order keeps its version.
+                  load.reload();
+                  onSaved();
+                }}
               />
             ) : null}
             <FormGrid>

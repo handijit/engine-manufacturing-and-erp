@@ -796,7 +796,7 @@ const NonconformityPage: FC<{
                             channel: "quality.nonconformity:remove",
                             input: { id, version: row.version },
                             done: `${code} silindi.`,
-                            canUndo: true,
+                            undoneTo: { view: "nonconformity", id },
                             then: () => navigation.replace(list),
                           }),
                         { isDanger: true }
@@ -1046,7 +1046,7 @@ const ActionPage: FC<{ readonly id: string }> = ({ id }) => {
                       channel: "quality.action:remove",
                       input: { id, version: row.version },
                       done: `${code} silindi.`,
-                      canUndo: true,
+                      undoneTo: { view: "action", id },
                       then: () => navigation.replace(list),
                     }),
                   { isDanger: true }

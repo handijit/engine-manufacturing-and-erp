@@ -221,7 +221,7 @@ const ContactPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 channel: "party.contact:remove",
                 input: { id, version: row.version },
                 done: `${name} silindi.`,
-                canUndo: true,
+                undoneTo: { view: "contact", id },
                 then: () => navigation.replace(list),
               }),
             { isDanger: true }

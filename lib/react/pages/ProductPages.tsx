@@ -975,7 +975,7 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 channel: "catalog.product:remove",
                 input: { id, version: row.version },
                 done: `${name} silindi.`,
-                canUndo: true,
+                undoneTo: { view: "product", id },
                 then: () => navigation.replace(list),
               }),
             { isDanger: true }

@@ -25,6 +25,7 @@ import {
 } from "../kit";
 import { RecordList } from "../list";
 import { DraftLines } from "../order-lines";
+import { canDiscount } from "../discount";
 import { OrderVat } from "../order-vat";
 import {
   act,
@@ -353,7 +354,7 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       channel: "orders.order:remove",
                       input: { id, version: row.version },
                       done: "Sipariş taslağı silindi.",
-                      canUndo: true,
+                      undoneTo: { view: "order", id },
                       then: () => navigation.replace(list),
                     }),
                   { isDanger: true }
@@ -532,6 +533,7 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   order={id}
                   version={row.version}
                   isDraft={isDraft}
+                  hasDiscount={canDiscount(row)}
                   onSaved={load.reload}
                 />
               </>

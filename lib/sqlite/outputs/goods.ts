@@ -1,6 +1,7 @@
 import type { TemplateDefinition } from "@handijitcom/doc-template";
 import {
   commercialDocumentLiveData,
+  commercialDocumentPaper,
   commercialDocumentPrintData,
   commercialDocumentTemplates,
   mergeCommercialDocumentTexts,
@@ -171,7 +172,7 @@ const registerGoodsPapers = (
         ...commercialDocumentPrintData(get(id), { company, texts: TEXTS }),
         ...more(get(id)),
       }),
-      frozen: (id) => get(id).storedStatus === "final",
+      frozen: (id) => commercialDocumentPaper(get(id)),
       live: (id) => commercialDocumentLiveData(get(id), { texts: TEXTS }),
     });
   };

@@ -152,19 +152,6 @@ describe("the discount of a whole order", () => {
       ).toBeTruthy();
   });
 
-  it("says why it does not change once the order is approved", () => {
-    const { order, shop } = ordered();
-    shop.call(`${ORDER}.confirm`, { order: order.id });
-    expect(
-      shop.refused(`${ORDER}.discount`, {
-        order: order.id,
-        discount: { rate: 1_000 },
-      }).message
-    ).toBe(
-      "Onaylanan siparişin iskontosu değişmez. Siparişi iptal edip yenisini açın."
-    );
-  });
-
   it("stands on the paper of an order to a supplier", () => {
     const { screw, shop } = tableShop();
     const supplier = shop.firm("Orman A.Ş.", "supplier");

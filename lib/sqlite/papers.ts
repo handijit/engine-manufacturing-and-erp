@@ -325,6 +325,13 @@ const EVENT = (kinds: string): string =>
 const LINES = `commercialdocument_line x LEFT JOIN commercialdocument_line_progress g ON g.line_id = x.id
     WHERE x.document_id = t.id AND x.deleted_at IS NULL`;
 const LEFT = "MAX(0, x.quantity - IFNULL(g.delivered_quantity, 0))";
+/**
+ * An amount of a paper: of an approved order whose discount was changed since, the one it comes to
+ * now. The row itself stays as it was approved.
+ */
+const amountSql = (column: string): string =>
+  `CASE WHEN t.agreed_discount_json IS NULL THEN t.${column}
+    ELSE t.agreed_discount_json -> 'document' ->> '${column}' END`;
 /** What a list says of any paper: whether it was cancelled, closed by hand, or is a draft. */
 const PAPER_SQL = {
   isCancelled: `${EVENT("'cancelled'")} IS NOT NULL`,
@@ -341,7 +348,7 @@ const PAPER_SQL = {
     JOIN commercialdocument_document o ON o.id = s.document_id WHERE x.document_id = t.id AND x.deleted_at IS NULL LIMIT 1)`,
   orderId: `(SELECT s.document_id FROM commercialdocument_line x JOIN commercialdocument_line s ON s.id = x.source_line_id
     WHERE x.document_id = t.id AND x.deleted_at IS NULL LIMIT 1)`,
-  discount: "NULLIF(t.document_discount, 0) AS discount, t.discount_rate",
+  discount: `NULLIF(${amountSql("document_discount")}, 0) AS discount, ${amountSql("discount_rate")} AS discount_rate`,
   /** The number of the irsaliye the goods left with, an e-İrsaliye's or a printed form's. */
   dispatchNo: "COALESCE(t.edocument_number, t.form_number)",
 } as const;
@@ -388,7 +395,7 @@ const paperView = (
     table: COMMERCIAL_DOCUMENT_TABLES.document,
     select:
       () => `t.number, t.date, t.note, a.contact_id AS contact, c.name AS contact_name,
-      NULLIF(c.phone_e164, '') AS contact_phone, NULLIF(t.subtotal, 0) AS total,
+      NULLIF(c.phone_e164, '') AS contact_phone, NULLIF(${amountSql("subtotal")}, 0) AS total,
       (SELECT COUNT(*) FROM commercialdocument_line x WHERE x.document_id = t.id AND x.deleted_at IS NULL) AS line_count,
       (${said(status)}) AS status, ${late === undefined ? "" : `(${late()}) AS is_late,`} ${isOfOrder ? `${PAPER_SQL.orderNumber} AS order_number, ${PAPER_SQL.orderId} AS "order",` : ""}
       ${said(select)}`,

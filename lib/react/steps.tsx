@@ -4,7 +4,7 @@ import {
   useEngine,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import { useOnScreen } from "@handijitcom/app-kit/react";
+import { useOnScreen, useShellNavigate } from "@handijitcom/app-kit/react";
 import type { Load } from "@handijitcom/app-kit/program-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useState } from "react";
@@ -13,6 +13,7 @@ import { ActionForm } from "./form";
 import type { ActionValues } from "./form";
 import { sayWarnings, useDefinition, useRun, useWrite } from "./kit";
 import type { Row } from "./kit";
+import type { Route } from "./routes";
 import { useWorkshop } from "./scan";
 
 /** A record of a page with what its own operation tells of it; read again after a card wrote. */
@@ -40,6 +41,8 @@ type Step = {
   readonly done: string;
   /** The write can be taken back from its message. */
   readonly canUndo?: boolean;
+  /** The record that comes back with it: "Geri al" opens its page, whose tab went with it. */
+  readonly undoneTo?: Route;
   /** Instead of reading the page again: where the answer leads whoever is still on it. */
   readonly then?: (answer: never) => void;
 };
@@ -82,7 +85,13 @@ const useSteps = (reload: () => void): Steps => {
   const isOnScreen = useOnScreen();
   const [dialog, setDialog] = useState<ReactNode>(null);
   const close = (): void => setDialog(null);
-  const onUndone = (canUndo: boolean) => (canUndo ? reload : undefined);
+  const openFromNotice = useShellNavigate<Route>();
+  const onUndone = ({ canUndo = false, undoneTo }: Step) =>
+    undoneTo !== undefined
+      ? () => openFromNotice(undoneTo)
+      : canUndo
+        ? reload
+        : undefined;
   const finish = ({ then }: Step, answer: unknown): void => {
     sayWarnings((answer as Answer)?.warnings);
     // Whoever opened another page meanwhile is not pulled back.
@@ -94,7 +103,7 @@ const useSteps = (reload: () => void): Steps => {
   const write = async (step: Step, input: unknown): Promise<void> => {
     const answer = await send<unknown>(step.channel, input, {
       done: step.done,
-      onUndone: onUndone(step.canUndo ?? false),
+      onUndone: onUndone(step),
     });
     close();
     finish(step, answer);
@@ -106,7 +115,7 @@ const useSteps = (reload: () => void): Steps => {
     go: async (step) => {
       const answer = await run<unknown>(step.channel, step.input, {
         done: step.done,
-        onUndone: onUndone(step.canUndo ?? false),
+        onUndone: onUndone(step),
       });
       if (answer !== undefined) finish(step, answer);
     },

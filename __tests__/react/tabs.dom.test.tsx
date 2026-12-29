@@ -79,6 +79,11 @@ it("closes the window of a new product, and goes back to the list from one delet
   fireEvent.click(await screen.findByRole("menuitem", { name: /sil$/i }));
   await screen.findByRole("heading", { name: "Ürünler ve reçeteler" });
   expect(within(strip()).queryByRole("button", { name: /· Kasa$/ })).toBeNull();
+  // Its tab is closed: "Geri al" opens the page again, from whatever screen is on view.
+  fireEvent.click(screen.getByRole("link", { name: "Raporlar" }));
+  await screen.findByRole("heading", { name: "Raporlar" });
+  fireEvent.click(await screen.findByRole("button", { name: "Geri al" }));
+  await screen.findByRole("heading", { name: /Kasa/ });
 });
 
 it("opens the receipt of goods every time F3 is pressed", async () => {

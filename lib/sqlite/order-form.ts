@@ -261,12 +261,6 @@ const orderSteps = (
       undo: "Siparişin iskontosu",
       run: ({ discount, order }) => {
         const paper = openOrder(papers, type, order);
-        if (paper.storedStatus === "final")
-          refuse(
-            "WRONG_STATUS",
-            "Onaylanan siparişin iskontosu değişmez. Siparişi iptal edip yenisini açın.",
-            { field: "discount" }
-          );
         const { documentDiscount, subtotal } = paper.totals;
         const whole = subtotal + documentDiscount;
         if (
@@ -279,9 +273,16 @@ const orderSteps = (
             `İskonto siparişin tutarını (${formatMoney(whole as Kurus)}) aşamaz.`,
             { field: "discount" }
           );
-        documents.updateDraft(order, paper.version, {
-          documentDiscount: discount as DocumentDiscount | null,
-        });
+        // An approved order is bargained over too: it keeps its number, and its next paper says it.
+        if (paper.storedStatus === "final")
+          documents.setDocumentDiscount(
+            order,
+            discount as DocumentDiscount | null
+          );
+        else
+          documents.updateDraft(order, paper.version, {
+            documentDiscount: discount as DocumentDiscount | null,
+          });
         return get(order);
       },
     }),

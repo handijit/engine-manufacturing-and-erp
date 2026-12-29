@@ -411,7 +411,7 @@ it("is tried above for every operation a screen offers it for", () => {
       const text = readFileSync(resolve(folder, file), "utf8");
       return [
         ...text
-          .split("canUndo: true")
+          .split(/canUndo: true|undoneTo: \{/)
           .slice(0, -1)
           .map(
             (part) =>
