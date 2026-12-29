@@ -4,6 +4,7 @@ import {
   ListPage,
   RecordPage,
   useNavigation,
+  useTabState,
 } from "@handijitcom/app-kit/react";
 import {
   EQUIPMENT_STATE_OPTIONS,
@@ -175,7 +176,7 @@ const DueList = ({
 }): ReactElement => {
   const navigation = useNavigation<Route>();
   const { call } = useEngine();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useTabState("search", "");
   const load = useLoad(() => call<readonly Due[]>("equipment.due"), []);
   const steps = useSteps(() => {
     load.reload();
@@ -518,10 +519,10 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
     load.reload();
     setRound((before) => before + 1);
   });
+  const list: Route = { view: "maintenance", tab: "equipment" };
   const back = {
     label: "Makineler ve kalıplar",
-    onClick: () =>
-      navigation.navigate({ view: "maintenance", tab: "equipment" }),
+    onClick: () => navigation.navigate(list),
   };
   if (load.data === null)
     return (
@@ -625,7 +626,7 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 input: { id, version: row.version },
                 done: `${name} silindi.`,
                 canUndo: true,
-                then: back.onClick,
+                then: () => navigation.replace(list),
               }),
             { isDanger: true }
           ),
@@ -829,7 +830,6 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
             : []),
         ]}
       />
-      {open.question}
       {steps.dialog}
     </>
   );

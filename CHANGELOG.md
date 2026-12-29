@@ -24,6 +24,10 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- Every screen stays open in its own tab, as it was left: its search, its filters and what is typed. Under every screen
+  stands a bar of figures (open, late and short orders), each opening the list it is of.
+- A deleted record's tab goes back to its list. A half typed line of a table is asked about from any tab.
+- Needs app-kit 8.34 and React 19.2.
 - The lists tell the work without the record being opened: whose, which goods, the amount, the discount, what is left and
   the state first, then days, numbers and telephones; so do the tables on the records' pages. New fields: `work`,
   `contact_phone`, `discount`, `discount_rate` of the papers, `contact_name` and `left_qty` of a work order, `last_work`,

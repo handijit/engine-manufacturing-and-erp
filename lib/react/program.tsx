@@ -16,6 +16,7 @@ import { useNavigation } from "@handijitcom/app-kit/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FC, ReactNode } from "react";
 
+import { BAR } from "./bar";
 import { HELP } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { ContactPage } from "./pages/ContactPages";
@@ -67,10 +68,6 @@ const listOf = ({ filters, ...route }: ListRoute): ListRoute => ({
   ...tabOf(route),
   ...(filters === undefined ? {} : { filters }),
 });
-/** A list opened with other filters is another list; a change of its tab keeps the page. */
-const listKey = ({ filters }: ListRoute): string =>
-  JSON.stringify(filters ?? {});
-
 /** A search result's page, by the kind the engine gives it. */
 const PAGES = {
   customer_order: "order",
@@ -102,7 +99,7 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
     case "today":
       return <TodayPage />;
     case "orders":
-      return <OrdersPage key={listKey(route)} {...listOf(route)} />;
+      return <OrdersPage {...listOf(route)} />;
     case "order":
       return <OrderPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "shipment":
@@ -118,15 +115,15 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
     case "contact":
       return <ContactPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "work-orders":
-      return <WorkOrdersPage key={listKey(route)} {...listOf(route)} />;
+      return <WorkOrdersPage {...listOf(route)} />;
     case "work-order":
       return <WorkOrderPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "workshop":
-      return <WorkshopPage key={listKey(route)} {...listOf(route)} />;
+      return <WorkshopPage {...listOf(route)} />;
     case "outsource":
       return <OutsourcePage key={route.id} id={route.id} {...tabOf(route)} />;
     case "stock":
-      return <StockPage key={listKey(route)} {...listOf(route)} />;
+      return <StockPage {...listOf(route)} />;
     case "lot":
       return <LotPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "receipt":
@@ -146,7 +143,7 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
     case "recall":
       return <RecallPage key={route.id} id={route.id} />;
     case "quality":
-      return <QualityPage key={listKey(route)} {...listOf(route)} />;
+      return <QualityPage {...listOf(route)} />;
     case "inspection":
       return <InspectionPage key={route.id} id={route.id} />;
     case "nonconformity":
@@ -156,17 +153,17 @@ const screenOf = (route: Route, bridge: ProgramBridge): ReactNode => {
     case "action":
       return <ActionPage key={route.id} id={route.id} />;
     case "maintenance":
-      return <MaintenancePage key={listKey(route)} {...listOf(route)} />;
+      return <MaintenancePage {...listOf(route)} />;
     case "equipment":
       return <EquipmentPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "purchasing":
-      return <PurchasingPage key={listKey(route)} {...listOf(route)} />;
+      return <PurchasingPage {...listOf(route)} />;
     case "purchase-order":
       return (
         <PurchaseOrderPage key={route.id} id={route.id} {...tabOf(route)} />
       );
     case "products":
-      return <ProductsPage key={listKey(route)} {...listOf(route)} />;
+      return <ProductsPage {...listOf(route)} />;
     case "product":
       return <ProductPage key={route.id} id={route.id} {...tabOf(route)} />;
     case "staff":
@@ -239,6 +236,8 @@ const MfgProgram: FC<MfgProgramProps> = ({ program, bridge }) => {
       initial={{ view: "today" }}
       items={items}
       settings={SETTINGS_ITEM}
+      tabs
+      bar={BAR}
       search={
         <ProgramSearch<Route>
           routeOf={routeOf}

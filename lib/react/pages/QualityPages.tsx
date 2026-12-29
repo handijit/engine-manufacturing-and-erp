@@ -678,10 +678,10 @@ const NonconformityPage: FC<{
     return total;
   });
   const steps = useSteps(load.reload);
+  const list: Route = { view: "quality", tab: "nonconformities" };
   const back = {
     label: "Uygunsuzluklar",
-    onClick: () =>
-      navigation.navigate({ view: "quality", tab: "nonconformities" }),
+    onClick: () => navigation.navigate(list),
   };
   if (load.data === null)
     return (
@@ -797,7 +797,7 @@ const NonconformityPage: FC<{
                             input: { id, version: row.version },
                             done: `${code} silindi.`,
                             canUndo: true,
-                            then: back.onClick,
+                            then: () => navigation.replace(list),
                           }),
                         { isDanger: true }
                       ),
@@ -918,9 +918,10 @@ const ActionPage: FC<{ readonly id: string }> = ({ id }) => {
   const { print } = useEngine();
   const load = useRecord("corrective_action", id);
   const steps = useSteps(load.reload);
+  const list: Route = { view: "quality", tab: "actions" };
   const back = {
     label: "Düzeltici faaliyetler",
-    onClick: () => navigation.navigate({ view: "quality", tab: "actions" }),
+    onClick: () => navigation.navigate(list),
   };
   if (load.data === null)
     return (
@@ -1046,7 +1047,7 @@ const ActionPage: FC<{ readonly id: string }> = ({ id }) => {
                       input: { id, version: row.version },
                       done: `${code} silindi.`,
                       canUndo: true,
-                      then: back.onClick,
+                      then: () => navigation.replace(list),
                     }),
                   { isDanger: true }
                 ),

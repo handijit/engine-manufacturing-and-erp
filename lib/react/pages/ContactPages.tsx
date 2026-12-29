@@ -222,7 +222,7 @@ const ContactPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 input: { id, version: row.version },
                 done: `${name} silindi.`,
                 canUndo: true,
-                then: () => navigation.navigate(list),
+                then: () => navigation.replace(list),
               }),
             { isDanger: true }
           ),

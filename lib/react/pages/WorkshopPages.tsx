@@ -5,6 +5,7 @@ import {
   ListPage,
   RecordPage,
   useNavigation,
+  useTabState,
 } from "@handijitcom/app-kit/react";
 import type { KanbanCard } from "@handijitcom/app-kit/react";
 import {
@@ -15,7 +16,6 @@ import {
   OUTSOURCE_STATUS_OPTIONS,
 } from "@handijitcom/engine-manufacturing-and-erp";
 import type { FC, ReactElement } from "react";
-import { useState } from "react";
 
 import { askDispatchNo } from "../goods";
 import {
@@ -118,7 +118,7 @@ const NOTHING_WAITS = {
 /** İş sırası: each station's work under it, dragged to the order it is done in. */
 const QueueBoard = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useTabState("search", "");
   const load = useQueue();
   const steps = useSteps(load.reload);
   const { faults = [], queue = [], stations = [] } = load.data ?? {};
@@ -226,7 +226,7 @@ const RUNNING: ReadonlySet<string> = new Set([
 /** Çalışan operasyonlar: what is on a bench now, and the record typed for it. */
 const RunningList = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useTabState("search:outsource", "");
   const load = useQueue();
   const steps = useSteps(load.reload);
   const names = new Map(

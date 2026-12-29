@@ -232,9 +232,10 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
     call<readonly Progress[]>("orders.progress", { order: id })
   );
   const steps = useSteps(load.reload);
+  const list: Route = { view: "orders" };
   const back = {
     label: "Siparişler",
-    onClick: () => navigation.navigate({ view: "orders" }),
+    onClick: () => navigation.navigate(list),
   };
   if (load.data === null)
     return <RecordPage {...loadingRecord({ title: "Sipariş", back, load })} />;
@@ -353,7 +354,7 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       input: { id, version: row.version },
                       done: "Sipariş taslağı silindi.",
                       canUndo: true,
-                      then: back.onClick,
+                      then: () => navigation.replace(list),
                     }),
                   { isDanger: true }
                 ),
@@ -615,7 +616,6 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           },
         ]}
       />
-      {open.question}
       {steps.dialog}
     </>
   );

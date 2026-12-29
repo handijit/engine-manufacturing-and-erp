@@ -83,7 +83,10 @@ const press = async (
   role: "button" | "link" | "tab",
   name: string | RegExp
 ): Promise<void> => {
-  const [found] = await screen.findAllByRole(role, { name });
+  // A page's tab bears its title, which may be a button's words too: the page's own is meant.
+  const found = (await screen.findAllByRole(role, { name })).find(
+    (each) => each.closest(".hd-tab-strip") === null
+  );
   fireEvent.click(found as HTMLElement);
   await settled();
 };

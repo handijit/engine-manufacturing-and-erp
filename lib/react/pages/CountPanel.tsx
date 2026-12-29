@@ -3,6 +3,7 @@ import {
   ContentCard,
   LeaveQuestion,
   PatternState,
+  useTabState,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { Input, Field, ScaledInput, toast } from "@handijitcom/ui";
@@ -44,7 +45,7 @@ const CountPanel = (): ReactElement => {
     readonly (Counted & { readonly warehouse: string | null })[]
   >([]);
   const [note, setNote] = useState("");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useTabState("search", "");
   const load = useLoad(
     async () => ({
       warehouse,

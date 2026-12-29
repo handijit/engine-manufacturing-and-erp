@@ -4,7 +4,12 @@ import type {
   AnyRecordDefinition,
   FilterValues,
 } from "@handijitcom/app-kit/records";
-import { ListPage, WriteFormDialog } from "@handijitcom/app-kit/react";
+import {
+  ListPage,
+  useNavigation,
+  useTabState,
+  WriteFormDialog,
+} from "@handijitcom/app-kit/react";
 import {
   AppliedFilters,
   Button,
@@ -30,6 +35,7 @@ import {
 import type { Filters, Page, Row, Status } from "./kit";
 import { useCells } from "./cells";
 import { useRefOptions } from "./form";
+import type { Route } from "./routes";
 
 type FieldDef = AnyRecordDefinition["fields"][string];
 type Column = DataTableColumn<Row>;
@@ -463,8 +469,20 @@ const RecordList = ({
   without = [],
 }: RecordListProps): ReactElement => {
   const definition = useDefinition(record);
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Filters>(opened);
+  const [search, setSearch] = useTabState(`search:${record}`, "");
+  const navigation = useNavigation<Route>();
+  const [filters, keepFilters] = useTabState<Filters>(
+    `filters:${record}`,
+    opened
+  );
+  /** Narrowed otherwise, the page is no longer the one a figure opened: that opens it anew. */
+  const setFilters = (next: Filters): void => {
+    keepFilters(next);
+    const { route } = navigation;
+    if ("filters" in route) {
+      navigation.replace(leaveOut(route, "filters") as Route);
+    }
+  };
   const [sort, setSort] = useState<Sort | undefined>(order);
   const [isFiltering, setFiltering] = useState(false);
   const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
@@ -516,7 +534,7 @@ const RecordList = ({
               filters={words.map(({ id, ...word }) => ({
                 key: id,
                 ...word,
-                onRemove: () => setFilters((before) => leaveOut(before, id)),
+                onRemove: () => setFilters(leaveOut(filters, id)),
               }))}
             />
           </div>

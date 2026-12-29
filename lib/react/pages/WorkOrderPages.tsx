@@ -413,9 +413,10 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   );
   const steps = useSteps(load.reload);
   const tabs = useTab(tab);
+  const list: Route = { view: "work-orders" };
   const back = {
     label: "Üretim emirleri",
-    onClick: () => navigation.navigate({ view: "work-orders" }),
+    onClick: () => navigation.navigate(list),
   };
   if (load.data === null)
     return (
@@ -726,7 +727,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       input: { id, version: row.version },
                       done: `${code} silindi.`,
                       canUndo: true,
-                      then: back.onClick,
+                      then: () => navigation.replace(list),
                     }),
                   { isDanger: true }
                 ),

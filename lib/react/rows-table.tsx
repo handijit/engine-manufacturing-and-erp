@@ -52,7 +52,6 @@ const answered = async (work: () => Promise<Values>): Promise<never> => {
 /** The new lines of a page's table, seen by what the page does next. */
 type OpenLines = {
   readonly settleRef: RefObject<(() => Promise<boolean>) | null>;
-  readonly onOpen: (isOpen: boolean) => void;
 };
 /**
  * What is typed in a table's new lines goes with the page's own steps: `keep` adds a line that is
@@ -61,20 +60,16 @@ type OpenLines = {
 const useOpenLines = (): {
   readonly lines: OpenLines;
   readonly keep: () => Promise<boolean>;
-  /** Asks before another page is opened over a line. */
-  readonly question: ReactNode;
 } => {
   const settleRef = useRef<(() => Promise<boolean>) | null>(null);
-  const [isOpen, onOpen] = useState(false);
   return {
-    lines: { settleRef, onOpen },
+    lines: { settleRef },
     keep: async () => {
       const isKept = (await settleRef.current?.()) ?? true;
       if (!isKept)
         toast.error("Tabloda bitmemiş satır var. Tamamlayın ya da çıkarın.");
       return isKept;
     },
-    question: <LeaveQuestion isDirty={isOpen} />,
   };
 };
 
@@ -243,7 +238,7 @@ const RowsTable = ({
       }
     },
   });
-  const { onOpen, settleRef } = open;
+  const { settleRef } = open;
   const { hasUnsaved } = drafts;
   useEffect(() => {
     settleRef.current = drafts.settle;
@@ -254,10 +249,6 @@ const RowsTable = ({
     },
     [settleRef]
   );
-  useEffect(() => {
-    onOpen(hasUnsaved);
-    return () => onOpen(false);
-  }, [hasUnsaved, onOpen]);
   const [problem, setProblem] = useState<string | null>(null);
   const remove = async ({ id }: Line): Promise<void> => {
     try {
@@ -271,48 +262,51 @@ const RowsTable = ({
   };
 
   return (
-    <Lines<Line>
-      title={title}
-      rows={shown.map((line, index) => named(lineOf(line, index)))}
-      keyOf={({ id }) => id}
-      empty={empty}
-      toolbar={
-        <WriteButton
-          type="button"
-          size={UISize.SMALL}
-          variant={UIVariant.SECONDARY}
-          onClick={drafts.add}
-        >
-          {add}
-        </WriteButton>
-      }
-      {...(problem === null
-        ? {}
-        : { footer: <span role="alert">{problem}</span> })}
-      draftRows={drafts}
-      columns={[
-        ...columns.map((column) =>
-          column.edit !== undefined || column.readOnly !== undefined
-            ? column
-            : { ...column, ...cells(column.key) }
-        ),
-        ...(isReadOnly
-          ? []
-          : [
-              actions<Line>((line) => (
-                <>
-                  {rowActions?.(line)}
-                  <RowButton
-                    aria-label={`Çıkar: ${String(Number(line.id) + 1)}. satır`}
-                    onClick={() => remove(line)}
-                  >
-                    Çıkar
-                  </RowButton>
-                </>
-              )),
-            ]),
-      ]}
-    />
+    <>
+      <LeaveQuestion isDirty={hasUnsaved} />
+      <Lines<Line>
+        title={title}
+        rows={shown.map((line, index) => named(lineOf(line, index)))}
+        keyOf={({ id }) => id}
+        empty={empty}
+        toolbar={
+          <WriteButton
+            type="button"
+            size={UISize.SMALL}
+            variant={UIVariant.SECONDARY}
+            onClick={drafts.add}
+          >
+            {add}
+          </WriteButton>
+        }
+        {...(problem === null
+          ? {}
+          : { footer: <span role="alert">{problem}</span> })}
+        draftRows={drafts}
+        columns={[
+          ...columns.map((column) =>
+            column.edit !== undefined || column.readOnly !== undefined
+              ? column
+              : { ...column, ...cells(column.key) }
+          ),
+          ...(isReadOnly
+            ? []
+            : [
+                actions<Line>((line) => (
+                  <>
+                    {rowActions?.(line)}
+                    <RowButton
+                      aria-label={`Çıkar: ${String(Number(line.id) + 1)}. satır`}
+                      onClick={() => remove(line)}
+                    >
+                      Çıkar
+                    </RowButton>
+                  </>
+                )),
+              ]),
+        ]}
+      />
+    </>
   );
 };
 

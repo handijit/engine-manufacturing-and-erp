@@ -811,10 +811,8 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
   const recipeFields = useDefinition("recipe").fields as Readonly<
     Record<string, ActionField>
   >;
-  const back = {
-    label: "Ürünler",
-    onClick: () => navigation.navigate({ view: "products" }),
-  };
+  const list: Route = { view: "products" };
+  const back = { label: "Ürünler", onClick: () => navigation.navigate(list) };
   if (load.data === null)
     return <RecordPage {...loadingRecord({ title: "Ürün", back, load })} />;
   const { detail: revisions, row } = load.data;
@@ -978,7 +976,7 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 input: { id, version: row.version },
                 done: `${name} silindi.`,
                 canUndo: true,
-                then: back.onClick,
+                then: () => navigation.replace(list),
               }),
             { isDanger: true }
           ),
@@ -1096,7 +1094,6 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           },
         ]}
       />
-      {open.question}
       {steps.dialog}
     </>
   );

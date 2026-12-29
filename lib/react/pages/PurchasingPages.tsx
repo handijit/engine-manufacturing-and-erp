@@ -5,6 +5,7 @@ import {
   ListPage,
   RecordPage,
   useNavigation,
+  useTabState,
 } from "@handijitcom/app-kit/react";
 import {
   OUTPUT,
@@ -69,7 +70,7 @@ type Need = {
 const NeedList = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
   const { call } = useEngine();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useTabState("search", "");
   const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
   const load = useLoad(() => call<readonly Need[]>("purchasing.needs"), []);
   const steps = useSteps(() => {
@@ -357,9 +358,10 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
     call<readonly Line[]>("purchasing.order.detail", { order: id })
   );
   const steps = useSteps(load.reload);
+  const list: Route = { view: "purchasing", tab: "orders" };
   const back = {
     label: "Alış siparişleri",
-    onClick: () => navigation.navigate({ view: "purchasing", tab: "orders" }),
+    onClick: () => navigation.navigate(list),
   };
   if (load.data === null)
     return (
@@ -441,7 +443,7 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       input: { id, version: row.version },
                       done: "Sipariş taslağı silindi.",
                       canUndo: true,
-                      then: back.onClick,
+                      then: () => navigation.replace(list),
                     }),
                   { isDanger: true }
                 ),
@@ -626,7 +628,6 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
           },
         ]}
       />
-      {open.question}
       {steps.dialog}
     </>
   );

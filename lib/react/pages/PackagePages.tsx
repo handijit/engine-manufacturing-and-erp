@@ -63,10 +63,8 @@ const PackagePage: FC<{ readonly id: string; readonly tab?: string }> = ({
     call<Contents>("trace.package.detail", { package: id })
   );
   const steps = useSteps(load.reload);
-  const back = {
-    label: "Koliler",
-    onClick: () => navigation.navigate({ view: "stock", tab: "packages" }),
-  };
+  const list: Route = { view: "stock", tab: "packages" };
+  const back = { label: "Koliler", onClick: () => navigation.navigate(list) };
   if (load.data === null)
     return <RecordPage {...loadingRecord({ title: "Koli", back, load })} />;
   const {
@@ -221,7 +219,7 @@ const PackagePage: FC<{ readonly id: string; readonly tab?: string }> = ({
                       input: { id, version: row.version },
                       done: `${code} silindi.`,
                       canUndo: true,
-                      then: back.onClick,
+                      then: () => navigation.replace(list),
                     }),
                   { isDanger: true }
                 ),
