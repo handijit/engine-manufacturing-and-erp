@@ -26,6 +26,7 @@ All notable changes to this package are documented here. The format follows
 
 - Every screen stays open in its own tab, as it was left: its search, its filters and what is typed. Under every screen
   stands a bar of figures (open, late and short orders), each opening the list it is of.
+- The open tab of a searched or filtered list counts what is under it, as the bar's figure and the foot of the list do.
 - A deleted record's tab goes back to its list. A half typed line of a table is asked about from any tab.
 - A button of a notice ("Geri al", "Kaydı aç") opens its page also when the tab it came from is closed.
 - The discount of an approved order changes too, a customer's or a supplier's, until it is cancelled or closed; its number

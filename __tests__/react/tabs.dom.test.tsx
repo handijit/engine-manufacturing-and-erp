@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 
 import { press, show } from "../support/program";
-import { ONE, openShop } from "../support/shop";
+import { openShop, tableShop } from "../support/shop";
 
 const strip = (): HTMLElement =>
   screen.getByRole("navigation", { name: "Açık sekmeler" });
@@ -19,16 +19,18 @@ const pane = (): HTMLElement =>
   ) as HTMLElement;
 
 it("opens the orders a figure of the bar counts", async () => {
-  const shop = openShop();
-  const nail = shop.product({ name: "Çivi" });
-  const box = shop.product({ name: "Kasa", type: "finished" });
-  shop.recipe({
-    product: box.id,
-    components: [{ product: nail.id, quantity: 3 * ONE }],
-  });
+  const { order, shop } = tableShop();
+  const late = order(10, { due_on: "2026-12-20" });
+  order(5, { due_on: "2026-12-24" });
+  order(5, { due_on: "2027-02-01" });
+  shop.call("workorders.release", { order: late.id, reason: "Yolda" });
   show(shop);
   await press("link", "Raporlar");
-  for (const label of ["Açık emir", "Geciken", "Eksik malzeme"]) {
+  for (const [label, count] of [
+    ["Açık emir", "1"],
+    ["Geciken", "1"],
+    ["Eksik malzeme", "3"],
+  ] as const) {
     const figure = await within(bar()).findByRole("button", {
       name: new RegExp(`^${label}`),
     });
@@ -39,9 +41,9 @@ it("opens the orders a figure of the bar counts", async () => {
       selected: true,
     });
     await waitFor(() => {
-      const said = figure.querySelector("strong")?.textContent;
-      expect(said).toMatch(/^\d+$/);
-      expect(chosen.textContent).toContain(said);
+      expect(figure.querySelector("strong")?.textContent).toBe(count);
+      // The tab counts what is under it, not every order there is.
+      expect(chosen.textContent).toMatch(new RegExp(`^Tümü\\D*${count}$`));
     });
   }
   expect(

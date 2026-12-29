@@ -449,6 +449,19 @@ const checkboxes = (
   };
 };
 
+/** The tabs of a page whose open list is narrowed: the open one counts what is under it. */
+const narrowed = ({ tabs }: Frame, total: number): Pick<Frame, "tabs"> =>
+  tabs === undefined
+    ? {}
+    : {
+        tabs: {
+          ...tabs,
+          items: tabs.items.map((item) =>
+            item.id === tabs.activeId ? { ...item, count: total } : item
+          ),
+        },
+      };
+
 /** A list page of a record: its tab, its search, Süz, the sorted table and the empty state. */
 const RecordList = ({
   add,
@@ -507,6 +520,7 @@ const RecordList = ({
     <>
       <ListPage
         {...frame}
+        {...(isFiltered && !list.isLoading ? narrowed(frame, list.total) : {})}
         {...(add === undefined ? {} : { primaryAction: add })}
         search={{ value: search, onChange: setSearch, placeholder }}
         {...((offered.list.filters?.length ?? 0) === 0
