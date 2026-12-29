@@ -31,6 +31,7 @@ export const openRow = (page: Page, text: RegExp): Promise<void> =>
     .getByRole("row", { name: text })
     .first()
     .locator("[data-ui-record-link]")
+    .filter({ visible: true })
     .first()
     .click();
 
@@ -84,7 +85,7 @@ export const field = (box: Page | Locator, name: string | RegExp) =>
 export const tab = (page: Page, name: RegExp) =>
   page.getByRole("tab", { name }).click();
 export const said = (page: Page, text: string | RegExp) =>
-  expect(page.getByText(text).first()).toBeVisible();
+  expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible();
 /** Whether a choice is typed in; a short list is a button. */
 const isTypedIn = (box: Locator): Promise<boolean> =>
   box.evaluate((node) => node.tagName === "INPUT");

@@ -26,8 +26,16 @@ test("the general tour lights every item of the left menu", async () => {
   await passFirstStart(page, START);
   const items = await menuItems(page);
   expect(items.slice(-2)).toEqual(["Ayarlar", "Yardım"]);
-  await page.getByText("Yardım", { exact: true }).first().click();
-  await page.getByText("Programı tanıyın").first().click();
+  await page
+    .getByText("Yardım", { exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page
+    .getByText("Programı tanıyın")
+    .filter({ visible: true })
+    .first()
+    .click();
   const lit: string[] = [];
   for (const [index] of items.entries()) {
     const place = `${String(index + 1)} / ${String(items.length)}`;

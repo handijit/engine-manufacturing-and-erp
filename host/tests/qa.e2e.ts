@@ -39,6 +39,8 @@ const LANDINGS: readonly (readonly [RegExp, string])[] = [
   [/^Bekleyen kontroller/u, "Kalite"],
   [/^Bakım ve arıza/u, "Bakım"],
   [/arızalı$/u, "Bakım"],
+  // The figures of the bar, whatever they read that day.
+  [/^(?:Açık emir|Geciken|Eksik malzeme) \d/u, "Üretim emirleri"],
 ];
 const TARGETS = new Proxy<Record<string, string>>(
   {},
@@ -130,7 +132,12 @@ test("QA guided tours", async () => {
     viewports: [{ width: 1280, height: 800 }],
     themes: ["light"],
     tours: {
-      open: () => page.getByText("Yardım", { exact: true }).first().click(),
+      open: () =>
+        page
+          .getByText("Yardım", { exact: true })
+          .filter({ visible: true })
+          .first()
+          .click(),
     },
   });
   const report = await runQa(page, qa, {

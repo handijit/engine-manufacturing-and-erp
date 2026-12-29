@@ -297,29 +297,32 @@ const ActionForm = ({
         {...(description === undefined ? {} : { description })}
         {...(testId === undefined ? {} : { testId })}
       >
-        <FormGrid>
-          {children === undefined ? null : (
-            <FormGridItem span={12}>{children}</FormGridItem>
-          )}
-          {form.draw({
-            isNarrow: width === "compact",
-            keys: Object.keys(fields).filter((key) => !more.includes(key)),
-          })}
-          {more.length === 0 ? null : (
-            <FormGridItem span={12}>
-              <Disclosure
-                variant="plain"
-                summary={words.more}
-                isOpen={isMoreOpen || form.hasProblem(more)}
-                onOpenChange={setMoreOpen}
-              >
-                <FormGrid>
-                  {form.draw({ isNarrow: width === "compact", keys: more })}
-                </FormGrid>
-              </Disclosure>
-            </FormGridItem>
-          )}
-        </FormGrid>
+        {/* A code read into a choice of the form is the form's, never the scan box's behind it. */}
+        <div data-takes-codes="">
+          <FormGrid>
+            {children === undefined ? null : (
+              <FormGridItem span={12}>{children}</FormGridItem>
+            )}
+            {form.draw({
+              isNarrow: width === "compact",
+              keys: Object.keys(fields).filter((key) => !more.includes(key)),
+            })}
+            {more.length === 0 ? null : (
+              <FormGridItem span={12}>
+                <Disclosure
+                  variant="plain"
+                  summary={words.more}
+                  isOpen={isMoreOpen || form.hasProblem(more)}
+                  onOpenChange={setMoreOpen}
+                >
+                  <FormGrid>
+                    {form.draw({ isNarrow: width === "compact", keys: more })}
+                  </FormGrid>
+                </Disclosure>
+              </FormGridItem>
+            )}
+          </FormGrid>
+        </div>
       </WriteFormDialog>
       {question}
     </>

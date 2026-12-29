@@ -49,6 +49,7 @@ const row =
       .getByRole("row", { name: text })
       .first()
       .locator("[data-ui-record-link]")
+      .filter({ visible: true })
       .first()
       .click();
 const press =

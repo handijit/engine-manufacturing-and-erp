@@ -188,7 +188,7 @@ const ScanBox = ({
   };
   useScanClaim();
   useBarcodeScanner({
-    scope: "scan-fields",
+    scope: "screen",
     onScan: ({ code }) => {
       scannedAt.current = performance.now();
       take(code);
