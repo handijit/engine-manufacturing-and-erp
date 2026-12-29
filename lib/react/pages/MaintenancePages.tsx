@@ -407,6 +407,7 @@ const BreakdownList = ({
         isWrite: true,
         onClick: () => reportBreakdown(steps),
       }}
+      actionAt={3}
       rowAction={({ equipment_name: name, id, is_open: isOpen }) =>
         isOpen === true ? (
           <RowButton

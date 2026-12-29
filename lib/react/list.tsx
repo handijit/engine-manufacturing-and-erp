@@ -399,6 +399,8 @@ type RecordListProps = {
   readonly without?: readonly string[];
   /** The last column: what is done with one row. */
   readonly rowAction?: (row: Row, reload: () => void) => ReactNode;
+  /** The buttons of a row stand after this many columns, not after the last: a long list would scroll them away. */
+  readonly actionAt?: number;
   /** What is done with the rows that are ticked. */
   readonly onChosen?: {
     readonly label: string;
@@ -464,6 +466,7 @@ const narrowed = ({ tabs }: Frame, total: number): Pick<Frame, "tabs"> =>
 
 /** A list page of a record: its tab, its search, Süz, the sorted table and the empty state. */
 const RecordList = ({
+  actionAt,
   add,
   children,
   columns,
@@ -580,7 +583,7 @@ const RecordList = ({
             ...(onChosen === undefined
               ? []
               : [checkboxes(list.rows, definition.title, keys, setKeys)]),
-            ...columns,
+            ...columns.slice(0, actionAt),
             ...(rowAction === undefined
               ? []
               : [
@@ -592,6 +595,7 @@ const RecordList = ({
                     render: (row: Row) => rowAction(row, list.reload),
                   },
                 ]),
+            ...(actionAt === undefined ? [] : columns.slice(actionAt)),
           ]}
         />
       </ListPage>
