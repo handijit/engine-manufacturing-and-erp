@@ -365,12 +365,12 @@ const goodsOf = (
     JOIN product_product p ON p.id = v.product_id JOIN product_unit u ON u.id = p.base_unit_id
     WHERE x.document_id = ${paper} AND x.deleted_at IS NULL`;
 /** "Masa 40 adet, Sandalye 160 adet +2" */
-const goodsText = (goods: string): string | null =>
+const goodsText = (goods: string): string =>
   workText(
     (JSON.parse(goods) as [string, number, string][]).map(
       ([name, quantity, unit]) => `${name} ${quantityText(quantity, { unit })}`
     )
-  ) || null;
+  );
 
 type PaperView = {
   readonly type: PaperType;

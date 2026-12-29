@@ -12,6 +12,8 @@ const NOT_COPIED = /journal|^data_|_fts|_search_row$|^sqlite_|^stock_daily$/;
 /** Days the jobs are spread over. */
 const DAYS = 1_000;
 const DAY_MS = 86_400_000;
+/** Rows of one transaction: the log beside the file is emptied after each, and stays small. */
+const BATCH = 50_000;
 
 const open = (directory: string): DatabaseSync =>
   new DatabaseSync(join(directory, "data", "data.sqlite"));
@@ -111,10 +113,12 @@ const multiply = (
           })
         );
         written += 1;
+        if (written % BATCH === 0)
+          db.exec("COMMIT; PRAGMA wal_checkpoint(TRUNCATE); BEGIN");
       }
     }
   }
-  db.exec("COMMIT");
+  db.exec("COMMIT; PRAGMA wal_checkpoint(TRUNCATE)");
   db.close();
   return written;
 };

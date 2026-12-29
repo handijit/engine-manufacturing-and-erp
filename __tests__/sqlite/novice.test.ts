@@ -146,4 +146,21 @@ describe("what came out of an operation", () => {
       status: "done",
     });
   });
+
+  it("takes only the sound or only the spoilt, and goes on", () => {
+    const { detail, event, order, reason, shop } = tableShop();
+    const { id } = order(10);
+    shop.call("workorders.release", { order: id });
+    event(id, 1, "start");
+    const operation = detail(id).operations[0]?.id;
+    shop.call("shopfloor.record", { operation, good: 4 * ONE });
+    shop.call("shopfloor.record", {
+      operation,
+      scrap: ONE,
+      reason: reason("scrap", "Çatlak").id,
+    });
+    const [now] = detail(id).operations;
+    expect(now).toMatchObject({ good: 4 * ONE, scrap: ONE });
+    expect(now?.status).not.toBe("done");
+  });
 });

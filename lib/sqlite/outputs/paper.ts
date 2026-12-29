@@ -22,8 +22,8 @@ const fields = (...boxes: readonly Field[]): string =>
 ${boxes
   .map(([label, value, span]) => {
     const box = `<div class="hd-field${span === undefined ? "" : ` hd-field--${String(span)}`}"><span class="hd-field__label">${label}</span><span class="hd-field__value">${value}</span></div>`;
-    const name = /^\{\{([\w.]+)[^}]*\}\}$/.exec(value)?.[1];
-    return name === undefined ? box : `{{#if ${name}}}${box}{{/if}}`;
+    const [, name] = /^\{\{([\w.]+)[^}]*\}\}$/.exec(value) as RegExpExecArray;
+    return `{{#if ${name as string}}}${box}{{/if}}`;
   })
   .join("\n")}
 </div>`;
@@ -98,7 +98,8 @@ const printedText = (
   printed: Readonly<Record<string, unknown>>,
   [group, field]: NamedAfter
 ): string | null =>
-  (printed[group] as Readonly<Record<string, string | null>>)[field] ?? null;
+  (printed[group] as Readonly<Record<string, string | null>>)[field] as
+    string | null;
 
 type PaperOf = {
   readonly template: TemplateDefinition;
