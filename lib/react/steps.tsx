@@ -46,7 +46,7 @@ type Step = {
   /** Instead of reading the page again: where the answer leads whoever is still on it. */
   readonly then?: (answer: never) => void;
 };
-type FormStep = Omit<Step, "channel"> &
+type FormStep = Omit<Step, "channel" | "undoneTo"> &
   Omit<ComponentProps<typeof ActionForm>, "onClose" | "onSubmit"> & {
     /** One operation, or which one by what is typed. */
     readonly channel: string | ((values: ActionValues) => string);
