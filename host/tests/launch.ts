@@ -58,6 +58,8 @@ export const passFirstStart = async (
   page: Page,
   { company, isSample }: { company: string; isSample: boolean }
 ): Promise<void> => {
+  // After a wipe the program loads anew: until then its settings hold a field of the same name.
+  await page.getByRole("heading", { name: /kurulumu$/ }).waitFor();
   await page.getByRole("textbox", { name: /Firma adı/ }).fill(company);
   await page.getByRole("button", { name: "İleri" }).click();
   await page

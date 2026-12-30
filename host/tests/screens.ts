@@ -84,7 +84,10 @@ const OPEN_REPORTS = [
 /** Pages that write a new paper: a button opens them. */
 const WRITTEN_ON: readonly string[] = ["Sevk et", "Yeni mal kabul"];
 
-/** Every screen of the engine; the read-only turn opens nothing to write on, its ways in are greyed. */
+/**
+ * Every screen of the engine; the read-only turn opens nothing to write on, its ways in are greyed.
+ * A menu item comes back on the tab it was left on: a page with tabs is opened on one by name.
+ */
 export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
   [
     {
@@ -94,7 +97,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Siparişler",
-      open: { menu: "Siparişler" },
+      open: steps(at("Siparişler"), tab("Açık")),
       tabs: [
         "Açık",
         "Üretimde",
@@ -131,7 +134,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Üretim emirleri",
-      open: { menu: "Üretim emirleri" },
+      open: steps(at("Üretim emirleri"), tab("Taslak")),
       tabs: ["Taslak", "Sırada", "Üretimde", "Tamamlandı", "Tümü"],
     },
     {
@@ -154,7 +157,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Atölye",
-      open: { menu: "Atölye" },
+      open: steps(at("Atölye"), tab("İş sırası")),
       tabs: [
         "İş sırası",
         "Çalışan operasyonlar",
@@ -181,7 +184,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Stok",
-      open: { menu: "Stok" },
+      open: steps(at("Stok"), tab("Stok")),
       tabs: [
         "Stok",
         "Lotlar",
@@ -232,7 +235,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Kalite",
-      open: { menu: "Kalite" },
+      open: steps(at("Kalite"), tab("Bekleyen kontroller")),
       tabs: [
         "Bekleyen kontroller",
         "Kontroller",
@@ -281,7 +284,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Bakım",
-      open: { menu: "Bakım" },
+      open: steps(at("Bakım"), tab("Yaklaşan bakım")),
       tabs: ["Yaklaşan bakım", "Arızalar", "Makineler ve kalıplar"],
     },
     {
@@ -310,7 +313,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Satın alma",
-      open: { menu: "Satın alma" },
+      open: steps(at("Satın alma"), tab("İhtiyaçlar")),
       tabs: ["İhtiyaçlar", "Siparişler", "Tedarikçiler"],
     },
     {
@@ -325,7 +328,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Ürünler ve reçeteler",
-      open: { menu: "Ürünler ve reçeteler" },
+      open: steps(at("Ürünler ve reçeteler"), tab("Mamuller")),
       tabs: ["Mamuller", "Yarı mamuller", "Hammaddeler", "Tümü", "Kurallar"],
     },
     {
@@ -341,7 +344,7 @@ export const screens = ({ hasDialogs }: { readonly hasDialogs: boolean }) =>
     },
     {
       name: "Personel",
-      open: { menu: "Personel" },
+      open: steps(at("Personel"), tab("Çalışanlar")),
       tabs: ["Çalışanlar", "Ayrılanlar", "Tümü"],
       dialogs: [
         dialog("Yeni personel"),
