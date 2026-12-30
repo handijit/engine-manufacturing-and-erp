@@ -24,6 +24,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- "Fire nedenleri ve oranı" reads the movements of its period's entries alone, not those of every entry there ever was.
 - Every screen stays open in its own tab, as it was left: its search, its filters and what is typed. Under every screen
   stands a bar of figures (open, late and short orders), each opening the list it is of.
 - The open tab of a searched or filtered list counts what is under it, as the bar's figure and the foot of the list do.

@@ -51,6 +51,8 @@ const quantityOf = (event: "good" | "scrap"): string =>
 /**
  * What came in and what was spoilt by the entries of goods of the orders without operations, as
  * lines of the ledger: on the day of the entry and, taken back on a later day, off on that one.
+ * CROSS JOIN keeps the order they are read in: from the period's entries to their movements. Left
+ * to itself SQLite reads the movements of every entry there ever was, whatever the period.
  */
 const ENTRIES = (["at", "reversed_at"] as const).flatMap((at) => {
   const turn = at === "at" ? 1 : -1;
@@ -61,8 +63,8 @@ const ENTRIES = (["at", "reversed_at"] as const).flatMap((at) => {
       FROM mfg_posting g JOIN mfg_work_order t ON t.id = g.work_order_id
       WHERE g.scrap_qty > 0 AND ${counts}`,
     `SELECT t.product_id, 'Mamul girişi', 'good', NULL, ${String(turn)} * m.quantity
-      FROM mfg_posting g JOIN mfg_work_order t ON t.id = g.work_order_id
-      JOIN stock_movement m ON m.source_type = 'mfg.posting' AND m.source_id = g.id AND m.reverses_id IS NULL
+      FROM mfg_posting g CROSS JOIN mfg_work_order t ON t.id = g.work_order_id
+      CROSS JOIN stock_movement m ON m.source_type = 'mfg.posting' AND m.source_id = g.id AND m.reverses_id IS NULL
       WHERE g.kind = 'output' AND ${counts} AND NOT EXISTS (SELECT 1 FROM mfg_wo_operation o
         WHERE o.work_order_id = t.id AND o.deleted_at IS NULL)`,
   ];

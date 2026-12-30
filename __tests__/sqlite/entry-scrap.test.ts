@@ -1,6 +1,7 @@
 // A workshop without operations writes what was spoilt where the goods come in.
 import { expect, it } from "vitest";
 
+import { PRODUCTION_REPORTS } from "../../lib/sqlite/reports/production";
 import { ONE, openShop } from "../support/shop";
 
 const ORDER = "workorders.order";
@@ -144,4 +145,20 @@ it("nothing at all, another list's reason and an order with operations are refus
       .fields[0]?.field
   ).toBe("scrap");
   expect(shop.onHand(table)).toBe(0);
+});
+
+it("the scrap report reads the movements of its period's entries, not of all there are", () => {
+  const { shop } = plainShop();
+  const source = PRODUCTION_REPORTS.find(({ id }) => id === "shopfloor.scrap")
+    ?.source as (values: object) => { params: string[]; sql: string };
+  const { params, sql } = source({
+    period: { from: "2026-12-01", to: "2026-12-31" },
+  });
+  const read = shop.engine.read
+    .all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params)
+    .map(({ detail }) => detail)
+    .filter((detail) => /^(SCAN|SEARCH) m USING/.test(detail));
+  expect(read).toHaveLength(2);
+  for (const detail of read)
+    expect(detail).toContain("source_type=? AND source_id=?");
 });

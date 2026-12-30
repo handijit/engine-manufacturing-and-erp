@@ -1,6 +1,8 @@
 // S13: how fast a workshop with 20.000 orders, half a million events and 100.000 lots drawn
 // answers. It takes minutes and gigabytes, so it runs only when asked for:
 // `SCALE=20000 npx vitest run __tests__/scale.test.ts --silent=false --coverage.enabled=false`.
+import { loadavg } from "node:os";
+
 import { operationCode } from "@handijitcom/engine-manufacturing-and-erp";
 import { initialValues } from "@handijitcom/report";
 import type { ReportDefinition } from "@handijitcom/report";
@@ -269,11 +271,12 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
       1
     );
 
-    const taken: Record<string, number> = {};
+    const taken: Record<string, string> = {};
     const over: string[] = [];
+    const tenths = (ms: number): number => Math.round(ms * 10) / 10;
     /**
-     * The middle one of ten answers, in ms of the processor's own time: the engine answers on one
-     * thread, and what other programs of the computer take is not its slowness.
+     * The middle one of ten answers, in ms on the clock, as the person waits for it. What the
+     * processor itself worked is said beside it: the rest is what the computer did meanwhile.
      */
     const time = (
       name: string,
@@ -285,14 +288,22 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
         return;
       }
       const times = Array.from({ length: 10 }, (_, turn) => {
-        const start = process.threadCpuUsage();
+        const worked = process.threadCpuUsage();
+        const start = performance.now();
         ask(turn);
-        const { system, user } = process.threadCpuUsage(start);
-        return (system + user) / 1_000;
+        const waited = performance.now() - start;
+        const { system, user } = process.threadCpuUsage(worked);
+        return { waited, worked: (system + user) / 1_000 };
       });
-      const middle = times.toSorted((a, b) => a - b)[5] as number;
-      taken[name] = Math.round(middle * 10) / 10;
-      if (taken[name] > limit) over.push(`${name}: ${String(taken[name])} ms`);
+      const { waited, worked } = times.toSorted(
+        (a, b) => a.waited - b.waited
+      )[5] as (typeof times)[number];
+      taken[name] =
+        `${String(tenths(waited))} ms, işlemci ${String(tenths(worked))}`;
+      if (waited > limit)
+        over.push(
+          `${name}: ${taken[name]}, hedef ${String(limit)}, yük ${(loadavg()[0] ?? 0).toFixed(1)}`
+        );
     };
     let state: unknown;
     const card = (read: string): void => {
