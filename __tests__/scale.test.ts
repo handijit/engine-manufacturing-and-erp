@@ -405,10 +405,16 @@ describe.skipIf(ORDERS === 0)("a workshop with years behind it", () => {
       );
       if (Object.keys(wide).length > 0) ask(", a year", wide, 3_000);
       for (const filter of known)
-        if (filter.type === "search" || filter.type === "text")
+        if (filter.type === "search" || filter.type === "text") {
           // Of nobody's: every row is looked at before it is known.
           ask(`, one ${filter.label}`, { ...wide, [filter.key]: "Kimsenin" });
-        else if (filter.type === "choice")
+          // And of a product there is: what is quick to find nothing may be slow to find it.
+          if (filter.key === "product")
+            ask(`, a real ${filter.label}`, {
+              ...wide,
+              [filter.key]: last["name"] as string,
+            });
+        } else if (filter.type === "choice")
           for (const { label, value } of filter.options ?? [])
             ask(`, ${label}`, { ...wide, [filter.key]: value });
     }
