@@ -38,7 +38,7 @@ const ALLOW = [
 ];
 
 /** Leaves a half-filled screen; it names no screen itself. */
-const LEAVE = "Kaydetmeden devam et";
+const LEAVE = "Sil ve çık";
 
 /** Where a control lands that is not named like its screen: the tiles of Bugün. */
 const LANDINGS: readonly (readonly [RegExp, string])[] = [

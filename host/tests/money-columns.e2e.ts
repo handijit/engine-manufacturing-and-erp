@@ -5,7 +5,8 @@ import type { Page } from "@playwright/test";
 
 import { launchHost, passFirstStart } from "./launch";
 
-const NONE = "Kaydetmeden devam et";
+/** Leaves a half-filled page or window. */
+const NONE = /^Sil ve (?:çık|kapat)$/u;
 
 /** The money columns of the tables on the screen, and those past the edge of what is seen. */
 const measure = (
