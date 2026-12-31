@@ -122,7 +122,8 @@ const TASK_TOURS: readonly GuidedTour<Route>[] = [
         title: "Biteni girin",
         content:
           "Sıradaki adım tek düğmededir. Mamul gir ile biten ürün depoya girer, lotu izlenmeyen malzeme stoktan düşer; miktar dolunca emir kapanır.",
-        route: { view: "work-orders" },
+        // Named, for the page comes back on the tab it was left on: a finished order has no button.
+        route: { view: "work-orders", tab: "released" },
         open: listRow,
       },
     ],

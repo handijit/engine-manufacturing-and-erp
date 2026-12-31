@@ -55,6 +55,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- The tour "Siparişten üretime geçin" ends on a waiting order's button, wherever "Üretim emirleri" was left.
 - "Termini gelen" opens the orders it counts, the late ones with those that come within a week.
 - An open line of a recipe, an order or a plan was lost when the record's next step was pressed: it is kept first, or
   the step waits until it is right.
