@@ -112,6 +112,7 @@
   ],
   "files": [
     "build",
+    "qa-screens.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

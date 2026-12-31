@@ -8,6 +8,8 @@ import {
   assertQaPassed,
   defineQa,
   electronHooks,
+  engineOf,
+  keepScreenList,
   runQa,
 } from "@handijitcom/qa";
 import type { QaPage } from "@handijitcom/qa";
@@ -18,6 +20,11 @@ import { pressedOf } from "./buttons";
 import { button, menu, settings, tab } from "./drive";
 import { launchHost, launchReadOnlyHost, passFirstStart } from "./launch";
 import { asPage, screens } from "./screens";
+
+/** The engine's own folder, and the folder of the runs' reports. */
+const ROOT = join(import.meta.dirname, "../..");
+const REPORTS = join(import.meta.dirname, "../qa-report");
+const ENGINE = engineOf(ROOT);
 
 /** The printed cards of the workshop, which are read as barcodes; never a record. */
 const ALLOW = [
@@ -57,12 +64,13 @@ test("QA gates", async () => {
   await passFirstStart(page, { company: "Demir Makina", isSample: true });
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    engine: ENGINE,
     allow: ALLOW,
     targets: TARGETS,
     routes: screens({ hasDialogs: true }),
   });
   const report = await runQa(page, qa, {
-    out: join(import.meta.dirname, "../qa-report"),
+    out: join(REPORTS, "screens"),
     checks: ["tour"],
   });
   await app.close();
@@ -79,6 +87,7 @@ for (const [at, { buttons, routes: group }] of pressedOf(ALL).entries()) {
     await passFirstStart(page, { company: "Demir Makina", isSample: true });
     const qa = defineQa({
       app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+      engine: ENGINE,
       allow: ALLOW,
       targets: TARGETS,
       routes: group,
@@ -90,7 +99,7 @@ for (const [at, { buttons, routes: group }] of pressedOf(ALL).entries()) {
       page,
       { ...qa, genericVerbs: [...qa.genericVerbs, LEAVE] },
       {
-        out: join(import.meta.dirname, `../qa-report/buttons-${String(at)}`),
+        out: join(REPORTS, `buttons-${String(at)}`),
         checks: ["buttons"],
       }
     );
@@ -106,6 +115,7 @@ test("QA typing", async () => {
   await passFirstStart(page, { company: "Demir Makina", isSample: true });
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    engine: ENGINE,
     allow: ALLOW,
     targets: TARGETS,
     routes: ALL,
@@ -113,7 +123,7 @@ test("QA typing", async () => {
     themes: ["light"],
   });
   const report = await runQa(page, qa, {
-    out: join(import.meta.dirname, "../qa-report/typing"),
+    out: join(REPORTS, "typing"),
     checks: ["typing"],
   });
   await app.close();
@@ -126,6 +136,7 @@ test("QA guided tours", async () => {
   await passFirstStart(page, { company: "Demir Makina", isSample: true });
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    engine: ENGINE,
     allow: ALLOW,
     targets: TARGETS,
     routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
@@ -141,7 +152,7 @@ test("QA guided tours", async () => {
     },
   });
   const report = await runQa(page, qa, {
-    out: join(import.meta.dirname, "../qa-report/tours"),
+    out: join(REPORTS, "tours"),
     checks: ["tours"],
   });
   await app.close();
@@ -158,6 +169,7 @@ test("QA imports", async () => {
   };
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    engine: ENGINE,
     allow: ALLOW,
     targets: TARGETS,
     routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
@@ -191,7 +203,7 @@ test("QA imports", async () => {
     },
   });
   const report = await runQa(page, qa, {
-    out: join(import.meta.dirname, "../qa-report/imports"),
+    out: join(REPORTS, "imports"),
     checks: ["imports"],
   });
   await app.close();
@@ -202,16 +214,27 @@ test("QA gates of the read-only program", async () => {
   test.setTimeout(30 * 60_000);
   const { app, page } = await launchReadOnlyHost("Demir Makina");
   const qa = defineQa({
+    // What the read-only program shows is not all a screen has: its report counts for no list.
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
     allow: ALLOW,
     targets: TARGETS,
     routes: screens({ hasDialogs: false }),
   });
   const report = await runQa(page, qa, {
-    out: join(import.meta.dirname, "../qa-report/read-only"),
+    out: join(REPORTS, "read-only"),
     // Its buttons are the shell test's: which are greyed, which stay open.
     checks: ["tour"],
   });
   await app.close();
   assertQaPassed(report);
+});
+
+// Last: what passed above, for the programs of this engine to leave out of their own runs.
+test("QA screen list", () => {
+  keepScreenList({
+    reports: REPORTS,
+    engine: ENGINE,
+    program: PROGRAM,
+    file: join(ROOT, "qa-screens.json"),
+  });
 });

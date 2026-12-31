@@ -8,6 +8,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Added
 
+- `qa-screens.json`: what the engine's window tested in full, for its programs to leave out.
 - `dashboard.bar` gives the bottom bar its figures: open, late and short orders, each as many as the list it opens has.
 - "Reçeteyi düzelt" puts the recipe in force right in one step; the one before stays as it was (`bom.bom.correct`).
 - Good pieces, scrap and the end of an operation are written in one form (`shopfloor.record`).
