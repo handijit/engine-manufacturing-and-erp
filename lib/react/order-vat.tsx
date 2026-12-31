@@ -120,10 +120,9 @@ const OrderVat = ({
               />
             ) : null}
             <FactGrid>
-              <Fact
-                label="Ara toplam"
-                value={formatMoney(data.subtotal + data.discount)}
-              />
+              <Fact label="Ara toplam">
+                {formatMoney(data.subtotal + data.discount)}
+              </Fact>
               {data.discount === 0 ? null : (
                 <Fact
                   label={
@@ -131,17 +130,17 @@ const OrderVat = ({
                       ? "İskonto"
                       : `İskonto (${formatPercent(data.discountRate / 100)})`
                   }
-                  value={formatMoney(-data.discount)}
-                />
+                >
+                  {formatMoney(-data.discount)}
+                </Fact>
               )}
-              <Fact label="KDV" value={formatMoney(data.vat)} />
+              <Fact label="KDV">{formatMoney(data.vat)}</Fact>
               {data.withholding === 0 ? null : (
-                <Fact
-                  label="KDV tevkifatı"
-                  value={formatMoney(-data.withholding)}
-                />
+                <Fact label="KDV tevkifatı">
+                  {formatMoney(-data.withholding)}
+                </Fact>
               )}
-              <Fact label="Toplam" value={formatMoney(data.payable)} />
+              <Fact label="Toplam">{formatMoney(data.payable)}</Fact>
             </FactGrid>
           </>
         )}

@@ -7,7 +7,11 @@ import {
   useTakenBack,
 } from "@handijitcom/app-kit/program-react";
 import type { AnyRecordDefinition } from "@handijitcom/app-kit/records";
-import { WriteButton } from "@handijitcom/app-kit/react";
+import {
+  Fact,
+  Facts as FactGrid,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
 import type { RecordPage } from "@handijitcom/app-kit/react";
 import {
   Combobox,
@@ -19,7 +23,6 @@ import {
   formatNumber,
   formatPercent,
   formatPhone,
-  RecordLink,
   StatusBadge,
   toast,
   UISize,
@@ -190,13 +193,16 @@ const instant = (value: unknown): string =>
 
 type FieldLike = AnyRecordDefinition["fields"][string];
 
+const isGiven = (value: unknown): boolean =>
+  value !== null && value !== undefined && value !== "";
+
 /** A stored value as text, by its field's kind; a quantity takes its unit from the row. */
 const textOfField = (
   field: FieldLike,
   value: unknown,
   row: Filters
 ): string => {
-  if (value === null || value === undefined || value === "") return NONE;
+  if (!isGiven(value)) return NONE;
   switch (field.kind) {
     case "date":
       return day(value);
@@ -235,45 +241,7 @@ const useDefinition = (record: string): AnyRecordDefinition => {
   return recordOf(record) as AnyRecordDefinition;
 };
 
-/** The facts of a card: as many beside each other as fit, so all are read at once. */
-const FactGrid = ({
-  children,
-}: {
-  readonly children: ReactNode;
-}): ReactElement => <dl className="mfg-facts">{children}</dl>;
-
-/** A fact: its name over its value, "–" when there is none; a wide one has its own line. */
-const Fact = ({
-  isWide = false,
-  label,
-  onOpen,
-  value,
-}: {
-  readonly label: string;
-  readonly value: ReactNode;
-  readonly onOpen?: (() => void) | undefined;
-  readonly isWide?: boolean;
-}): ReactElement => {
-  const said = value === null || value === "" ? NONE : value;
-  return (
-    <div
-      className={
-        isWide ? "mfg-facts__fact mfg-facts__fact--wide" : "mfg-facts__fact"
-      }
-    >
-      <dt>{label}</dt>
-      <dd>
-        {onOpen === undefined ? (
-          said
-        ) : (
-          <RecordLink onOpen={onOpen}>{said}</RecordLink>
-        )}
-      </dd>
-    </div>
-  );
-};
-
-/** What a record says of itself, field by field, in the words of its definition. */
+/** What a record says of itself, field by field, in the words of its definition; an empty field is left out. */
 const Facts = ({
   fields,
   links = {},
@@ -290,21 +258,22 @@ const Facts = ({
 }): ReactElement => {
   const definition = useDefinition(record);
   return (
-    <FactGrid>
+    <FactGrid isOptional>
       {fields.map((key) => {
         const field = definition.fields[key] as FieldLike;
         return (
           <Fact
             key={key}
             label={field.label as string}
-            value={textOfField(field, row[key], row)}
             onOpen={row[key] === null ? undefined : links[key]}
             isWide={
               field.kind === "text" &&
               field.multiline === true &&
               row[key] !== null
             }
-          />
+          >
+            {isGiven(row[key]) ? textOfField(field, row[key], row) : null}
+          </Fact>
         );
       })}
       {children}

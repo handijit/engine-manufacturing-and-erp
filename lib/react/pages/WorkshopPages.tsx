@@ -632,6 +632,7 @@ const OutsourcePage: FC<{ readonly id: string; readonly tab?: string }> = ({
                         onClick={() =>
                           steps.because({
                             channel: "shopfloor.event.reverse",
+                            isOptional: true,
                             title: "Dönüşü geri al",
                             submitLabel: "Kaydı geri al",
                             done: "Dönüş geri alındı.",

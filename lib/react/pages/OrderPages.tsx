@@ -397,6 +397,7 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   () =>
                     steps.because({
                       channel: "orders.order.cancel",
+                      isOptional: true,
                       title: "Siparişi iptal et",
                       submitLabel: "İptal et",
                       done: "Sipariş iptal edildi.",
@@ -704,6 +705,7 @@ const ShipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   () =>
                     steps.because({
                       channel: "orders.shipment.cancel",
+                      isOptional: true,
                       title: "Sevki iptal et",
                       description: "Mal stoğa, koliler listeye geri döner.",
                       submitLabel: "İptal et",

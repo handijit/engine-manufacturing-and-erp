@@ -54,7 +54,10 @@ type FormStep = Omit<Step, "channel" | "undoneTo"> &
     readonly input?: (values: ActionValues) => unknown;
   };
 type ReasonStep = Step &
-  Pick<ComponentProps<typeof ReasonDialog>, "description" | "title"> & {
+  Pick<
+    ComponentProps<typeof ReasonDialog>,
+    "description" | "isOptional" | "title"
+  > & {
     readonly submitLabel: string;
     readonly input: (reason: string) => unknown;
   };
@@ -119,12 +122,20 @@ const useSteps = (reload: () => void): Steps => {
       });
       if (answer !== undefined) finish(step, answer);
     },
-    because: ({ description, input, submitLabel, title, ...step }) =>
+    because: ({
+      description,
+      input,
+      isOptional = false,
+      submitLabel,
+      title,
+      ...step
+    }) =>
       setDialog(
         <ReasonDialog
           title={title}
           {...(description === undefined ? {} : { description })}
           submitLabel={submitLabel}
+          isOptional={isOptional}
           onClose={close}
           onSubmit={(reason) => write(step, input(reason))}
         />

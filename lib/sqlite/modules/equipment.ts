@@ -19,6 +19,7 @@ import { z } from "zod";
 
 import type { Equipment, EquipmentKind, EquipmentRow } from "../equipment";
 import { IN, refuse } from "../kit";
+import { whyIfTold } from "../order-form";
 import { MFG_TABLE } from "../schema";
 import type { MfgWorld, StoredRow } from "../world";
 
@@ -483,7 +484,7 @@ const equipmentModule = (
         },
       }),
       "equipment.maintenance.cancel": operation({
-        input: z.object({ completion: IN.id, reason: told("Nedenini yazın.") }),
+        input: z.object({ completion: IN.id, reason: whyIfTold(1000) }),
         write: true,
         run: ({ completion, reason }) => ({
           id: asset.plans.voidCompletion(completion as never, reason).id,

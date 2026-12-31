@@ -11,7 +11,7 @@ const openTab = (name: string | RegExp): void => {
   fireEvent.click(within(strip()).getByRole("button", { name }));
 };
 const bar = (): HTMLElement =>
-  screen.getByRole("contentinfo", { name: "Durum çubuğu" });
+  screen.getByRole("region", { name: "Durum çubuğu" });
 /** The screen of the tab on view; the others stay in the document as they were left. */
 const pane = (): HTMLElement =>
   [...document.querySelectorAll<HTMLElement>(".hd-app-shell__content")].find(

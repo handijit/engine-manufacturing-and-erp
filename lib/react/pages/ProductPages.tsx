@@ -1008,10 +1008,9 @@ const ProductPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                         : ["second_unit", "second_factor"]),
                     ]}
                   >
-                    <Fact
-                      label="KDV oranı"
-                      value={vatText(vatOf(row) as ProductVat)}
-                    />
+                    <Fact label="KDV oranı">
+                      {vatText(vatOf(row) as ProductVat)}
+                    </Fact>
                   </Facts>
                 </ContentCard>
                 {has("attachments") ? (

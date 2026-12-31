@@ -23,6 +23,7 @@ import { said } from "../goods";
 import { IN, refuse } from "../kit";
 import { heldOf } from "../lots";
 import type { LotRules } from "../lots";
+import { whyIfTold } from "../order-form";
 import type { OrderCost } from "../production/costs";
 import { STANDS } from "../production/events";
 import type { OrderFlow } from "../production/flow";
@@ -667,7 +668,7 @@ const workordersModule = (
         },
       }),
       "workorders.posting.reverse": operation({
-        input: z.object({ posting: IN.id, reason }),
+        input: z.object({ posting: IN.id, reason: whyIfTold() }),
         write: true,
         run: ({ posting, reason: why }) => {
           const asked =
@@ -728,7 +729,7 @@ const workordersModule = (
         },
       }),
       "workorders.cancel": operation({
-        input: inOrder.extend({ reason }),
+        input: inOrder.extend({ reason: whyIfTold() }),
         write: true,
         run: ({ order: id, reason: why }) => {
           production.order(id);

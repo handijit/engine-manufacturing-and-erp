@@ -792,6 +792,7 @@ const EquipmentPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                         onClick={() =>
                           steps.because({
                             channel: "equipment.maintenance.cancel",
+                            isOptional: true,
                             title: "Bakım kaydını iptal et",
                             submitLabel: "İptal et",
                             done: "Bakım kaydı iptal edildi.",

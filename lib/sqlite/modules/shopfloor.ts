@@ -14,6 +14,7 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { z } from "zod";
 
 import { freeCode, IN, refuse } from "../kit";
+import { whyIfTold } from "../order-form";
 import type { OperationEvents } from "../production/events";
 import { createScanReader, scanState } from "../production/scan";
 import { MFG_TABLE } from "../schema";
@@ -118,7 +119,7 @@ const shopfloorModule = (
       "shopfloor.event.reverse": operation({
         input: z.object({
           event: IN.id,
-          reason: z.string().trim().min(1, "Nedenini yazın.").max(300),
+          reason: whyIfTold(),
         }),
         write: true,
         run: ({ event, reason }) => ({ id: events.reverse(event, reason) }),

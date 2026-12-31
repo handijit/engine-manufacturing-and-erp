@@ -328,6 +328,7 @@ const ReceiptPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   () =>
                     steps.because({
                       channel: "stock.receipt.cancel",
+                      isOptional: true,
                       title: "Mal kabulü iptal et",
                       description: "Giren ürünler stoktan geri çıkar.",
                       submitLabel: "İptal et",
@@ -467,6 +468,7 @@ const SupplierReturnPage: FC<{ readonly id: string }> = ({ id }) => {
                   () =>
                     steps.because({
                       channel: "stock.return.cancel",
+                      isOptional: true,
                       title: "İadeyi iptal et",
                       description: "Giden ürünler stoğa geri girer.",
                       submitLabel: "İptal et",

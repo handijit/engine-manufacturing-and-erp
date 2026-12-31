@@ -16,7 +16,13 @@ import type { Goods } from "../goods";
 import { IN, refuse, stepsOnly } from "../kit";
 import type { LotRules } from "../lots";
 import type { Packages } from "../packages";
-import { inOrder, openOrder, orderForm, orderSteps, why } from "../order-form";
+import {
+  inOrder,
+  openOrder,
+  orderForm,
+  orderSteps,
+  whyIfTold,
+} from "../order-form";
 import {
   MOVED_RATE,
   PAPER_SOURCE,
@@ -412,7 +418,7 @@ const ordersModule = (
         },
       }),
       "orders.shipment.cancel": operation({
-        input: inShipment.extend({ reason: why }),
+        input: inShipment.extend({ reason: whyIfTold() }),
         write: true,
         run: ({ reason, shipment }) => {
           papers.cancel(papers.get(shipment, "sales_dispatch"), reason);

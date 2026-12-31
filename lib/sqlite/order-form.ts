@@ -141,6 +141,13 @@ const discountInput = inOrder.extend({
     .nullable(),
 });
 const why = z.string().trim().min(1, "Nedenini yazın.").max(300);
+/** Why a paper is cancelled or an entry taken back: it may be left out, and the record then says so. */
+const whyIfTold = (longest = 300): z.ZodType<string, string> =>
+  z
+    .string()
+    .trim()
+    .max(longest)
+    .transform((told) => told || "Neden yazılmadı");
 
 /** An order something is still to be done for; one that ended is refused. */
 const openOrder = (
@@ -303,7 +310,7 @@ const orderSteps = (
       },
     }),
     cancel: operation({
-      input: inOrder.extend({ reason: why }),
+      input: inOrder.extend({ reason: whyIfTold() }),
       write: true,
       run: ({ order, reason }) => {
         const paper = final(order, "Taslak iptal edilmez, silinir.");
@@ -338,4 +345,4 @@ const orderSteps = (
   };
 };
 
-export { inOrder, openOrder, orderForm, orderSteps, why };
+export { inOrder, openOrder, orderForm, orderSteps, why, whyIfTold };

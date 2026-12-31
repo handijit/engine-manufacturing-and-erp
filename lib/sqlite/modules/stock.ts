@@ -40,7 +40,7 @@ import type { Labels } from "../labels";
 import type { Leavings } from "../leaving";
 import { heldOf } from "../lots";
 import type { LotRules } from "../lots";
-import { why } from "../order-form";
+import { whyIfTold } from "../order-form";
 import { PAPER_SOURCE, PAPER_SQL, paperView } from "../papers";
 import type { Papers, PaperType } from "../papers";
 import type { Quality } from "../quality";
@@ -359,7 +359,7 @@ const stockModule = (
         },
       }),
       "stock.receipt.cancel": operation({
-        input: inPaper.extend({ reason: why }),
+        input: inPaper.extend({ reason: whyIfTold() }),
         write: true,
         run: ({ id, reason }) => {
           papers.cancel(papers.get(id, "purchase_dispatch"), reason);
@@ -404,7 +404,7 @@ const stockModule = (
         },
       }),
       "stock.return.cancel": operation({
-        input: inPaper.extend({ reason: why }),
+        input: inPaper.extend({ reason: whyIfTold() }),
         write: true,
         run: ({ id, reason }) => {
           const paper = papers.get(id, "supplier_return");

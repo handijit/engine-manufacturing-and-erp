@@ -486,6 +486,7 @@ const PurchaseOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   () =>
                     steps.because({
                       channel: "purchasing.order.cancel",
+                      isOptional: true,
                       title: "Siparişi iptal et",
                       submitLabel: "İptal et",
                       done: "Sipariş iptal edildi.",

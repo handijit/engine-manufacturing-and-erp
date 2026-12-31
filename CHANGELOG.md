@@ -25,6 +25,9 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- A cancelled paper and an entry taken back ask for their reason and do without it: the record says "Neden yazılmadı".
+  Closing an order, opening one again, a recall and a decision of quality taken back still ask for it.
+- A record's summary leaves out what was never written instead of a row of "–"; the facts are app-kit's own list.
 - "Fire nedenleri ve oranı" reads the movements of its period's entries alone, not those of every entry there ever was.
 - Every screen stays open in its own tab, as it was left: its search, its filters and what is typed. Under every screen
   stands a bar of figures (open, late and short orders), each opening the list it is of.
@@ -49,10 +52,11 @@ All notable changes to this package are documented here. The format follows
 - A saved PDF is named after the product, the firm or the machine, the paper and its number.
 - "Emri aç" instead of "Emri aç ve başlat". "Onayla" of a customer's order is a button on its page.
 - A new product is asked for less; the rest is on its page. A product with another's name is told.
-- Requires @handijitcom/app-kit ^8.31.1, @handijitcom/engine-kit ^2.33.0 and @handijitcom/ui ^4.31.0. `react-dom` is a peer dependency: the form of a new
+- Requires @handijitcom/electron ^2.10.0, @handijitcom/report ^1.10.0.
+- Requires @handijitcom/app-kit ^8.39.0, @handijitcom/engine-kit ^2.33.0 and @handijitcom/ui ^4.35.1. `react-dom` is a peer dependency: the form of a new
   record opens over the one that asks for it.
-- Requires @handijitcom/domain-commercial-document ^2.30.0, @handijitcom/domain-party ^1.26.0,
-  @handijitcom/domain-employee ^1.10.0 and @handijitcom/domain-stock ^2.9.0.
+- Requires @handijitcom/domain-commercial-document ^2.32.0, @handijitcom/domain-party ^1.28.2,
+  @handijitcom/domain-employee ^1.11.0 and @handijitcom/domain-stock ^2.9.0.
 
 ### Fixed
 

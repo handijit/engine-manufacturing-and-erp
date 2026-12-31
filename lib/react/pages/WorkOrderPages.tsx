@@ -742,6 +742,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                   () =>
                     steps.because({
                       channel: "workorders.cancel",
+                      isOptional: true,
                       title: "Emri iptal et",
                       submitLabel: "İptal et",
                       done: `${code} iptal edildi.`,
@@ -795,10 +796,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 }}
               >
                 {row["priority"] === 0 ? null : (
-                  <Fact
-                    label="Öncelik"
-                    value={`Öncelikli (${String(row["priority"])}, en çok 9)`}
-                  />
+                  <Fact label="Öncelik">{`Öncelikli (${String(row["priority"])}, en çok 9)`}</Fact>
                 )}
               </Facts>
             ),
@@ -865,6 +863,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                             onClick={() =>
                               steps.because({
                                 channel: "workorders.posting.reverse",
+                                isOptional: true,
                                 title: `${labelOf(POSTING_KIND_OPTIONS, kind)} kaydını geri al`,
                                 ...(isOfEntry
                                   ? {
@@ -1012,6 +1011,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                             onClick={() =>
                               steps.because({
                                 channel: "shopfloor.event.reverse",
+                                isOptional: true,
                                 title: "Üretim kaydını geri al",
                                 submitLabel: "Kaydı geri al",
                                 done: "Üretim kaydı geri alındı.",

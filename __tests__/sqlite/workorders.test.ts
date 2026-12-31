@@ -324,7 +324,11 @@ describe("an issue of materials", () => {
     expect(detail(id).postings).toMatchObject([
       { id: posting, kind: "issue", lines: [{ lotNo: "T-1" }] },
     ]);
-    shop.call("workorders.posting.reverse", { posting, reason: "Yanlış lot" });
+    // Nobody has to say why; the entry says that nobody did.
+    shop.call("workorders.posting.reverse", { posting, reason: "" });
+    expect(detail(id).postings).toMatchObject([
+      { id: posting, reverseReason: "Neden yazılmadı" },
+    ]);
     expect(shop.onHand(top)).toBe(20);
     expect(detail(id).materials[0]).toMatchObject({ issued: 0 });
     expect(
