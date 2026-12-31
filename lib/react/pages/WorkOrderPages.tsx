@@ -709,6 +709,7 @@ const WorkOrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 act("reopen", "Yeniden aç", () =>
                   steps.because({
                     channel: "workorders.reopen",
+                    isOptional: true,
                     title: "Emri yeniden aç",
                     submitLabel: "Yeniden aç",
                     done: `${code} yeniden açıldı.`,

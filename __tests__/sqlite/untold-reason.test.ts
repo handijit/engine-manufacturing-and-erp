@@ -2,17 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import { tableShop } from "../support/shop";
 
-/** What a cancelled paper or an entry taken back is asked with. */
+/** What a paper closed, cancelled or opened again, or an entry taken back, is asked with. */
 const ASKED = {
   "equipment.maintenance.cancel": { completion: "yok" },
   "orders.order.cancel": { order: "yok" },
+  "orders.order.close": { order: "yok" },
   "orders.shipment.cancel": { shipment: "yok" },
   "purchasing.order.cancel": { order: "yok" },
+  "purchasing.order.close": { order: "yok" },
   "shopfloor.event.reverse": { event: "yok" },
   "stock.receipt.cancel": { id: "yok" },
   "stock.return.cancel": { id: "yok" },
   "workorders.cancel": { order: "yok" },
   "workorders.posting.reverse": { posting: "yok" },
+  "workorders.reopen": { order: "yok" },
 };
 
 describe("a reason that was not told", () => {
@@ -29,7 +32,6 @@ describe("a reason that was not told", () => {
     for (const [channel, input] of [
       ["trace.recall.open", { lot: "yok" }],
       ["quality.nonconformity.withdraw", { nonconformity: "yok" }],
-      ["orders.order.close", { order: "yok" }],
     ] as const)
       expect(
         shop.refused(channel, { ...input, reason: "" }).fields

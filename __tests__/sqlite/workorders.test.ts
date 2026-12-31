@@ -595,9 +595,6 @@ describe("an order from its first operation to its close", () => {
     });
     shop.call("workorders.close", { order: id });
     const before = detail(id).cost;
-    expect(shop.refusal("workorders.reopen", { order: id, reason: "" })).toBe(
-      "INVALID"
-    );
     shop.call("workorders.reopen", { order: id, reason: "Beş tane daha" });
     event(id, 2, "start");
     event(id, 2, "good", { quantity: 5, justification: "Ek parça" });

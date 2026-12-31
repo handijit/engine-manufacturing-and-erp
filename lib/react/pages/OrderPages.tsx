@@ -384,6 +384,7 @@ const OrderPage: FC<{ readonly id: string; readonly tab?: string }> = ({
                 act("close", "Kapat", () =>
                   steps.because({
                     channel: "orders.order.close",
+                    isOptional: true,
                     title: "Siparişi kapat",
                     description: "Kalan miktar gönderilmeyecek.",
                     submitLabel: "Kapat",

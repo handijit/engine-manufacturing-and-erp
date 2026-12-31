@@ -44,7 +44,6 @@ import type { MfgWorld, StoredRow } from "../world";
 
 const WAITING_FOR = "('draft', 'released', 'in_progress')";
 const inOrder = z.object({ order: IN.id });
-const reason = z.string().trim().min(1, "Nedenini yazın.").max(300);
 
 const LAST_GOOD = `(SELECT IFNULL(x.good_qty, 0) FROM mfg_wo_operation o
     LEFT JOIN mfg_operation_total x ON x.operation_id = o.id
@@ -721,7 +720,7 @@ const workordersModule = (
         },
       }),
       "workorders.reopen": operation({
-        input: inOrder.extend({ reason }),
+        input: inOrder.extend({ reason: whyIfTold() }),
         write: true,
         run: ({ order: id, reason: why }) => {
           steps.reopen(id, why);

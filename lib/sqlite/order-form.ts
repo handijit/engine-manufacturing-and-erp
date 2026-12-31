@@ -141,7 +141,7 @@ const discountInput = inOrder.extend({
     .nullable(),
 });
 const why = z.string().trim().min(1, "Nedenini yazın.").max(300);
-/** Why a paper is cancelled or an entry taken back: it may be left out, and the record then says so. */
+/** Why a paper is closed, cancelled or opened again, or an entry taken back: left out, the record says so. */
 const whyIfTold = (longest = 300): z.ZodType<string, string> =>
   z
     .string()
@@ -323,7 +323,7 @@ const orderSteps = (
       },
     }),
     close: operation({
-      input: inOrder.extend({ reason: why }),
+      input: inOrder.extend({ reason: whyIfTold() }),
       write: true,
       run: ({ order, reason }) => {
         final(order, "Taslak kapatılmaz, silinir.");

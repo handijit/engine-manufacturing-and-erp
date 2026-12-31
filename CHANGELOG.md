@@ -25,8 +25,8 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
-- A cancelled paper and an entry taken back ask for their reason and do without it: the record says "Neden yazılmadı".
-  Closing an order, opening one again, a recall and a decision of quality taken back still ask for it.
+- A paper closed, cancelled or opened again and an entry taken back do without their reason: the record says "Neden
+  yazılmadı". A recall and a decision of quality taken back still ask for it.
 - A record's summary leaves out what was never written instead of a row of "–"; the facts are app-kit's own list.
 - "Fire nedenleri ve oranı" reads the movements of its period's entries alone, not those of every entry there ever was.
 - Every screen stays open in its own tab, as it was left: its search, its filters and what is typed. Under every screen
