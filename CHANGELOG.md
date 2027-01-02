@@ -4,7 +4,7 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
-## [1.1.0] - 2026-12-31
+## [1.1.0] - 2027-01-02
 
 ### Added
 
@@ -39,7 +39,7 @@ All notable changes to this package are documented here. The format follows
 - A button of a notice ("Geri al", "Kaydı aç") opens its page also when the tab it came from is closed.
 - The discount of an approved order changes too, a customer's or a supplier's, until it is cancelled or closed; its number
   stays and its next paper says the new amount.
-- Needs app-kit 8.35, domain-commercial-document 2.32 and React 19.2.
+- Needs app-kit 8.39.2, ui 4.36.2, domain-commercial-document 2.32 and React 19.2.
 - The lists tell the work without the record being opened: whose, which goods, the amount, the discount, what is left and
   the state first, then days, numbers and telephones; so do the tables on the records' pages. New fields: `work`,
   `contact_phone`, `discount`, `discount_rate` of the papers, `contact_name` and `left_qty` of a work order, `last_work`,
@@ -60,6 +60,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- A date typed while a suggested one arrives keeps its digits (ui 4.36.2).
 - The tour "Siparişten üretime geçin" ends on a waiting order's button, wherever "Üretim emirleri" was left.
 - "Termini gelen" opens the orders it counts, the late ones with those that come within a week.
 - An open line of a recipe, an order or a plan was lost when the record's next step was pressed: it is kept first, or
