@@ -39,7 +39,7 @@ All notable changes to this package are documented here. The format follows
 - A button of a notice ("Geri al", "Kaydı aç") opens its page also when the tab it came from is closed.
 - The discount of an approved order changes too, a customer's or a supplier's, until it is cancelled or closed; its number
   stays and its next paper says the new amount.
-- Needs app-kit 8.39.2, ui 4.36.2, domain-commercial-document 2.32 and React 19.2.
+- Needs app-kit 8.40.0, ui 4.36.3, domain-commercial-document 2.32 and React 19.2.
 - The lists tell the work without the record being opened: whose, which goods, the amount, the discount, what is left and
   the state first, then days, numbers and telephones; so do the tables on the records' pages. New fields: `work`,
   `contact_phone`, `discount`, `discount_rate` of the papers, `contact_name` and `left_qty` of a work order, `last_work`,
@@ -53,7 +53,7 @@ All notable changes to this package are documented here. The format follows
 - "Emri aç" instead of "Emri aç ve başlat". "Onayla" of a customer's order is a button on its page.
 - A new product is asked for less; the rest is on its page. A product with another's name is told.
 - Requires @handijitcom/electron ^2.10.0, @handijitcom/report ^1.10.0.
-- Requires @handijitcom/app-kit ^8.39.0, @handijitcom/engine-kit ^2.33.0 and @handijitcom/ui ^4.35.1. `react-dom` is a peer dependency: the form of a new
+- Requires @handijitcom/app-kit ^8.40.0, @handijitcom/engine-kit ^2.33.0 and @handijitcom/ui ^4.36.3. `react-dom` is a peer dependency: the form of a new
   record opens over the one that asks for it.
 - Requires @handijitcom/domain-commercial-document ^2.32.0, @handijitcom/domain-party ^1.28.2,
   @handijitcom/domain-employee ^1.11.0 and @handijitcom/domain-stock ^2.9.0.
@@ -65,8 +65,7 @@ All notable changes to this package are documented here. The format follows
 - "Arızalar" names who reported a fault; the column said the code the program keeps.
 - The tabs of "Stok" stay in their place and keep their counts when another is chosen.
 - A list says the filters that are on once, over its rows.
-- "Birim maliyet" of "Üretim emri maliyeti" is written to the kuruş from 1 TL up.
-- A date typed while a suggested one arrives keeps its digits (ui 4.36.2).
+- A date typed while a suggested one arrives keeps its digits (ui 4.36.3).
 - The tour "Siparişten üretime geçin" ends on a waiting order's button, wherever "Üretim emirleri" was left.
 - "Termini gelen" opens the orders it counts, the late ones with those that come within a week.
 - An open line of a recipe, an order or a plan was lost when the record's next step was pressed: it is kept first, or

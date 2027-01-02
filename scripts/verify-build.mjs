@@ -28,6 +28,8 @@ const RULES = {
       // The cells edited in place are page code, so only this entry loads them.
       "@handijitcom/ui/table-cells",
       "react",
+      // A dialog opened over a form is drawn outside it (`createPortal`).
+      "react-dom",
       "react/jsx-runtime",
       "react-bootstrap-icons",
     ],
