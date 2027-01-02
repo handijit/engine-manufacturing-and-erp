@@ -284,6 +284,39 @@ describe("what is taken back", () => {
     expect(detail(id).cost).toEqual(kept);
   });
 
+  it.each([
+    ["under 1 TL as it is", 375, 375],
+    ["a hair under 1 TL as it is", 9_999, 9_999],
+    ["1 TL as it is", 10_000, 10_000],
+    ["over 1 TL down to the kuruş", 10_040, 10_000],
+    ["over 1 TL up to the kuruş", 10_060, 10_100],
+  ])("reads a unit's cost %s", (_, kept, read) => {
+    const { detail, rows, shop } = twoDays();
+    shop.call("core.settings.save", { key: "costing.overheadRate", value: 0 });
+    const wire = shop.product({ name: "Tel" });
+    const pin = shop.product({ name: "Pim", type: "finished" });
+    shop.recipe({
+      product: pin.id,
+      components: [{ product: wire.id, quantity: ONE }],
+    });
+    shop.stockIn(wire, 10, { price: kept / 10_000 });
+    const { id } = shop.save("workorders.order", {
+      product: pin.id,
+      planned_qty: 10 * ONE,
+    });
+    shop.call("workorders.release", { order: id });
+    shop.call("workorders.issue", {
+      order: id,
+      lines: [
+        { material: detail(id).materials[0]?.material, quantity: 10 * ONE },
+      ],
+    });
+    shop.call("workorders.receiveOutput", { order: id, quantity: 10 * ONE });
+    expect(detail(id).cost?.unit).toBe(kept);
+    const [row] = rows("costing.orders", FIRST, FIRST);
+    expect(row?.["unit_cost"]).toBe(read);
+  });
+
   it("comes off what Bugün says was made", () => {
     const world = twoDays();
     const { moveTo, shop } = world;
