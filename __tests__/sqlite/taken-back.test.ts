@@ -61,12 +61,12 @@ const twoDays = () => {
 type World = ReturnType<typeof twoDays>;
 
 /** One order of five, one of them spoilt, with a stop, a disposal and a service; and its undoing. */
-const work = (world: World) => {
+const work = (world: World, price = 500) => {
   const { cut, detail, event, order, reason, screw, shop, top } = world;
   const by = { employee: shop.save("staff.employee", { name: "Ali" }).id };
   const scrap = reason("scrap", "Çizik").id;
   const stop = reason("downtime", "Ayar").id;
-  const lot = shop.stockIn(top, 10, { lot: "T-1", price: 500 });
+  const lot = shop.stockIn(top, 10, { lot: "T-1", price });
   shop.stockIn(screw, 100);
   const { id } = order(5);
   shop.call("workorders.release", { order: id });
@@ -264,14 +264,24 @@ describe("what is taken back", () => {
       (row) => row["status_name"] === "Kapalı"
     );
     expect(closed?.["good"]).toBe(4 * ONE);
-    // From 1 TL up a unit's cost is read to the kuruş.
-    const unit = Number(closed?.["unit_cost"]);
-    expect(unit).toBeGreaterThan(10_000);
-    expect(unit % 100).toBe(0);
     expect(sums("costing.orders", FIRST, FIRST)["total"]).toBe(total);
     expect(sums("costing.orders", FIRST, NEXT)["total"]).toBe(
       closed?.["total"]
     );
+  });
+
+  it("reads a unit's cost to the kuruş and leaves what is kept and the sums alone", () => {
+    const world = twoDays();
+    const { detail, rows } = world;
+    const { id } = work(world, 500.01);
+    const kept = detail(id).cost;
+    const unit = Number(kept?.unit);
+    // Kept finer than the kuruş, or this says nothing.
+    expect(unit % 100).not.toBe(0);
+    const [row] = rows("costing.orders", FIRST, FIRST);
+    expect(row?.["unit_cost"]).toBe(Math.round(unit / 100) * 100);
+    expect(row?.["total"]).toBe(Math.round(Number(kept?.actual.total) / 100));
+    expect(detail(id).cost).toEqual(kept);
   });
 
   it("comes off what Bugün says was made", () => {
