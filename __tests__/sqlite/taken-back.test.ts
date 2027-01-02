@@ -264,6 +264,10 @@ describe("what is taken back", () => {
       (row) => row["status_name"] === "Kapalı"
     );
     expect(closed?.["good"]).toBe(4 * ONE);
+    // From 1 TL up a unit's cost is read to the kuruş.
+    const unit = Number(closed?.["unit_cost"]);
+    expect(unit).toBeGreaterThan(10_000);
+    expect(unit % 100).toBe(0);
     expect(sums("costing.orders", FIRST, FIRST)["total"]).toBe(total);
     expect(sums("costing.orders", FIRST, NEXT)["total"]).toBe(
       closed?.["total"]

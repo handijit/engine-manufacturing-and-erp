@@ -37,8 +37,12 @@ const at =
     leaveTo(page as unknown as QaPage, item);
 const tab =
   (name: string): Step =>
-  (page) =>
-    page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
+  async (page) => {
+    const one = page.getByRole("tab", { name: new RegExp(`^${name}`) });
+    await one.click();
+    // Its list is there with it: a row pressed before is one of the tab left behind.
+    await one.and(page.locator('[aria-selected="true"]')).waitFor();
+  };
 /** Opens the first record of a list, or the first whose row has `text`. */
 const row =
   (text = /./): Step =>

@@ -11,7 +11,7 @@
 /* A choice with the button that writes a new one under it. */
 .mfg-pick {
   display: grid;
-  gap: var(--hd-space-1);
+  gap: var(--app-rhythm);
   justify-items: start;
   min-width: 0;
 }

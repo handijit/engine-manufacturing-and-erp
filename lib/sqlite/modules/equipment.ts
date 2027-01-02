@@ -320,7 +320,10 @@ const equipmentModule = (
   const faults = tableRecord(data, {
     table: MFG_TABLE.breakdown,
     select: `t.code, t.equipment_id AS equipment, o.name AS equipment_name, w.name AS workcenter_name,
-      t.reported_at, t.description, t.reported_by, t.fixed_at, NULLIF(t.work_done, '') AS work_done,
+      t.reported_at, t.description, t.reported_by,
+      (SELECT c.name FROM employee_staff s JOIN party_contact c ON c.id = s.contact_id
+        WHERE s.id = t.reported_by) AS reported_by_name,
+      t.fixed_at, NULLIF(t.work_done, '') AS work_done,
       NULLIF(t.fixed_by, '') AS fixed_by, t.fixed_at IS NULL AS is_open,
       CAST(ROUND((julianday(t.fixed_at) - julianday(t.reported_at)) * 1440) AS INTEGER) AS minutes`,
     joins: `JOIN mfg_equipment e ON e.id = t.equipment_id JOIN asset_object o ON o.id = e.object_id

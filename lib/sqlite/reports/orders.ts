@@ -26,6 +26,10 @@ const EVENT_OF = (kinds: string): string =>
 const cost = (side: string, part: string): string =>
   `turn * ${inKurus(`json_extract(cost, '$.${side}.${part}')`)}`;
 
+/** A unit's cost to the kuruş from 1 TL up; a cheaper piece keeps what it is told apart by. */
+const readable = (price: string): string =>
+  `CASE WHEN ABS(${price}) >= 10000 THEN CAST(ROUND(${price} / 100.0) AS INTEGER) * 100 ELSE ${price} END`;
+
 /** Sipariş ve maliyet: how far each order is, what each work order cost (R02, R05, R06). */
 const orderReports = ({
   openCosts,
@@ -97,7 +101,7 @@ const orderReports = ({
         turn * json_extract(cost, '$.good') AS good, ${cost("actual", "material")} AS material,
         ${cost("actual", "conversion")} AS conversion, ${cost("actual", "overhead")} AS overhead,
         ${cost("actual", "total")} AS total, ${cost("standard", "total")} AS standard,
-        ${cost("difference", "total")} AS difference, CASE turn WHEN 1 THEN json_extract(cost, '$.unit') END AS unit_cost
+        ${cost("difference", "total")} AS difference, CASE turn WHEN 1 THEN ${readable("json_extract(cost, '$.unit')")} END AS unit_cost
       FROM (SELECT 1 AS turn, t.id, t.code, t.status, ${labelSql("t.status", WORK_ORDER_STATUS_OPTIONS)} AS status_name,
           t.closed_at AS at, ${PRODUCT_SQL},
           CASE t.status WHEN 'closed' THEN t.cost_json ELSE n.value END AS cost
@@ -132,7 +136,6 @@ const orderReports = ({
         key: "unit_cost",
         label: "Birim maliyet",
         kind: "price",
-        decimals: 4,
         ...TRY,
       },
     ],

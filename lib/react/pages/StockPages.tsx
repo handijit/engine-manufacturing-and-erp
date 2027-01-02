@@ -32,7 +32,12 @@ const StockPage: FC<{
     title: "Stok",
     tab,
     items: [
-      { id: "stock", label: "Stok" },
+      {
+        id: "stock",
+        label: "Stok",
+        record: "catalog.product",
+        filters: { active: true },
+      },
       { id: "lots", label: "Lotlar", record: "stock.lot", filters: LIVE_LOTS },
       { id: "movements", label: "Hareketler" },
       { id: "receipts", label: "Mal kabuller", record: "stock.receipt" },

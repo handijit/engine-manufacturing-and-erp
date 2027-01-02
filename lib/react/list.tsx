@@ -111,7 +111,8 @@ const columnOf = (definition: AnyRecordDefinition, key: string): Column => {
       STATES.has(key) ? (
         <StatusCell definition={definition} field={key} row={row} />
       ) : (
-        textOfField(field, row[key], row)
+        // What a field points at is read by its name, which its row carries; its id is no text.
+        textOfField(field, row[field.kind === "ref" ? `${key}_name` : key], row)
       ),
   };
 };
@@ -451,7 +452,10 @@ const checkboxes = (
   };
 };
 
-/** The tabs of a page whose open list is narrowed: the open one counts what is under it. */
+/**
+ * The tabs of a page whose open list is narrowed: the open one counts what is under it. One that
+ * carries no count gets none here: it would be wider while it is open, and move the others.
+ */
 const narrowed = ({ tabs }: Frame, total: number): Pick<Frame, "tabs"> =>
   tabs === undefined
     ? {}
@@ -459,7 +463,9 @@ const narrowed = ({ tabs }: Frame, total: number): Pick<Frame, "tabs"> =>
         tabs: {
           ...tabs,
           items: tabs.items.map((item) =>
-            item.id === tabs.activeId ? { ...item, count: total } : item
+            item.id === tabs.activeId && "count" in item
+              ? { ...item, count: total }
+              : item
           ),
         },
       };
@@ -533,7 +539,9 @@ const RecordList = ({
         error={list.error}
         onRetry={list.reload}
         isEmpty={list.rows.length === 0}
-        isFiltered={isFiltered}
+        // The filters that are on stand over the rows, each with its own way off: the toolbar
+        // does not say them again. An empty list offers to take them all off.
+        isFiltered={isFiltered && list.rows.length === 0}
         onClearFilter={() => {
           setSearch("");
           setFilters({});

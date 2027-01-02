@@ -101,3 +101,44 @@ it("opens the receipt of goods every time F3 is pressed", async () => {
     });
   }
 });
+
+it("keeps the count of a tab when another is chosen, and says a filter once", async () => {
+  const shop = openShop();
+  shop.product({ name: "Çivi" });
+  show(shop);
+  await press("link", "Stok");
+  const stock = (): HTMLElement =>
+    within(pane()).getByRole("tab", { name: /^Stok/ });
+  await waitFor(() => {
+    expect(stock().textContent).toMatch(/^Stok\D*1$/);
+  });
+  within(pane()).getByText("Etkin");
+  expect(
+    within(pane()).queryByRole("button", { name: "Süzgeci temizle" })
+  ).toBeNull();
+  await press("tab", /^Hareketler/);
+  expect(stock().textContent).toMatch(/^Stok\D*1$/);
+  expect(
+    within(pane()).getByRole("tab", { name: /^Hareketler/ }).textContent
+  ).toBe("Hareketler");
+});
+
+it("names who reported a fault", async () => {
+  const shop = openShop();
+  const who = shop.save("staff.employee", { name: "Cem Uçar" });
+  const saw = shop.save("equipment.equipment", {
+    name: "Testere",
+    workcenter: shop.station().id,
+  });
+  shop.save("equipment.breakdown", {
+    equipment: saw.id,
+    description: "Durdu",
+    reported_by: who.id,
+  });
+  show(shop);
+  await press("link", "Bakım");
+  await press("tab", /^Arızalar/);
+  const list = await screen.findByRole("table", { name: "Arızalar" });
+  within(list).getByText("Cem Uçar");
+  expect(list.textContent).not.toContain(who.id);
+});

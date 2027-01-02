@@ -60,6 +60,10 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- "Arızalar" names who reported a fault; the column said the code the program keeps.
+- The tabs of "Stok" stay in their place and keep their counts when another is chosen.
+- A list says the filters that are on once, over its rows.
+- "Birim maliyet" of "Üretim emri maliyeti" is written to the kuruş from 1 TL up.
 - A date typed while a suggested one arrives keeps its digits (ui 4.36.2).
 - The tour "Siparişten üretime geçin" ends on a waiting order's button, wherever "Üretim emirleri" was left.
 - "Termini gelen" opens the orders it counts, the late ones with those that come within a week.
