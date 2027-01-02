@@ -192,7 +192,6 @@ const orderReports = ({
         label: "Birim maliyet",
         kind: "price",
         decimals: 4,
-        decimals: 4,
         ...TRY,
         sort: true,
       },
