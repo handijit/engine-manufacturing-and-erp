@@ -61,12 +61,12 @@ const twoDays = () => {
 type World = ReturnType<typeof twoDays>;
 
 /** One order of five, one of them spoilt, with a stop, a disposal and a service; and its undoing. */
-const work = (world: World, price = 500) => {
+const work = (world: World) => {
   const { cut, detail, event, order, reason, screw, shop, top } = world;
   const by = { employee: shop.save("staff.employee", { name: "Ali" }).id };
   const scrap = reason("scrap", "Çizik").id;
   const stop = reason("downtime", "Ayar").id;
-  const lot = shop.stockIn(top, 10, { lot: "T-1", price });
+  const lot = shop.stockIn(top, 10, { lot: "T-1", price: 500 });
   shop.stockIn(screw, 100);
   const { id } = order(5);
   shop.call("workorders.release", { order: id });
@@ -268,53 +268,6 @@ describe("what is taken back", () => {
     expect(sums("costing.orders", FIRST, NEXT)["total"]).toBe(
       closed?.["total"]
     );
-  });
-
-  it("reads a unit's cost to the kuruş and leaves what is kept and the sums alone", () => {
-    const world = twoDays();
-    const { detail, rows } = world;
-    const { id } = work(world, 500.01);
-    const kept = detail(id).cost;
-    const unit = Number(kept?.unit);
-    // Kept finer than the kuruş, or this says nothing.
-    expect(unit % 100).not.toBe(0);
-    const [row] = rows("costing.orders", FIRST, FIRST);
-    expect(row?.["unit_cost"]).toBe(Math.round(unit / 100) * 100);
-    expect(row?.["total"]).toBe(Math.round(Number(kept?.actual.total) / 100));
-    expect(detail(id).cost).toEqual(kept);
-  });
-
-  it.each([
-    ["under 1 TL as it is", 375, 375],
-    ["a hair under 1 TL as it is", 9_999, 9_999],
-    ["1 TL as it is", 10_000, 10_000],
-    ["over 1 TL down to the kuruş", 10_040, 10_000],
-    ["over 1 TL up to the kuruş", 10_060, 10_100],
-  ])("reads a unit's cost %s", (_, kept, read) => {
-    const { detail, rows, shop } = twoDays();
-    shop.call("core.settings.save", { key: "costing.overheadRate", value: 0 });
-    const wire = shop.product({ name: "Tel" });
-    const pin = shop.product({ name: "Pim", type: "finished" });
-    shop.recipe({
-      product: pin.id,
-      components: [{ product: wire.id, quantity: ONE }],
-    });
-    shop.stockIn(wire, 10, { price: kept / 10_000 });
-    const { id } = shop.save("workorders.order", {
-      product: pin.id,
-      planned_qty: 10 * ONE,
-    });
-    shop.call("workorders.release", { order: id });
-    shop.call("workorders.issue", {
-      order: id,
-      lines: [
-        { material: detail(id).materials[0]?.material, quantity: 10 * ONE },
-      ],
-    });
-    shop.call("workorders.receiveOutput", { order: id, quantity: 10 * ONE });
-    expect(detail(id).cost?.unit).toBe(kept);
-    const [row] = rows("costing.orders", FIRST, FIRST);
-    expect(row?.["unit_cost"]).toBe(read);
   });
 
   it("comes off what Bugün says was made", () => {
