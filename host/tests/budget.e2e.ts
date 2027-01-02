@@ -64,19 +64,13 @@ const TASKS: readonly Task[] = [
       await read(CUPBOARD);
       await tab(page, /^Operasyonlar/);
       await button(page, /^Başlat: Kesim/).click();
-      const write = async (fill: () => Promise<void>): Promise<void> => {
-        await button(page, /^Kayıt gir: Kesim/).click();
-        await fill();
-        await button(dialog(page), "Kaydet").click();
-        await expect(page.getByRole("dialog")).toHaveCount(0);
-      };
-      await write(() => field(dialog(page), "Adet").fill("8"));
-      await write(async () => {
-        await choose(picker(page, "Ne oldu"), "Fire");
-        await field(dialog(page), "Adet").fill("2");
-        await find(picker(page, "Fire nedeni"), "Ölçü hatası");
-      });
-      await write(() => choose(picker(page, "Ne oldu"), "Bitti"));
+      await button(page, /^Kayıt gir: Kesim/).click();
+      await field(dialog(page), "Sağlam").fill("8");
+      await field(dialog(page), "Fire").fill("2");
+      await find(picker(page, "Fire nedeni"), "Ölçü hatası");
+      await dialog(page).getByText("Bu operasyon bitti").click();
+      await button(dialog(page), "Kaydet").click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(
         page.getByRole("row", { name: /Kesim.*8 adet.*2 adet.*Bitti/ })
       ).toBeVisible();
@@ -127,7 +121,11 @@ const TASKS: readonly Task[] = [
       await button(page, "Kapat").click();
       await button(page, "Sevk et").click();
       await find(page.getByRole("combobox", { name: "Müşteri" }), "Kafe Çınar");
-      await button(page, "Sevk et").click();
+      // The page's own tab has the same name, before it.
+      await page
+        .getByRole("button", { name: "Sevk et", exact: true })
+        .last()
+        .click();
       await page.getByTestId("shipment").waitFor();
     },
   },

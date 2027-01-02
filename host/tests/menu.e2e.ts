@@ -74,7 +74,11 @@ const watchTabs = (page: Page, forMs: number): Promise<Place[][]> =>
     const frames: Place[][] = [];
     const end = performance.now() + wait;
     do {
-      const row = document.querySelector('[role="tablist"]');
+      // The pages left behind stay open in tabs of their own, drawn nowhere.
+      const row =
+        [...document.querySelectorAll('[role="tablist"]')].find(
+          (each) => each.getClientRects().length > 0
+        ) ?? null;
       let [x, y] = [0, 0];
       for (let at = row; at !== null; at = at.parentElement) {
         x += at.scrollLeft;
