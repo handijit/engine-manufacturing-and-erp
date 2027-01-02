@@ -47,12 +47,14 @@ All notable changes to this package are documented here. The format follows
 - The first column of a list opens the row's own record, also where it names the customer.
 - Purchase orders and outsourced jobs open with all of them; the state is a filter to choose.
 - `total` of a paper without prices is null, not 0,00.
+- "Üretim emri maliyeti" and "Ürün standart maliyeti" write a worked out unit cost with two decimals ("885,18 TL" of 885,1830), on
+  the screen and on paper. The value, its sorting, the sums and the number in Excel and CSV keep every digit.
 - A paper leaves out a box nothing is written in; the föy and the picking list name the customer.
 - "Günlük çalışma (dakika)" of a station is asked no more; nothing read it. What was written stays in the file.
 - A saved PDF is named after the product, the firm or the machine, the paper and its number.
 - "Emri aç" instead of "Emri aç ve başlat". "Onayla" of a customer's order is a button on its page.
 - A new product is asked for less; the rest is on its page. A product with another's name is told.
-- Requires @handijitcom/electron ^2.10.0, @handijitcom/report ^1.10.0.
+- Requires @handijitcom/electron ^2.10.0, @handijitcom/report ^1.11.0.
 - Requires @handijitcom/app-kit ^8.40.0, @handijitcom/engine-kit ^2.33.0 and @handijitcom/ui ^4.36.3. `react-dom` is a peer dependency: the form of a new
   record opens over the one that asks for it.
 - Requires @handijitcom/domain-commercial-document ^2.32.0, @handijitcom/domain-party ^1.28.2,
