@@ -60,6 +60,8 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- A row opens its record from what it begins with in every list; a corrective action opened only from its "No", at the end
+  of a wide row.
 - "Arızalar" names who reported a fault; the column said the code the program keeps.
 - The tabs of "Stok" stay in their place and keep their counts when another is chosen.
 - A list says the filters that are on once, over its rows.

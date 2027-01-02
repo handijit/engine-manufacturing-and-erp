@@ -47,6 +47,8 @@ const LANDINGS: readonly (readonly [RegExp, string])[] = [
   [/^Bekleyen kontroller/u, "Kalite"],
   [/^Bakım ve arıza/u, "Bakım"],
   [/arızalı$/u, "Bakım"],
+  // The last order of a product, on its "Maliyet".
+  [/^Emri aç$/u, "Üretim emirleri"],
   // The figures of the bar, whatever they read that day.
   [/^(?:Açık emir|Geciken|Eksik malzeme) [\d•]/u, "Üretim emirleri"],
 ];
